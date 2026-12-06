@@ -64,8 +64,7 @@ The box, its buttons, raw, the stop button and a code page's views fade while no
 They show while the page sits at its top, since the gaps they leave there look odd. Once the first line scrolls under the search row, they show only:
 
 - while the query holds a character
-- while the mouse moves over the column
 - while keyboard focus sits on one of them or a crumb
 - when the page scrolls up
 
-Once shown, they fade only 2 s after the last of these ends, never at once.
+Once shown, they fade only 2 s after the last of these ends, never at once. Moving the mouse does not show them, so a page read with the mouse resting on it stays text only.

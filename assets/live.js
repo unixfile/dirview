@@ -659,9 +659,9 @@
 	// the stop button and a code page's views. They show while the page's
 	// first line sits below the search row, since faded controls there
 	// leave gaps in the header. They show while the query has a character,
-	// while the mouse moves inside the column, while keyboard focus is on
-	// one of them or a crumb, and after the page scrolls up, by wheel,
-	// finger or key. Shown, they fade only 2 s after the last of these
+	// while keyboard focus is on one of them or a crumb, and after the page
+	// scrolls up, by wheel, finger or key. A mouse that moves does not show
+	// them, so a page read with the mouse on it stays text only. Shown, they fade only 2 s after the last of these
 	// ends, never at once. Focus in the empty box does not count, since the
 	// box holds focus on every page.
 	const chrome = "header, div.search, div.view";
@@ -691,18 +691,6 @@
 		if (needed()) document.documentElement.classList.remove("calm");
 		else if (!calmTimer && !document.documentElement.classList.contains("calm")) calmTimer = setTimeout(calm, 2000);
 	};
-	// After a scroll the browser sends a move to the mouse that rests, as
-	// the page moved under it. Only a move on the screen counts, or a mouse
-	// resting in the column would show the controls on every scroll.
-	let mx = null;
-	let my = null;
-	document.addEventListener("pointermove", (e) => {
-		if (e.pointerType === "touch" || (e.screenX === mx && e.screenY === my)) return;
-		mx = e.screenX;
-		my = e.screenY;
-		const r = document.body.getBoundingClientRect();
-		if (e.clientX >= r.left && e.clientX <= r.right) wake();
-	});
 	let lastY = scrollY;
 	addEventListener("scroll", () => {
 		if (scrollY < lastY) wake();
