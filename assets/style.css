@@ -234,6 +234,11 @@ body.doc pre, pre.diff { font-size: max(calc(58ch / 49.5), 11px); }
 div.code pre, div.code > div.view, div.code > div.syntax { font-size: max(calc(58ch / 52), 11px); }
 :not(pre) > code { font-size: 0.85em; }
 table { border-collapse: collapse; }
+/* A doc's table takes the size of a doc's code block, so a row of 99
+   characters fits the measure, as a line of code does: the serif's
+   letters are narrower than a mono cell on average. Its cells' padding
+   is in em, so it shrinks with the text. */
+body.doc table { font-size: max(calc(58ch / 49.5), 11px); }
 th, td { border-bottom: 1px solid var(--rule); padding: 0.2em 0.6em; text-align: left; }
 img { max-width: 100%; }
 /* A graph dot drew sits centred and never wider than the column. dot draws
