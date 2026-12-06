@@ -12,7 +12,7 @@ import (
 func TestColourMode(t *testing.T) {
 	s, _, _ := serveTree(t)
 	body := get(s.handler(), "/a/").Body.String()
-	want := `<details class="theme"><summary title="the pages' colours"><span data-theme="light">light</span><span data-theme="system">system</span><span data-theme="dark">dark</span><span data-theme="green">green</span></summary><span><button data-theme="light" title="light pages">light</button><button data-theme="system" title="pages follow the system">system</button><button data-theme="dark" title="dark pages">dark</button><button data-theme="green" title="green text on near black">green</button></span></details>`
+	want := `<details class="theme"><summary title="the pages' colours"><span data-theme="light">light</span><span data-theme="system">system</span><span data-theme="dark">dark</span><span data-theme="green">green</span></summary><span><button data-theme="light" title="light pages">light</button><button data-theme="system" title="light or dark pages, as the OS is set">system</button><button data-theme="dark" title="dark pages">dark</button><button data-theme="green" title="green text on near black">green</button></span></details>`
 	if !strings.Contains(body, want) {
 		t.Errorf("the header lacks the colour modes:\n%s", body)
 	}
