@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -122,6 +123,64 @@ func pdfTool(t *testing.T, pdf []byte, tool string, args ...string) string {
 		t.Fatalf("%s: %v\n%s", tool, err, out)
 	}
 	return string(out)
+}
+
+// On A4 a code line of 99 columns grows into the margins, centred, to
+// 168 mm, while a short block and the prose keep the text column. The
+// screen page keeps every block in its column. A table's text takes the
+// code's size on both.
+func TestPDFWideBlocks(t *testing.T) {
+	needTypst(t)
+	s, _, dir := serveTree(t)
+	useTypst(t, mustLook(t, "typst"))
+	long := strings.Repeat("x", 99)
+	doc := "Prose words.\n\n```\n" + long + "\n```\n\n```\nshort\n```\n\n| tablecell | b |\n|---|---|\n| c | d |\n"
+	if err := os.WriteFile(filepath.Join(dir, "wide.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := s.handler()
+	word := regexp.MustCompile(`<word xMin="([0-9.]+)" yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">([^<]*)</word>`)
+	for _, c := range []struct {
+		query      string
+		left, wide float64 // the text column's left edge and the long line's width, in points
+		longLeft   float64 // where the long line starts
+	}{
+		{"pdf=a4", 47 * pdfMM, 99 * 4.8, (595.276 - 99*4.8) / 2},
+		{"pdf=screen", 8 * pdfMM, 99 * 4.8, 8 * pdfMM},
+	} {
+		rec := get(h, "/wide.md?"+c.query)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("?%s: %d\n%.400s", c.query, rec.Code, rec.Body)
+		}
+		boxes := map[string][4]float64{}
+		for _, m := range word.FindAllStringSubmatch(pdfTool(t, rec.Body.Bytes(), "pdftotext", "-bbox", "{}", "-"), -1) {
+			var b [4]float64
+			for i := range b {
+				b[i], _ = strconv.ParseFloat(m[i+1], 64)
+			}
+			boxes[m[5]] = b
+		}
+		near := func(a, b float64) bool { return math.Abs(a-b) < 0.5 }
+		if b := boxes["Prose"]; !near(b[0], c.left) {
+			t.Errorf("?%s: prose starts at %v, want %v", c.query, b[0], c.left)
+		}
+		if b := boxes["short"]; !near(b[0], c.left) {
+			t.Errorf("?%s: a short block starts at %v, want the column's %v", c.query, b[0], c.left)
+		}
+		if c.query == "pdf=a4" {
+			if b := boxes[long]; !near(b[0], c.longLeft) || !near(b[2]-b[0], c.wide) {
+				t.Errorf("?%s: the long line spans %v to %v, want %v wide from %v", c.query, b[0], b[2], c.wide, c.longLeft)
+			}
+		} else if b := boxes[long]; b[0] != 0 && !near(b[0], c.longLeft) {
+			t.Errorf("?%s: the long line starts at %v, want the column's %v", c.query, b[0], c.longLeft)
+		}
+		// Code is at 0.8em, as the long line's 4.8 pt cells show; a word's
+		// box is as high as its font size in STIX, not in Iosevka, so the
+		// table's serif is measured against the prose's.
+		if prose, cell := boxes["Prose"], boxes["tablecell"]; !near(cell[3]-cell[1], 0.8*(prose[3]-prose[1])) {
+			t.Errorf("?%s: a table's text is %v high and prose %v, want 0.8 of it", c.query, cell[3]-cell[1], prose[3]-prose[1])
+		}
+	}
 }
 
 // Every doc in testdata/typst typesets, and the PDF reads as the doc: each

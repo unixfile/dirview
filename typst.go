@@ -18,13 +18,28 @@ import (
 // page the pdfPage's line sets after it. Code is Iosevka, as on the page,
 // and a code block keeps typst's 0.8em, as in md2pdf-a4. Code in a sentence is 0.85em,
 // as on the page; typst sets it at 0.8em first, so the rule scales that.
-// The preamble holds no blank line, so the doc starts after the first.
-// %s is the title as a typst string.
+// A table takes the size of a code block and its cells are not justified,
+// as on the page, where cells align left. The preamble
+// holds no blank line, so the doc starts after the first. %s is the title
+// as a typst string.
 const typstPreamble = `#set document(title: %s)
 #set text(font: ("STIX Two Text", "Iosevka"), size: 12pt)
 #set par(justify: true)
 #show raw: set text(font: "Iosevka")
 #show raw.where(block: false): set text(size: 0.85em / 0.8)
+#show table: set text(size: 0.8em)
+#show table: set par(justify: false)
+`
+
+// typstWide follows the page rule, since a typst function sees only what
+// is defined before it. wide sets a code block or table that is wider
+// than the text column out into the margins, centred, up to the page's
+// widest; one that fits stays in the column. %s is the page's widest.
+const typstWide = `#let widest = %s
+#let wide(body) = layout(size => {
+  let w = measure(body).width
+  if w <= size.width or widest <= size.width { body } else { pad(x: -(calc.min(w, widest) - size.width) / 2, body) }
+})
 `
 
 // typstSource is the file in typst's root that holds the doc's source,
@@ -77,6 +92,7 @@ func typstDoc(src []byte, title string, pg pdfPage, page *url.URL, missing func(
 	})
 	w.b.WriteString(strings.Replace(typstPreamble, "%s", typstString(title), 1))
 	w.b.WriteString(pg.typst + "\n")
+	w.b.WriteString(strings.Replace(typstWide, "%s", pg.widest, 1))
 	w.b.WriteByte('\n')
 	w.blocks(doc)
 	w.b.WriteByte('\n')
@@ -213,7 +229,7 @@ func (w *typstWriter) fence(n *ast.FencedCodeBlock) {
 // no syntax colour, and without its final newline, which ends the last
 // line.
 func (w *typstWriter) code(code string) {
-	w.b.WriteString("#raw(block: true, " + typstString(strings.TrimSuffix(code, "\n")) + ")")
+	w.b.WriteString("#wide(raw(block: true, " + typstString(strings.TrimSuffix(code, "\n")) + "))")
 }
 
 // lines is a block's text, its lines joined.
@@ -233,7 +249,7 @@ func lines(n ast.Node, src []byte) string {
 // GitHub drops them.
 func (w *typstWriter) table(n *east.Table) {
 	cols := len(n.Alignments)
-	w.b.WriteString("#align(center, table(columns: " + strconv.Itoa(cols) + ", align: (")
+	w.b.WriteString("#wide(align(center, table(columns: " + strconv.Itoa(cols) + ", align: (")
 	// Each name ends in a comma, so one column is still an array.
 	for i, a := range n.Alignments {
 		if i > 0 {
@@ -273,7 +289,7 @@ func (w *typstWriter) table(n *east.Table) {
 		}
 		w.b.WriteByte('\n')
 	}
-	w.b.WriteString("))")
+	w.b.WriteString(")))")
 }
 
 // terms writes a definition list. A term without a description of its own,

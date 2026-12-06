@@ -72,7 +72,7 @@ func TestTypstGraph(t *testing.T) {
 	if !bytes.Contains(markup, []byte(`#image(bytes("<svg`)) {
 		t.Errorf("no SVG for the graph:\n%s", markup)
 	}
-	if !bytes.Contains(markup, []byte(`#text(font: "Iosevka", size: 0.8em)[Error\:`)) || !bytes.Contains(markup, []byte(`#raw(block: true, "not a graph")`)) {
+	if !bytes.Contains(markup, []byte(`#text(font: "Iosevka", size: 0.8em)[Error\:`)) || !bytes.Contains(markup, []byte(`#wide(raw(block: true, "not a graph"))`)) {
 		t.Errorf("the broken graph is not code under its error:\n%s", markup)
 	}
 	needTypst(t)
