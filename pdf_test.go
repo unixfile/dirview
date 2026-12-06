@@ -125,31 +125,27 @@ func pdfTool(t *testing.T, pdf []byte, tool string, args ...string) string {
 	return string(out)
 }
 
-// On A4 a code line of 99 columns grows into the margins to 168 mm, and
-// it, a line of 80 and a wide block in a list item all start at one edge,
-// 21 mm in, while a short block and the prose keep the text column. The
-// screen page keeps every block in its column. A table's text takes the
-// code's size on both.
-func TestPDFWideBlocks(t *testing.T) {
+// Code and tables keep the text column, as on the page: a code line of
+// 99 columns fills the column exactly, on A4 and on the screen page, and
+// starts at its left edge, as a short block and the prose do. A table's
+// text takes the code's size, the column's width over 49.5.
+func TestPDFBlocksKeepTheColumn(t *testing.T) {
 	needTypst(t)
 	s, _, dir := serveTree(t)
 	useTypst(t, mustLook(t, "typst"))
 	long := strings.Repeat("x", 99)
-	mid := strings.Repeat("m", 80)
-	item := strings.Repeat("i", 80)
-	doc := "Prose words.\n\n```\n" + long + "\n```\n\n```\n" + mid + "\n```\n\n```\nshort\n```\n\n- an item\n\n  ```\n  " + item + "\n  ```\n\n| tablecell | b |\n|---|---|\n| c | d |\n"
+	doc := "Prose words.\n\n```\n" + long + "\n```\n\n```\nshort\n```\n\n| tablecell | b |\n|---|---|\n| c | d |\n"
 	if err := os.WriteFile(filepath.Join(dir, "wide.md"), []byte(doc), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	h := s.handler()
 	word := regexp.MustCompile(`<word xMin="([0-9.]+)" yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">([^<]*)</word>`)
 	for _, c := range []struct {
-		query      string
-		left, wide float64 // the text column's left edge and the long line's width, in points
-		longLeft   float64 // where the long line starts
+		query        string
+		left, column float64 // the text column's left edge and width, in points
 	}{
-		{"pdf=a4", 47 * pdfMM, 99 * 4.8, (595.276 - 168*pdfMM) / 2},
-		{"pdf=screen", 8 * pdfMM, 99 * 4.8, 8 * pdfMM},
+		{"pdf=a4", 47 * pdfMM, 116 * pdfMM},
+		{"pdf=screen", 8 * pdfMM, 117 * pdfMM},
 	} {
 		rec := get(h, "/wide.md?"+c.query)
 		if rec.Code != http.StatusOK {
@@ -164,29 +160,18 @@ func TestPDFWideBlocks(t *testing.T) {
 			boxes[m[5]] = b
 		}
 		near := func(a, b float64) bool { return math.Abs(a-b) < 0.5 }
-		if b := boxes["Prose"]; !near(b[0], c.left) {
-			t.Errorf("?%s: prose starts at %v, want %v", c.query, b[0], c.left)
-		}
-		if b := boxes["short"]; !near(b[0], c.left) {
-			t.Errorf("?%s: a short block starts at %v, want the column's %v", c.query, b[0], c.left)
-		}
-		if c.query == "pdf=a4" {
-			if b := boxes[long]; !near(b[0], c.longLeft) || !near(b[2]-b[0], c.wide) {
-				t.Errorf("?%s: the long line spans %v to %v, want %v wide from %v", c.query, b[0], b[2], c.wide, c.longLeft)
+		for _, w := range []string{"Prose", "short", long, "tablecell"} {
+			if b := boxes[w]; !near(b[0], c.left) && !(w == "tablecell" && b[0] > c.left && b[0] < c.left+8) {
+				t.Errorf("?%s: %.10s starts at %v, want the column's %v", c.query, w, b[0], c.left)
 			}
-			for _, w := range []string{mid, item} {
-				if b := boxes[w]; !near(b[0], c.longLeft) {
-					t.Errorf("?%s: a %d-column line starts at %v, want the code edge %v", c.query, len(w), b[0], c.longLeft)
-				}
-			}
-		} else if b := boxes[long]; b[0] != 0 && !near(b[0], c.longLeft) {
-			t.Errorf("?%s: the long line starts at %v, want the column's %v", c.query, b[0], c.longLeft)
 		}
-		// Code is at 0.8em, as the long line's 4.8 pt cells show; a word's
-		// box is as high as its font size in STIX, not in Iosevka, so the
-		// table's serif is measured against the prose's.
-		if prose, cell := boxes["Prose"], boxes["tablecell"]; !near(cell[3]-cell[1], 0.8*(prose[3]-prose[1])) {
-			t.Errorf("?%s: a table's text is %v high and prose %v, want 0.8 of it", c.query, cell[3]-cell[1], prose[3]-prose[1])
+		if b := boxes[long]; !near(b[2]-b[0], c.column) {
+			t.Errorf("?%s: the 99-column line is %v wide, want the column's %v", c.query, b[2]-b[0], c.column)
+		}
+		// A word's box is as high as its font size in STIX, so the table's
+		// serif shows the code size against the prose's 12 pt.
+		if cell := boxes["tablecell"]; !near(cell[3]-cell[1], c.column/49.5) {
+			t.Errorf("?%s: a table's text is %v high, want the code size %v", c.query, cell[3]-cell[1], c.column/49.5)
 		}
 	}
 }

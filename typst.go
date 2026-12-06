@@ -15,47 +15,38 @@ import (
 
 // typstPreamble sets the look of a saved PDF, as the user's md2pdf
 // scripts set it: STIX Two Text at 12 pt in justified paragraphs, on the
-// page the pdfPage's line sets after it. Code is Iosevka, as on the page,
-// and a code block keeps typst's 0.8em, as in md2pdf-a4. Code in a sentence is 0.85em,
-// as on the page; typst sets it at 0.8em first, so the rule scales that.
-// A table takes the size of a code block, as on the page: its cells are
-// not justified, and its rows are parted by a thin light line under each,
-// with no grid. A list's items are not justified either, since a narrow
-// item with a path in it, which cannot be hyphenated, stretches its
-// spaces. The preamble holds no blank line, so the doc starts after the
+// page the pdfPage's line sets after it. The rest follows the page:
+// headings at 1.3 and 1.1 times the body, the third level italic and not
+// bold; code in Iosevka, in a sentence at 0.85em; a list's items not
+// justified, since a narrow item with a path in it, which cannot be
+// hyphenated, stretches its spaces. Code in a sentence: typst sets raw at
+// 0.8em first, so the rule scales that. A table stands at the column's
+// left edge with a thin light line under each row and no grid, its
+// header row bold and its cells not justified and centred in their row's
+// height. The preamble holds no blank line, so the doc starts after the
 // first. %s is the title as a typst string.
 const typstPreamble = `#set document(title: %s)
 #set text(font: ("STIX Two Text", "Iosevka"), size: 12pt)
 #set par(justify: true)
+#show heading.where(level: 1): set text(size: 1.3em)
+#show heading.where(level: 2): set text(size: 1.1em)
+#show heading.where(level: 3): set text(size: 1em, style: "italic", weight: "regular")
 #show raw: set text(font: "Iosevka")
 #show raw.where(block: false): set text(size: 0.85em / 0.8)
-#show table: set text(size: 0.8em)
 #show table: set par(justify: false)
-#set table(stroke: (x, y) => (bottom: 0.5pt + luma(170)))
+#set table(stroke: (x, y) => (bottom: 0.5pt + luma(170)), inset: (x: 0.6em, y: 0.3em))
+#show table.cell.where(y: 0): set text(weight: "bold")
 #show list: set par(justify: false)
 #show enum: set par(justify: false)
 `
 
-// typstWide follows the page rule, since a typst function sees only what
-// is defined before it. A code block or table that fits its column stays
-// in it; one wider grows into the margins up to the page's widest. wide
-// centres such a table at its own width. widecode starts such a code
-// block at one edge for the whole doc, where a block of the widest width
-// starts, wherever the block stands, eg in a list item, so code never
-// starts at a scatter of left edges. %s is the page's widest.
-const typstWide = `#let widest = %s
-#let wide(body) = layout(size => {
-  let w = measure(body).width
-  if w <= size.width or widest <= size.width { body } else { pad(x: -(calc.min(w, widest) - size.width) / 2, body) }
-})
-#let widecode(body) = layout(size => context {
-  let w = measure(body).width
-  if w <= size.width or widest <= size.width { body } else {
-    let edge = (page.width - widest) / 2
-    let x = here().position().x
-    pad(left: -(x - edge), right: -(page.width - edge - x - size.width), body)
-  }
-})
+// typstCode follows the page rule and sets the size of code blocks and
+// tables, as the page does: 99 Iosevka cells, each half an em wide, fill
+// the text column, so code and tables stay in the column at the page's
+// ratio to the body. %s is the page's text column width.
+const typstCode = `#let code = %s / 49.5
+#show raw.where(block: true): set text(size: code)
+#show table: set text(size: code)
 `
 
 // typstSource is the file in typst's root that holds the doc's source,
@@ -108,7 +99,7 @@ func typstDoc(src []byte, title string, pg pdfPage, page *url.URL, missing func(
 	})
 	w.b.WriteString(strings.Replace(typstPreamble, "%s", typstString(title), 1))
 	w.b.WriteString(pg.typst + "\n")
-	w.b.WriteString(strings.Replace(typstWide, "%s", pg.widest, 1))
+	w.b.WriteString(strings.Replace(typstCode, "%s", pg.column, 1))
 	w.b.WriteByte('\n')
 	w.blocks(doc)
 	w.b.WriteByte('\n')
@@ -245,7 +236,7 @@ func (w *typstWriter) fence(n *ast.FencedCodeBlock) {
 // no syntax colour, and without its final newline, which ends the last
 // line.
 func (w *typstWriter) code(code string) {
-	w.b.WriteString("#widecode(raw(block: true, " + typstString(strings.TrimSuffix(code, "\n")) + "))")
+	w.b.WriteString("#raw(block: true, " + typstString(strings.TrimSuffix(code, "\n")) + ")")
 }
 
 // lines is a block's text, its lines joined.
@@ -259,15 +250,15 @@ func lines(n ast.Node, src []byte) string {
 	return b.String()
 }
 
-// table writes a table centred, as md2pdf-a4's tables stand, with its
-// header row repeated on each page it spans. A column without an
-// alignment of its own aligns left, as on the page; centring the table
-// would otherwise centre its cells. A row with fewer cells than
+// table writes a table at the column's left edge, as on the page, with
+// its header row repeated on each page it spans. A column without an
+// alignment of its own aligns left, as on the page, and every cell sits
+// centred in its row's height. A row with fewer cells than
 // the header gets empty ones; cells past the header's are dropped, as
 // GitHub drops them.
 func (w *typstWriter) table(n *east.Table) {
 	cols := len(n.Alignments)
-	w.b.WriteString("#wide(align(center, table(columns: " + strconv.Itoa(cols) + ", align: (")
+	w.b.WriteString("#table(columns: " + strconv.Itoa(cols) + ", align: (")
 	// Each name ends in a comma, so one column is still an array.
 	for i, a := range n.Alignments {
 		if i > 0 {
@@ -275,13 +266,13 @@ func (w *typstWriter) table(n *east.Table) {
 		}
 		switch a {
 		case east.AlignLeft:
-			w.b.WriteString("left,")
+			w.b.WriteString("left + horizon,")
 		case east.AlignRight:
-			w.b.WriteString("right,")
+			w.b.WriteString("right + horizon,")
 		case east.AlignCenter:
-			w.b.WriteString("center,")
+			w.b.WriteString("center + horizon,")
 		default:
-			w.b.WriteString("left,")
+			w.b.WriteString("left + horizon,")
 		}
 	}
 	w.b.WriteString("),\n")
@@ -307,7 +298,7 @@ func (w *typstWriter) table(n *east.Table) {
 		}
 		w.b.WriteByte('\n')
 	}
-	w.b.WriteString(")))")
+	w.b.WriteString(")")
 }
 
 // terms writes a definition list. A term without a description of its own,

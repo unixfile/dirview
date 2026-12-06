@@ -31,9 +31,9 @@ type pdfPage struct {
 	// edges, its baseline top below the page's top edge, in points.
 	side, top float64
 	suffix    string // added to the doc's name in the file's name
-	// widest is how wide a code block or table may grow past the text
-	// column, into the side margins, as a typst length.
-	widest string
+	// column is the text column's width, as a typst length; code and
+	// tables are sized to fit 99 columns in it.
+	column string
 }
 
 // pdfPages are the pages a PDF comes on; the first is the one ?pdf alone
@@ -41,12 +41,9 @@ type pdfPage struct {
 // since printers cannot print the outer 4 to 6 mm. The screen page, as
 // md2pdf-screen sets it, is read on a screen: its margins are 8 mm, so
 // its header sits in the top margin, 5 mm down, clear of the text.
-// On A4 a code block or table grows into the 47 mm margins up to 168 mm,
-// the width of 99 Iosevka cells at code size, so a line of code fits as
-// it does on the page; the screen page has no margin to spare.
 var pdfPages = []pdfPage{
-	{"a4", "A4, for print", `#set page(paper: "a4", margin: (x: 47mm, y: 15mm))`, 47 * pdfMM, 10 * pdfMM, "", "168mm"},
-	{"screen", "133 mm wide, for reading on a screen", `#set page(width: 133mm, height: 280mm + 8pt, margin: (x: 8mm, y: 8mm))`, 8 * pdfMM, 5 * pdfMM, "-screen", "0mm"},
+	{"a4", "A4, for print", `#set page(paper: "a4", margin: (x: 47mm, y: 15mm))`, 47 * pdfMM, 10 * pdfMM, "", "116mm"},
+	{"screen", "133 mm wide, for reading on a screen", `#set page(width: 133mm, height: 280mm + 8pt, margin: (x: 8mm, y: 8mm))`, 8 * pdfMM, 5 * pdfMM, "-screen", "117mm"},
 }
 
 // pdfPageOf is the page ?pdf=v asks for, and whether one has that name.
