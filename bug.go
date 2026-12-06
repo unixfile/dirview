@@ -23,7 +23,8 @@ const maxBug = 16 << 20
 // window's size and scroll, the browser, the build and the server's
 // state from bugState; and N.html, the page as the reader saw it. It
 // answers with the number. A comment names the number and is added to
-// the log and to N.kv.
+// the log and to N.kv. A withdrawal names the number and deletes a
+// report that holds no note and no comment; see withdrawBug.
 func (s *server) handleBug(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
 		http.Error(w, "a bug report must come from a "+progName+" page", http.StatusForbidden)
@@ -39,6 +40,19 @@ func (s *server) handleBug(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		logErr("bug report not filed: %s", err)
+		return
+	}
+	if n := r.PostFormValue("bug"); n != "" && r.PostFormValue("withdraw") != "" {
+		if err := withdrawBug(dir, n); err != nil {
+			status := http.StatusConflict
+			if errors.Is(err, fs.ErrNotExist) {
+				status = http.StatusNotFound
+			}
+			http.Error(w, err.Error(), status)
+			return
+		}
+		logInfo("bug %s withdrawn: it holds no note and no comment", n)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if n := r.PostFormValue("bug"); n != "" {
@@ -195,6 +209,30 @@ func commentBug(dir, n, comment string) error {
 		err = cerr
 	}
 	return err
+}
+
+// withdrawBug deletes bug n's N.kv and N.html when the report holds no
+// note and no comment, as when the reader closes the comment field
+// without typing and had selected nothing. A report with either stays.
+// The counter in next keeps the number, so it is not given again.
+func withdrawBug(dir, n string) error {
+	if v, err := strconv.Atoi(n); err != nil || v < 1 {
+		return fmt.Errorf("no bug %q", n)
+	}
+	p := filepath.Join(dir, n+".kv")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "comment.") || strings.HasPrefix(line, "note ") && line != `note \0` {
+			return fmt.Errorf("bug %s holds a note or a comment, so it stays", n)
+		}
+	}
+	if err := os.Remove(filepath.Join(dir, n+".html")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Remove(p)
 }
 
 // saveSnapshot writes page, a page's HTML as the browser held it, to p.

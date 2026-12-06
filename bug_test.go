@@ -87,6 +87,65 @@ func TestBugReport(t *testing.T) {
 	}
 }
 
+// A report with no note and no comment is withdrawn on request: its files
+// go, the log says so and its number is not given again. A report with a
+// note or a comment stays.
+func TestBugWithdraw(t *testing.T) {
+	useJournal(t, "")
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	dir := filepath.Join(state, progName, "bugs")
+	s, _, _ := serveTree(t)
+	h := s.handler()
+	page := url.Values{"url": {"http://127.31.1.1:8080/x.md"}, "page": {"<!doctype html><p>seen"}}
+	noted := url.Values{"url": {"http://127.31.1.1:8080/x.md"}, "note": {"the coin"}, "page": {"<!doctype html><p>seen"}}
+	for _, want := range []string{"1", "2", "3"} {
+		form := page
+		if want == "2" {
+			form = noted
+		}
+		if rec := postBug(h, form, "same-origin"); rec.Body.String() != want {
+			t.Fatalf("report: body %q, want %q", rec.Body.String(), want)
+		}
+	}
+	postBug(h, url.Values{"bug": {"3"}, "comment": {"said"}}, "same-origin")
+	withdraw := func(n string) int {
+		return postBug(h, url.Values{"bug": {n}, "withdraw": {"1"}}, "same-origin").Code
+	}
+	if code := withdraw("1"); code != http.StatusNoContent {
+		t.Errorf("withdraw an empty report: status %d, want 204", code)
+	}
+	for _, f := range []string{"1.kv", "1.html"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			t.Errorf("%s stays after the withdrawal", f)
+		}
+	}
+	for _, n := range []string{"2", "3"} {
+		if code := withdraw(n); code != http.StatusConflict {
+			t.Errorf("withdraw bug %s, which says something: status %d, want 409", n, code)
+		}
+		if _, err := os.Stat(filepath.Join(dir, n+".kv")); err != nil {
+			t.Errorf("bug %s gone: %v", n, err)
+		}
+	}
+	for _, n := range []string{"1", "9", "../next", "0"} {
+		if code := withdraw(n); code == http.StatusNoContent {
+			t.Errorf("withdraw bug %q taken", n)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "next")); err != nil {
+		t.Errorf("next gone: %v", err)
+	}
+	if rec := postBug(h, page, "same-origin"); rec.Body.String() != "4" {
+		t.Errorf("after a withdrawal, got number %q, want 4", rec.Body.String())
+	}
+	path, _ := logFile()
+	log, _ := os.ReadFile(path)
+	if !strings.Contains(string(log), "bug 1 withdrawn: it holds no note and no comment") {
+		t.Errorf("log lacks the withdrawal:\n%s", log)
+	}
+}
+
 // --no-bug hides the button and refuses reports; a share never has either.
 func TestNoBug(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())

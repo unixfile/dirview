@@ -21,7 +21,7 @@ Where no journal socket exists, entries go to `~/.local/state/drvu/log` instead,
 - Each tree served and withdrawn, with the cause: a deleted lock, a Delete lock or Kill server button, or a signal. Then the server's stop and exit.
 - Stale locks and registry links cleared after a crash, and the SIGTERM that `--kill` and `--restart` send.
 - Every page request, with method, path, status and time taken. Live reload streams, the stylesheet, fonts and the favicon come with every page and are left out. A shared server adds the visitor's address.
-- Bug reports from the bug button at each page's foot, as one line starting `bug N:` with the page's URL, the note, the window, the browser, the build and the snapshot's path, and each comment as `bug N comment:`.
+- Bug reports from the bug button at each page's foot, as one line starting `bug N:` with the page's URL, the note, the window, the browser, the build and the snapshot's path, each comment as `bug N comment:`, and each withdrawn report as `bug N withdrawn:`.
 - Faults: render and git failures, refused links, inotify falling back to polling, and what net/http reports. A detached server's stderr goes to the same place, so a panic is kept.
 
 ## Privacy

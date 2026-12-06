@@ -840,35 +840,41 @@
 	// snapshot shows what the reader saw without running again; the server
 	// adds its own state. The button then says the number, and a field
 	// beside it takes a comment: Enter adds it, Escape or leaving the field
-	// drops it.
+	// drops it. A report with no selected text whose field closes without
+	// a comment is withdrawn, since it says nothing but the page.
 	const bugSaid = (b, word) => {
 		b.dataset.label ??= b.textContent;
 		b.textContent = word;
 		setTimeout(() => (b.textContent = b.dataset.label), 3000);
 	};
-	const bugComment = (b, n) => {
+	const bugComment = (b, n, note) => {
 		const f = document.createElement("input");
 		f.placeholder = "comment on bug " + n;
 		f.setAttribute("aria-label", "comment on bug " + n);
 		b.before(f);
 		f.focus();
 		let done = false;
-		const end = () => {
+		const end = (commented) => {
 			if (done) return;
 			done = true;
 			f.remove();
+			if (commented || note) return;
+			fetch(b.dataset.post, { method: "POST", body: new URLSearchParams({ bug: n, withdraw: "1" }) }).then(
+				(r) => bugSaid(b, r.ok ? "bug " + n + " withdrawn, no comment" : "withdraw failed"),
+				() => bugSaid(b, "withdraw failed"),
+			);
 		};
 		f.addEventListener("keydown", (e) => {
-			if (e.key === "Escape") return end();
+			if (e.key === "Escape") return end(false);
 			if (e.key !== "Enter" || !f.value.trim()) return;
 			const body = new URLSearchParams({ bug: n, comment: f.value.trim() });
-			end();
+			end(true);
 			fetch(b.dataset.post, { method: "POST", body }).then(
 				(r) => bugSaid(b, r.ok ? "comment on bug " + n + " added" : "comment failed"),
 				() => bugSaid(b, "comment failed"),
 			);
 		});
-		f.addEventListener("blur", end);
+		f.addEventListener("blur", () => end(false));
 	};
 	document.addEventListener("click", (e) => {
 		const b = e.target.closest("button.bug");
@@ -880,9 +886,10 @@
 		const base = document.createElement("base");
 		base.href = location.href;
 		page.querySelector("head").prepend(base);
+		const note = String(getSelection()).trim();
 		const body = new URLSearchParams({
 			url: location.href,
-			note: String(getSelection()).trim(),
+			note,
 			view: innerWidth + "x" + innerHeight + "+" + Math.round(scrollY),
 			ua: navigator.userAgent,
 			page: "<!doctype html>\n" + page.outerHTML,
@@ -892,7 +899,7 @@
 			.then(
 				(n) => {
 					bugSaid(b, "bug " + n + " filed");
-					bugComment(b, n);
+					bugComment(b, n, note);
 				},
 				() => bugSaid(b, "failed"),
 			);

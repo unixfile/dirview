@@ -4,7 +4,7 @@
 
 A small, faint `drvu bug` button sits at the foot of every page. It reports a bug in drvu and the server, not in the tree you are reading.
 
-A click files a numbered bug with the page attached, and the button says which, eg `bug 7 filed`. Text selected on the page goes in as the note. A field then opens beside the button for a comment: Enter adds it, Escape or clicking away leaves the bug without one.
+A click files a numbered bug with the page attached, and the button says which, eg `bug 7 filed`. Text selected on the page goes in as the note. A field then opens beside the button for a comment: Enter adds it. Escape or clicking away closes it, and when no text was selected either, the report says nothing but the page, so it is withdrawn: its files go and the button says so. Its number is not given again.
 
 Each report lands in `csi/bugs/` of the checkout the binary was built from, when `make build` built it there and that checkout has csi, so the bugs sit with drvu's own project. Otherwise, as for the package, it lands in `~/.local/state/drvu/bugs/`, or below `$XDG_STATE_HOME` when set:
 
