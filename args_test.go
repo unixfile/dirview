@@ -142,6 +142,39 @@ func TestParsePublicArgs(t *testing.T) {
 	}
 }
 
+// Every example in the public executable's help is a command line it
+// takes, so a reader who copies one starts a server.
+func TestPublicExamplesParse(t *testing.T) {
+	_, examples, ok := strings.Cut(publicUsage, "\nExamples:\n")
+	if !ok {
+		t.Fatal("the public usage has no Examples section")
+	}
+	examples, _, _ = strings.Cut(examples, "\n\n")
+	n := 0
+	for _, line := range strings.Split(examples, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || fields[0] != publicName {
+			continue
+		}
+		n++
+		if _, err := parsePublicArgs(fields[1:]); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+	if n < 3 {
+		t.Errorf("%d examples, want 3", n)
+	}
+}
+
+// The start line names a repo's URL below the server's root, base path
+// included.
+func TestRepoHint(t *testing.T) {
+	got := repoHint("http://127.0.0.1:8080/repos/")
+	if !strings.HasSuffix(got, " http://127.0.0.1:8080/repos/github.com/junegunn/fzf/") {
+		t.Errorf("repoHint: %q", got)
+	}
+}
+
 // parsePublicOK holds command lines the public executable takes.
 var parsePublicOK = []struct {
 	args []string
@@ -152,6 +185,7 @@ var parsePublicOK = []struct {
 	{[]string{"--addr=127.0.0.1", "--disk=6G", "--cache=64M"}, config{public: true, disk: "6G", addr: "127.0.0.1", cache: "64M"}},
 	{[]string{"--disk=6G", "--share=0.0.0.0", "--debug"}, config{public: true, disk: "6G", sharing: true, share: "0.0.0.0", debug: true}},
 	{[]string{"--disk=6G", "--share"}, config{public: true, disk: "6G", sharing: true}},
+	{[]string{"--disk=6G", "-a", "127.0.0.1:8080", "--base=/repos"}, config{public: true, disk: "6G", addr: "127.0.0.1:8080", base: "/repos"}},
 	{[]string{"-h"}, config{public: true, help: true}},
 	{[]string{"--help"}, config{public: true, help: true}},
 	{[]string{"-V"}, config{public: true, version: true}},

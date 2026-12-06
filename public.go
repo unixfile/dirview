@@ -42,10 +42,25 @@ Options:
   -V, --version         print when the binary was built and its commit
   -h, --help            print this help
 
+Examples:
+  @NAME@ --disk=6G -a 127.0.0.1:8080
+      serve behind a proxy on this machine, eg Caddy
+  @NAME@ --disk=6G -a 127.0.0.1:8080 --base=/@BASE@
+      the same, for a proxy that passes on only /@BASE@ of its domain
+  @NAME@ --disk=6G --share=0.0.0.0:8080
+      serve on every address of this machine, with no proxy
+
 It serves only repos fetched from a forge, never a tree here, in the
 foreground, to anyone who reaches the address. It lists no cache, shows no
-stop or bug button and opens nothing.
+stop or bug button and opens nothing. A repo's path follows the address,
+eg http://127.0.0.1:8080/github.com/junegunn/fzf/.
 `)
+
+// repoHint is the line that tells, on start, how to read a repo from the
+// server whose root URL is root.
+func repoHint(root string) string {
+	return "read a repo at its path below that, eg " + root + "github.com/junegunn/fzf/"
+}
 
 // Public runs the public executable on the process's arguments and exits.
 func Public() {
@@ -231,7 +246,9 @@ func servePublic(c config) int {
 		httpd.Shutdown(stop)
 	}()
 	logInfo("serves online repos at %s from %s, within %s", origin(c.ep), w.root, sizeText(limit))
-	fmt.Println(origin(c.ep) + "/")
+	url := origin(c.ep) + rooted("/")
+	fmt.Println(url)
+	fmt.Fprintln(os.Stderr, repoHint(url))
 	for _, line := range firewallNote(c.ep) {
 		fmt.Fprintln(os.Stderr, line)
 	}

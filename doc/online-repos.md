@@ -74,7 +74,7 @@ The listing names its source and the sources that failed first, so a partial lis
 
 ## On the open web
 
-`drvu-public --disk=SIZE -a ADDR` serves online repos to anyone who reaches the address, eg through Caddy in front of it. It serves no tree from the machine and no other address, and it runs in the foreground for a service manager. `--share=HOST` binds a public address directly instead. `--base=/drvu` puts every URL below `/drvu`, for a proxy that gives drvu only that part of a domain; the proxy passes the path on whole.
+`drvu-public --disk=SIZE -a ADDR` serves online repos to anyone who reaches the address, eg through Caddy in front of it. It serves no tree from the machine and no other address, and it runs in the foreground for a service manager. `--share=HOST` binds a public address directly instead. `--base=/drvu` puts every URL below `/drvu`, for a proxy that gives drvu only that part of a domain; the proxy passes the path on whole. On start it prints its root URL, base included, and on stderr a repo's URL below it, eg `http://127.0.0.1:8080/github.com/junegunn/fzf/`. `drvu-public --help` ends with examples for a proxy, a proxy with a base and no proxy.
 
 `drvu-public` is an executable of its own, built from the code `drvu` uses for online repos. It does not contain the bug button, the stop buttons, the index of servers, the browser launch, `--restart`, `-l`, `--kill`, `-p` or locks, so no flag or request can reach them. `make test` reads the binary's symbols and fails if one of them is there. `drvu --public` is gone and says where it went.
 
