@@ -14,7 +14,7 @@ A note that names itself#footnote[It says#footnote(label("fn:1")) once more\.]#l
 [item],
 )
 
-#wide(raw(block: true, "code in a quote"))]]
+#widecode(raw(block: true, "code in a quote"))]]
 
 #quote(block: true)[#text(font: "Iosevka", size: 0.8em)[tip]]
 
@@ -26,7 +26,7 @@ Not an alert\.]
 [☑ another],
 )
 
-#wide(align(center, table(columns: 2, align: (auto, auto,),
+#wide(align(center, table(columns: 2, align: (left, left,),
 table.header([#raw("a|b")], [x],),
 [], [trailing \\],
 )))

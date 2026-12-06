@@ -27,9 +27,9 @@ over lines\.]
 
 Read this\.]
 
-#wide(raw(block: true, "func main() {\n\tfmt.Println(\"a \\\"quoted\\\" \\\\ line\")\n}"))
+#widecode(raw(block: true, "func main() {\n\tfmt.Println(\"a \\\"quoted\\\" \\\\ line\")\n}"))
 
-#wide(raw(block: true, "indented code"))
+#widecode(raw(block: true, "indented code"))
 
 #line(length: 100%)
 
@@ -40,7 +40,7 @@ terms.item[Other][First\.
 Second\.],
 )
 
-#wide(align(center, table(columns: 4, align: (left, right, center, auto,),
+#wide(align(center, table(columns: 4, align: (left, right, center, left,),
 table.header([left], [right], [centre], [none],),
 [1], [2], [], [],
 [a \| b], [#raw("c")], [#strong[d]], [e],
@@ -53,7 +53,7 @@ A note#footnote[The note\.]#label("fn:1") and again#footnote(label("fn:1"))\, an
 
 Second paragraph\.]#label("fn:2")\.
 
-#wide(align(center, table(columns: 1, align: (auto,),
+#wide(align(center, table(columns: 1, align: (left,),
 table.header([one],),
 [column],
 )))

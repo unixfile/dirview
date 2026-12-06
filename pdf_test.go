@@ -125,8 +125,9 @@ func pdfTool(t *testing.T, pdf []byte, tool string, args ...string) string {
 	return string(out)
 }
 
-// On A4 a code line of 99 columns grows into the margins, centred, to
-// 168 mm, while a short block and the prose keep the text column. The
+// On A4 a code line of 99 columns grows into the margins to 168 mm, and
+// it, a line of 80 and a wide block in a list item all start at one edge,
+// 21 mm in, while a short block and the prose keep the text column. The
 // screen page keeps every block in its column. A table's text takes the
 // code's size on both.
 func TestPDFWideBlocks(t *testing.T) {
@@ -134,7 +135,9 @@ func TestPDFWideBlocks(t *testing.T) {
 	s, _, dir := serveTree(t)
 	useTypst(t, mustLook(t, "typst"))
 	long := strings.Repeat("x", 99)
-	doc := "Prose words.\n\n```\n" + long + "\n```\n\n```\nshort\n```\n\n| tablecell | b |\n|---|---|\n| c | d |\n"
+	mid := strings.Repeat("m", 80)
+	item := strings.Repeat("i", 80)
+	doc := "Prose words.\n\n```\n" + long + "\n```\n\n```\n" + mid + "\n```\n\n```\nshort\n```\n\n- an item\n\n  ```\n  " + item + "\n  ```\n\n| tablecell | b |\n|---|---|\n| c | d |\n"
 	if err := os.WriteFile(filepath.Join(dir, "wide.md"), []byte(doc), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +148,7 @@ func TestPDFWideBlocks(t *testing.T) {
 		left, wide float64 // the text column's left edge and the long line's width, in points
 		longLeft   float64 // where the long line starts
 	}{
-		{"pdf=a4", 47 * pdfMM, 99 * 4.8, (595.276 - 99*4.8) / 2},
+		{"pdf=a4", 47 * pdfMM, 99 * 4.8, (595.276 - 168*pdfMM) / 2},
 		{"pdf=screen", 8 * pdfMM, 99 * 4.8, 8 * pdfMM},
 	} {
 		rec := get(h, "/wide.md?"+c.query)
@@ -170,6 +173,11 @@ func TestPDFWideBlocks(t *testing.T) {
 		if c.query == "pdf=a4" {
 			if b := boxes[long]; !near(b[0], c.longLeft) || !near(b[2]-b[0], c.wide) {
 				t.Errorf("?%s: the long line spans %v to %v, want %v wide from %v", c.query, b[0], b[2], c.wide, c.longLeft)
+			}
+			for _, w := range []string{mid, item} {
+				if b := boxes[w]; !near(b[0], c.longLeft) {
+					t.Errorf("?%s: a %d-column line starts at %v, want the code edge %v", c.query, len(w), b[0], c.longLeft)
+				}
 			}
 		} else if b := boxes[long]; b[0] != 0 && !near(b[0], c.longLeft) {
 			t.Errorf("?%s: the long line starts at %v, want the column's %v", c.query, b[0], c.longLeft)
