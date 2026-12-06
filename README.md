@@ -59,6 +59,8 @@ drvu needs git. It saves a doc as PDF where typst is installed.
 
 `make install-deb` builds and installs two Debian packages: dirview and dirview-syntax, its syntax tree helper. The package's binary may bind port 80, so URLs carry no port.
 
+`make live` moves every running server to the last commit's build, for reading with the code under development; [development](doc/development.md) says how.
+
 ## Documentation
 
 - [Options and environment](doc/options.md): every option, the keyval output and the variables that set defaults

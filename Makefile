@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts run test blackbox bench clean install uninstall deb deb-syntax install-deb uninstall-deb
+.PHONY: all build syntax fonts run test blackbox bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -40,6 +40,34 @@ RUNADDR := 127.31.$(shell expr $$(id -u) - 1000).1:8080
 
 run: build syntax
 	@build/$(NAME) --restart --debug -a $(RUNADDR) .
+
+# live makes this checkout's last commit the drvu you read with: every
+# running server moves to it, the package's on port 80 included, and open
+# pages go on under the new code. It refuses uncommitted changes, so what
+# runs is a commit that passed make test. Each commit's binary and helper
+# get a directory of their own under LIVEDIR, which the build after does
+# not overwrite, and ~/.local/bin/drvu links there. The drvu-dev unit,
+# which make install writes, runs that link at login, so a login or
+# reboot serves the same commit; live writes and enables it, since the
+# package's unit leaves trees another binary served to that binary. A
+# build's bug button files into csi/bugs here.
+# A rollback is the older directory's drvu --restart --force, or make
+# install-deb for the package. Port 80 needs ~/bin/setup-port-80; without
+# it the servers move to 8080.
+LIVEDIR := $(HOME)/.local/lib/$(NAME)
+
+live:
+	@git diff --quiet HEAD || { echo "E16: uncommitted changes; commit, then make live" >&2; exit 16; }
+	@$(MAKE) -s build syntax
+	@dir=$(LIVEDIR)/$$(git rev-parse --short HEAD); \
+	mkdir -p "$$dir" && \
+	install -m 755 build/$(NAME) build/$(NAME)-syntax "$$dir/" && \
+	ln -sfn "$$dir/$(NAME)" $(HOME)/.local/bin/$(NAME) && \
+	mkdir -p $(dir $(USERUNIT)) && \
+	sed 's/@NAME@/$(NAME)/g; s|@BIN@|$(HOME)/.local/bin/$(NAME)|' systemd/dev.service.in > $(USERUNIT) && \
+	systemctl --user daemon-reload && \
+	systemctl --user enable --quiet $(NAME)-dev && \
+	"$$dir/$(NAME)" --restart --force
 
 # The page budget is measured in a run of its own, after the other tests
 # end: a compile or a test beside it adds the machine's load to a page's time.
@@ -87,6 +115,7 @@ install: build
 	-build/$(NAME) --restart
 
 uninstall:
+	-systemctl --user disable --quiet $(NAME)-dev 2>/dev/null
 	rm -f $(HOME)/.local/bin/$(NAME) $(HOME)/.local/bin/$(NAME)-public $(USERUNIT)
 	-systemctl --user daemon-reload
 

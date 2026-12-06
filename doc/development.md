@@ -6,6 +6,8 @@ A later run replaces the server on 8080 with the new build, serving the same tre
 
 It opens the browser only when no page of this directory was open on the old server, and says which happened. A hidden tab holds no connection, so it does not count and gets a second tab. `drvu --kill -a 127.31.N.1:8080` stops it.
 
+To read with the code under development, run `make live` after a commit. Every running server moves to the commit's build, the package's on port 80 included, and open pages go on under the new code. Bugs filed from its pages land in this checkout's `csi/bugs`. It refuses uncommitted changes, so what runs has passed `make test`. Each commit's binary and syntax helper get a directory of their own, `~/.local/lib/drvu/<commit>/`, which later builds leave alone, and `~/.local/bin/drvu` links there. It also writes and enables the `drvu-dev` user unit, which runs that link at login, so a reboot serves the same commit. To go back one commit, run the older directory's `drvu --restart --force`; to go back to the package, `make install-deb`. The servers keep port 80 only where every user may bind it, eg after `sysctl net.ipv4.ip_unprivileged_port_start=80`; elsewhere they move to 8080.
+
 ## Two executables
 
 The root directory is a library package. Each executable has only its main under `cmd/`: `cmd/local` builds `drvu`, the reader, and `cmd/public` builds `drvu-public`, for the open web. `make build` builds both into `build/`.

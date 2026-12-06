@@ -4,7 +4,7 @@ drvu needs git.
 
 Saving a doc as PDF also needs typst. No Debian suite packages it, so install a release binary from https://github.com/typst/typst/releases, eg into `/usr/local/bin`, or build it with `cargo install --locked typst-cli`. The server must find it on its PATH, and the PDF's fonts, STIX Two Text and Iosevka, among the machine's fonts.
 
-`make install` links `build/drvu` into `~/.local/bin`.
+`make install` links `build/drvu` into `~/.local/bin`. `make live`, in `doc/development.md`, installs a commit's build instead and moves every server to it.
 
 ## Debian packages
 
