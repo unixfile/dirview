@@ -272,7 +272,7 @@ func TestPDFCarriesItsSource(t *testing.T) {
 	pdfTool(t, pdf, "qpdf", "--check", "{}")
 	// The header names the repo, the path and the commit, and stays out of
 	// the text.
-	line := "r/a/" + name + "@" + head(t, dir, "HEAD")[:7]
+	line := "example.org/r/a/" + name + "@" + head(t, dir, "HEAD")[:7]
 	if !bytes.Contains(pdf, []byte(pdfLiteral(winAnsi(line))+" Tj")) {
 		t.Errorf("no header %q", line)
 	}
@@ -455,7 +455,7 @@ func TestStampPDFRefuses(t *testing.T) {
 	}
 }
 
-// The source line names the repo's path on its host without .git, the
+// The source line names the repo's host and path without user, port or .git, the
 // file's path and git's short hash, marked -dirty where the file differs;
 // outside a repo it is the file's name.
 func TestPDFSourceLine(t *testing.T) {
@@ -470,10 +470,10 @@ func TestPDFSourceLine(t *testing.T) {
 		keys []pdfKey
 		want string
 	}{
-		{git("https://github.com/u/r.git", "false"), "u/r/doc/page.md@a1b2c3d"},
-		{git("https://u:secret@github.com/u/r", "true"), "u/r/doc/page.md@a1b2c3d-dirty"},
-		{git("git@github.com:u/r.git", "false"), "u/r/doc/page.md@a1b2c3d"},
-		{git("ssh://git@host.example:22/srv/r.git/", "false"), "srv/r/doc/page.md@a1b2c3d"},
+		{git("https://github.com/u/r.git", "false"), "github.com/u/r/doc/page.md@a1b2c3d"},
+		{git("https://u:secret@github.com/u/r", "true"), "github.com/u/r/doc/page.md@a1b2c3d-dirty"},
+		{git("git@github.com:u/r.git", "false"), "github.com/u/r/doc/page.md@a1b2c3d"},
+		{git("ssh://git@host.example:22/srv/r.git/", "false"), "host.example/srv/r/doc/page.md@a1b2c3d"},
 		{git("/srv/git/r.git", "false"), "/srv/git/r/doc/page.md@a1b2c3d"},
 		{git("", "false"), "doc/page.md@a1b2c3d"},
 		{[]pdfKey{{"SourceSHA256", "00"}}, "page.md"},

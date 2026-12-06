@@ -28,7 +28,7 @@ const (
 )
 
 // pdfSourceLine names the source on screen and paper: the repo, the file's path in it
-// and git's short hash of the commit, eg u/r/doc/a.md@a1b2c3d, with -dirty
+// and git's short hash of the commit, eg github.com/u/r/doc/a.md@a1b2c3d, with -dirty
 // where the file differs from that commit. A repo without a URL leaves
 // out the repo, and outside a repo it is the file's name.
 func pdfSourceLine(name string, keys []pdfKey) string {
@@ -51,16 +51,28 @@ func pdfSourceLine(name string, keys []pdfKey) string {
 	return line
 }
 
-// repoName is a repo's path on its host, without .git, eg u/r for
-// https://github.com/u/r.git or git@github.com:u/r. A URL without a host,
-// eg /srv/git/r.git, keeps its whole path.
+// repoName is a repo's host and path, without user, port or .git, eg
+// github.com/u/r for https://u:secret@github.com/u/r.git or
+// git@github.com:u/r. A URL without a host, eg /srv/git/r.git, keeps its
+// whole path.
 func repoName(u string) string {
+	host := ""
 	if i := strings.Index(u, "://"); i >= 0 {
-		_, u, _ = strings.Cut(u[i+3:], "/")
-	} else if host, p, ok := strings.Cut(u, ":"); ok && !strings.Contains(host, "/") {
-		u = p
+		host, u, _ = strings.Cut(u[i+3:], "/")
+	} else if h, p, ok := strings.Cut(u, ":"); ok && !strings.Contains(h, "/") {
+		host, u = h, p
 	}
-	return strings.TrimSuffix(strings.TrimSuffix(u, "/"), ".git")
+	if i := strings.LastIndex(host, "@"); i >= 0 {
+		host = host[i+1:]
+	}
+	if h, _, ok := strings.Cut(host, ":"); ok {
+		host = h
+	}
+	u = strings.TrimSuffix(strings.TrimSuffix(u, "/"), ".git")
+	if host == "" {
+		return u
+	}
+	return host + "/" + u
 }
 
 // header stamps line at the top right of each page as a watermark
