@@ -1216,14 +1216,15 @@
 	};
 	addEventListener("resize", measureBars);
 	document.addEventListener("DOMContentLoaded", measureBars);
-	// fit spreads column view's columns across the body: as many as fit
-	// with a gap of 2em, and the width left over goes into the gaps, up
-	// to 8em each, so the window's sides keep only the body's 1em and no
-	// band of rounding. Past 8em the rest stays at the sides. The
-	// stylesheet's own strip, a whole number of columns centred, stands
-	// in without the script. The strip is the body's width less 1px,
-	// since Firefox lays out in sixtieths of a pixel and could fit a
-	// column fewer in an exact width.
+	// fit spreads column view's columns across the window evenly: as
+	// many as fit with spaces of at least 2em, and the width left over
+	// split into equal spaces, one between each two columns and one at
+	// each side, so the sides frame the text as a page's margins do. A
+	// gap grows to 8em at most; past that the rest goes to the sides.
+	// The stylesheet's own strip, a whole number of columns with gaps of
+	// 2em, stands in without the script. The strip is 1px wider than its
+	// columns and gaps, since Firefox lays out in sixtieths of a pixel
+	// and could fit a column fewer in an exact width.
 	const fit = () => {
 		const b = document.body;
 		if (!b) return;
@@ -1235,14 +1236,14 @@
 		}
 		b.style.removeProperty("--colgap");
 		const cs = getComputedStyle(b);
-		const w = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+		const w = b.clientWidth;
 		const em = parseFloat(cs.fontSize);
 		const m = parseFloat(cs.getPropertyValue("--measure"));
 		if (!w || !m) return;
-		const n = Math.max(1, Math.floor((w + 2 * em) / (m + 2 * em)));
-		const gap = n > 1 ? Math.min(8 * em, (w - n * m) / (n - 1)) : 2 * em;
+		const n = Math.max(1, Math.floor((w - 2 * em) / (m + 2 * em)));
+		const gap = Math.max(2 * em, Math.min(8 * em, (w - n * m) / (n + 1)));
 		b.style.setProperty("--colgap", gap + "px");
-		b.style.setProperty("--strip", Math.min(w, n * m + (n - 1) * gap) + "px");
+		b.style.setProperty("--strip", Math.min(w - 2 * em, n * m + (n - 1) * gap + 1) + "px");
 	};
 
 	// Column view: a doc's main is a strip of columns one window high that

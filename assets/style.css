@@ -76,6 +76,9 @@
    page's view links, which the script measures into --search-h and
    --view-h. */
 html { background: var(--page); scrollbar-gutter: stable; scroll-padding-top: calc(var(--search-h, 0px) + var(--view-h, 0px)); }
+/* A doc in column view never scrolls down, so it keeps no space for a
+   scrollbar, and its margins are even at both sides. */
+html.columns:has(> body.doc) { scrollbar-gutter: auto; }
 body {
   max-width: 58ch;
   margin: 2em auto;
@@ -569,7 +572,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    The body is one window high and does not scroll; main takes the height
    the header, the search row and the foot leave, and scrolls sideways.
    Its width is a whole number of columns, so none shows in part; the
-   script widens the gaps so the columns fill the body, see fit in
+   script spreads the columns evenly across the window, see fit in
    live.js, and this width stands in without it. Each
    column is 58ch, the doc's measure, of a type that scales with half the
    window's width, as the page's scales with the whole, so two columns
