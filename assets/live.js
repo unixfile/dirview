@@ -193,12 +193,14 @@
 				const held = document.activeElement === box();
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
+				mount();
 				scrollTo(x, y);
 				// In column view the place is main's, sideways.
 				if (columnar()) {
 					strip().scrollLeft = left;
 					lastX = left;
 				}
+				setAway();
 				setPressed();
 				sel = null;
 				if (held) hold();
@@ -465,9 +467,9 @@
 		else if (el.matches("table")) parts = [...el.querySelectorAll(":scope > tbody > tr")];
 		else if (el.matches("main, div")) {
 			let any = false;
-			// In column view a search's own lines sit in main; they are
-			// not the page's.
-			for (const c of [...el.children]) if (!c.matches("div.found, p.unfound") && filter(c, q, ranges)) any = true;
+			// In column view a search's own lines and the header sit in
+			// main; they are not the page's.
+			for (const c of [...el.children]) if (!c.matches("div.found, p.unfound") && !masthead.includes(c) && filter(c, q, ranges)) any = true;
 			for (const p of el.querySelectorAll(":scope > p.file")) {
 				const next = p.nextElementSibling;
 				if (p.hidden && next && next.matches("pre.diff") && !next.hidden) p.hidden = false;
@@ -729,6 +731,7 @@
 	let lastX = 0;
 	document.addEventListener("scroll", (e) => {
 		if (!columnar() || e.target !== strip()) return;
+		setAway();
 		if (e.target.scrollLeft < lastX) wake();
 		else settle();
 		lastX = e.target.scrollLeft;
@@ -1189,8 +1192,15 @@
 		const root = document.documentElement.style;
 		root.setProperty("--search-h", (row ? row.offsetHeight : 0) + "px");
 		root.setProperty("--view-h", (view ? view.offsetHeight : 0) + "px");
-		// A column's height caps an image's in column view.
-		if (columnar()) root.setProperty("--cols-h", strip().clientHeight + "px");
+		// A column's height caps an image's in column view; the search
+		// row there stands at main's left edge, under the header's foot.
+		if (columnar()) {
+			const m = strip();
+			const head = masthead.find((el) => el.matches("header"));
+			root.setProperty("--strip-left", m.getBoundingClientRect().left + "px");
+			if (head) root.setProperty("--head-b", head.getBoundingClientRect().bottom + "px");
+			root.setProperty("--cols-h", m.clientHeight + "px");
+		}
 	};
 	addEventListener("resize", measureBars);
 	document.addEventListener("DOMContentLoaded", measureBars);
@@ -1207,6 +1217,23 @@
 	// view keeps its place among the columns shown.
 	const strip = () => document.querySelector("body.doc > main");
 	const columnar = () => document.documentElement.classList.contains("columns") && !!strip();
+	// The masthead is the build stamp and the header. In column view they
+	// head the first column, so they move into main and scroll away with
+	// it; out of it they go back above the search row. The stylesheet
+	// hides them until they are in place.
+	let masthead = [];
+	const mount = () => {
+		const m = strip();
+		if (!m) return (masthead = []);
+		if (!masthead.length || !masthead[0].isConnected)
+			masthead = [...document.querySelectorAll("body > p.built, body > header")];
+		if (!masthead.length) return;
+		if (columnar()) m.prepend(...masthead);
+		else (document.querySelector("body > div.search") || m).before(...masthead);
+	};
+	// away marks the strip moved from its start, where the search row
+	// leaves the header's foot for the window's top.
+	const setAway = () => document.documentElement.classList.toggle("away", columnar() && strip().scrollLeft >= 1);
 	const inColumns = (el) => columnar() && strip().contains(el) && !el.closest("details.latest");
 	// grid is the strip's geometry: n columns show, each step apart, with
 	// gap between them, and the last one starts at max. The width is
@@ -1264,7 +1291,7 @@
 	const place = () => {
 		const m = strip();
 		if (!m) return null;
-		const blocks = [...m.children].filter((el) => !el.hidden && el.getClientRects().length);
+		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && el.getClientRects().length);
 		if (!columnar()) {
 			const row = document.querySelector("div.search");
 			const top = row ? row.getBoundingClientRect().bottom : 0;
@@ -1298,12 +1325,15 @@
 	const setColumns = (on) => {
 		const at = place();
 		document.documentElement.classList.toggle("columns", on);
+		mount();
 		aim = null;
 		lastX = 0;
 		setPressed();
 		measureBars();
 		placeResults();
 		restore(at);
+		lastX = columnar() ? strip().scrollLeft : 0;
+		setAway();
 		kept = place();
 		settle();
 	};
@@ -1373,6 +1403,8 @@
 	document.addEventListener("DOMContentLoaded", () => {
 		setPressed();
 		if (!columnar()) return;
+		mount();
+		measureBars();
 		kept = place();
 		if (document.fonts) document.fonts.ready.then(() => (location.hash ? toFragment() : keepPlace()));
 	});

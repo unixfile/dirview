@@ -568,18 +568,25 @@ def test_column_view_keeps_the_place(servers, wide):
     wide.click("input.search")
     wide.keyboard.press("Space")
     wide.keyboard.press("Space")
+    # The first of the doc's blocks in view: the header and stamp, which
+    # head the first column, are not the doc's.
     first = """(() => {
         const m = document.querySelector("main");
         const left = m.getBoundingClientRect().left;
         const row = document.querySelector("div.search").getBoundingClientRect().bottom;
         const on = document.documentElement.classList.contains("columns");
-        return [...m.children].findIndex((el) => on ? el.getBoundingClientRect().left >= left - 1 : el.getBoundingClientRect().bottom > row);
+        const blocks = [...m.children].filter((el) => !el.matches("header, p.built"));
+        return blocks.findIndex((el) => on ? el.getBoundingClientRect().left >= left - 1 : el.getBoundingClientRect().bottom > row);
     })()"""
     shown = wide.evaluate(first)
     assert shown > 10, shown
-    wide.click("header button.columns")
+    # The header has scrolled away with the first column, so the view is
+    # turned off and on through the command list. Opening it can scroll
+    # the page, so the place is taken after.
+    wide.keyboard.type(":columns")
+    wide.keyboard.press("Enter")
+    assert not wide.evaluate(COLUMNS)["on"]
     assert wide.evaluate(first) == shown
-    # Opening the palette can scroll the page, so the place is taken after.
     wide.keyboard.type(":columns")
     shown = wide.evaluate(first)
     wide.keyboard.press("Enter")
@@ -588,7 +595,8 @@ def test_column_view_keeps_the_place(servers, wide):
         """((i) => {
             const m = document.querySelector("main");
             const cs = getComputedStyle(m);
-            return (m.children[i].getBoundingClientRect().left - m.getBoundingClientRect().left) / (parseFloat(cs.columnWidth) + parseFloat(cs.columnGap));
+            const el = [...m.children].filter((el) => !el.matches("header, p.built"))[i];
+            return (el.getBoundingClientRect().left - m.getBoundingClientRect().left) / (parseFloat(cs.columnWidth) + parseFloat(cs.columnGap));
         })""",
         shown,
     )

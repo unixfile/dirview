@@ -575,12 +575,21 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    cap. A window too narrow for two columns keeps the page's type.
    The whole body takes that type, so the header, the search row, the
    build stamp and the foot are a column's width and keep their
-   proportions to the text. They stay fixed over the leftmost column
-   shown, at its left edge; the other columns stand beside them.
+   proportions to the text. The script moves the build stamp and the
+   header into main, where they head the first column and scroll away
+   with it; until it does they stay hidden, so no page shows them above
+   the columns first. Every column after the first starts at the top.
+   The search row is fixed over the leftmost column shown, and fades as
+   it does on the page when nothing needs it. While the first column is
+   at the left it sits under the header, where the header's margin keeps
+   it a place; once the strip has moved, the root has the class away and
+   the row sits at the window's top, over the text, as the sticky row
+   does on the page. The script measures main's left edge into
+   --strip-left and the header's foot into --head-b.
    --measure, --colgap and --strip hold the column, the gap and main's
-   width as lengths resolved in the body's type, so the header, whose own
-   type is smaller, lines up with main. --strip's 100% is the body's
-   width for every child of the body.
+   width as lengths resolved in the body's type, so rows whose own type
+   is smaller line up with main. --strip's 100% is the body's width for
+   every child of the body.
    A long code line wraps rather than scroll, since a box that scrolls
    cannot break across columns: a block taller than a column would be cut
    off. It wraps at the column's edge, as a terminal does, not at its
@@ -600,9 +609,13 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
    column whatever the type, so there it keeps the page's type. */
 @media (width >= 1028px) { :root.columns body.doc { font-size: clamp(16px, 1.5vw, 38px); } }
-:root.columns body.doc > :is(p.built, header, div.search, p.bug) { width: 100%; max-width: var(--measure);
-  margin-left: calc((100% - var(--strip)) / 2); margin-right: auto; }
-:root.columns body.doc > p.bug { margin-top: 0.5em; }
+:root.columns body.doc > p.bug { width: 100%; max-width: var(--measure); margin: 0.5em auto 0 calc((100% - var(--strip)) / 2); }
+:root.columns body.doc > :is(p.built, header) { visibility: hidden; position: absolute; }
+:root.columns body.doc main > header { margin-bottom: calc(1.7em + var(--search-h, 2em)); break-inside: avoid; }
+:root.columns body.doc main > p.built { margin-top: 0; }
+:root.columns body.doc > div.search { position: fixed; top: calc(var(--head-b, 0px) + 0.5em); left: var(--strip-left, 1em);
+  width: min(var(--measure), 100vw - 2em); margin: 0; box-sizing: border-box; }
+:root.columns.away body.doc > div.search { top: 0; }
 :root.columns body.doc > main {
   flex: 1 1 0;
   min-height: 0;
