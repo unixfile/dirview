@@ -178,7 +178,7 @@ header details.theme button[data-theme="light"] { color-scheme: light; }
 header details.theme button[data-theme="system"] { color-scheme: light dark; }
 header details.theme button[data-theme="dark"] { color-scheme: dark; }
 header details.theme button:focus-visible, header details.pdf a:focus-visible, header details:is(.theme, .pdf) > summary:focus-visible,
-  header > span > a:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+  header > span > a:focus-visible, header button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 :root[data-theme="dark"] button[data-theme="dark"], :root[data-theme="light"] button[data-theme="light"],
   :root[data-theme="green"] button[data-theme="green"], :root:not([data-theme]) button[data-theme="system"] { box-shadow: inset 0 0 0 1px var(--text); }
 /* The header's tool links, raw, rss and checkout, look like the pdf
@@ -187,6 +187,13 @@ header details.theme button:focus-visible, header details.pdf a:focus-visible, h
    They keep their underline, so they still read as links. */
 header > span > a { color: var(--muted); font-size: max(0.625em, 11px); }
 header > span > a:hover { color: var(--text); }
+/* A doc's columns turns column view on and off. It changes a setting,
+   so it is a button, drawn as text the size of the tool links; while
+   column view is on it is in reverse video, as the view on screen is in
+   a view row, its block reaching past the word without moving it. */
+header button.columns { all: unset; cursor: pointer; white-space: nowrap; color: var(--muted); font-size: max(0.625em, 11px); }
+header button.columns:hover { color: var(--text); }
+:root.columns header button.columns { color: var(--page); background: var(--text); margin: 0 -0.4em; padding: 0 0.4em; }
 /* Buttons are flat, as on printed paper: one border in the text's
    colour, square corners, no bevel. */
 header button, table.locks button, p.bug button.bug {
@@ -493,12 +500,12 @@ button.copy:focus-visible, button.share:focus-visible { outline: none; }
    control takes no pointer, so nothing presses it unseen. The box keeps
    the keyboard. The sticky rows turn clear too, so text scrolls through
    them unhidden. */
-input.search, span.tools, header > span > a, header details.theme, header details.pdf, header form, div.view > * { transition: opacity 0.3s; }
+input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > * { transition: opacity 0.3s; }
 div.search, div.view { transition: background-color 0.3s; }
-html.calm :is(input.search, span.tools, header > span > a, header details.theme, header details.pdf, header form, div.view > *) { opacity: 0; pointer-events: none; }
+html.calm :is(input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > *) { opacity: 0; pointer-events: none; }
 html.calm :is(div.search, div.view) { background-color: transparent; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  input.search, span.tools, header > span > a, header details.theme, header details.pdf, header form, div.view > *, div.search, div.view { transition: none; }
+  input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > *, div.search, div.view { transition: none; }
 }
 /* While the copy button reads the page's text, the program's own lines and links
    leave the layout, so only the page's content is copied: a listing's
@@ -553,6 +560,64 @@ p.conn.fade { animation: conn 3s ease-in forwards; }
    data itself, is set at code size: half the body, never under 11px. It
    follows the rules above, which set these at 0.8em. */
 details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.own, div.found p.note { font-size: max(0.5em, 11px); }
+
+/* Column view: a doc's text flows down columns one window high, from
+   each column into the next, and the page scrolls sideways, as a
+   newspaper reads. The header's columns button turns it on, and the
+   script keeps the choice on the root, as it keeps the colour mode. Only
+   a doc takes it, and only on screen: a print gets the page.
+   The body is one window high and does not scroll; main takes the height
+   the header, the search row and the foot leave, and scrolls sideways.
+   Its width is a whole number of columns, so none shows in part. Each
+   column is 58ch of main's type, the doc's measure. That type scales
+   with half the window's width, as the page's scales with the whole, so
+   two columns fit where the page fits one, and more once the type
+   reaches its 38px cap. A window too narrow for two columns keeps the
+   page's type. Code and tables in a column size themselves from
+   58ch of main's type, as on the page.
+   The header, the search row, the build stamp and the foot keep the
+   page's type and its 58ch, so the header holds still from page to page.
+   --measure holds that 58ch as a length, resolved in the body's type;
+   58ch on the header itself would be its own smaller type's.
+   A long code line wraps rather than scroll, since a box that scrolls
+   cannot break across columns: a block taller than a column would be cut
+   off. It wraps at the column's edge, as a terminal does, not at its
+   first tab, which would leave the tab alone on a line. Text, a table's
+   cells included, breaks a word only when it alone is wider than its
+   column, so a table keeps its columns' widths. An image or
+   graph is at most a column high, as the script measures it into
+   --cols-h. A heading stays with the text it heads. */
+@property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@media screen {
+:root.columns body.doc { --measure: 58ch; max-width: none; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
+  display: flex; flex-direction: column; }
+:root.columns body.doc > :is(p.built, header, div.search, p.bug) { width: 100%; max-width: var(--measure); margin-left: auto; margin-right: auto; }
+:root.columns body.doc > p.bug { margin-top: 0.5em; }
+:root.columns body.doc > main {
+  --gap: 2em;
+  flex: 1 1 0;
+  min-height: 0;
+  font-size: clamp(16px, 1.5vw, 38px);
+  width: 100%;
+  width: max(round(down, 100% + var(--gap), 58ch + var(--gap)) - var(--gap), min(100%, 58ch));
+  margin: 0 auto;
+  column-width: 58ch;
+  column-gap: var(--gap);
+  column-fill: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overflow-wrap: break-word;
+}
+:root.columns body.doc main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+:root.columns body.doc main :is(img, div.graph, tr) { break-inside: avoid; }
+:root.columns body.doc main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
+:root.columns body.doc main div.sourceCode, :root.columns body.doc main pre { overflow: visible; }
+:root.columns body.doc main pre, :root.columns body.doc main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
+/* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
+   a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
+   column whatever the type, so there it keeps the page's type. */
+@media (width < 1028px) { :root.columns body.doc > main { font-size: inherit; } }
+}
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */
 pre > code.sourceCode > span:target, pre > code.sourceCode > span.marked { background: var(--target); }

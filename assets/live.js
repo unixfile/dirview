@@ -13,9 +13,18 @@
 	try {
 		theme(localStorage.getItem(themeKey));
 	} catch {}
+	// Column view is kept the same way, on the root as the class columns,
+	// so a doc opens in the view the reader left it in. Only a doc takes
+	// it; the stylesheet does the layout and the section on column view
+	// below the moves.
+	const colsKey = "columns";
+	try {
+		document.documentElement.classList.toggle("columns", localStorage.getItem(colsKey) === "on");
+	} catch {}
 	// Another tab of this server follows the choice.
 	addEventListener("storage", (e) => {
 		if (e.key === themeKey) theme(e.newValue);
+		if (e.key === colsKey) setColumns(e.newValue === "on");
 	});
 	document.addEventListener("click", (e) => {
 		// A click outside an open menu of the header closes it, and so
@@ -112,7 +121,8 @@
 		sel = el;
 		if (!el) return;
 		el.classList.add("sel");
-		el.scrollIntoView({ block: "nearest" });
+		if (inColumns(el)) bring(el, false, true);
+		else el.scrollIntoView({ block: "nearest" });
 	};
 	// hold gives the box the keyboard, except on a touch screen, where
 	// focus would raise the on-screen keyboard.
@@ -178,14 +188,23 @@
 					else el.classList.add("changed");
 				}
 				const x = scrollX, y = scrollY;
+				const old = document.querySelector("main");
+				const left = old ? old.scrollLeft : 0;
 				const held = document.activeElement === box();
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
 				scrollTo(x, y);
+				// In column view the place is main's, sideways.
+				if (columnar()) {
+					strip().scrollLeft = left;
+					lastX = left;
+				}
+				setPressed();
 				sel = null;
 				if (held) hold();
 				backlinks();
 				measureBars();
+				if (columnar()) kept = place();
 				url = live.dataset.live;
 				seeServer();
 				if (es) es.close();
@@ -446,7 +465,9 @@
 		else if (el.matches("table")) parts = [...el.querySelectorAll(":scope > tbody > tr")];
 		else if (el.matches("main, div")) {
 			let any = false;
-			for (const c of [...el.children]) if (filter(c, q, ranges)) any = true;
+			// In column view a search's own lines sit in main; they are
+			// not the page's.
+			for (const c of [...el.children]) if (!c.matches("div.found, p.unfound") && filter(c, q, ranges)) any = true;
 			for (const p of el.querySelectorAll(":scope > p.file")) {
 				const next = p.nextElementSibling;
 				if (p.hidden && next && next.matches("pre.diff") && !next.hidden) p.hidden = false;
@@ -476,6 +497,7 @@
 			p.textContent = "nothing on this page";
 			main.after(p);
 		}
+		placeResults();
 		if (window.Highlight && CSS.highlights) CSS.highlights.set("search", new Highlight(...ranges));
 	};
 	// withQuery is this page's URL holding q, or none; other parameters
@@ -615,6 +637,7 @@
 				else if (inPlace) (document.querySelector("p.unfound") || main).after(results);
 				else main.before(results);
 				if (!inPlace) main.hidden = true;
+				placeResults();
 				// Typed further down a listing, the results begin above the
 				// window; they come into view under the row.
 				if (!inPlace && results.getBoundingClientRect().top < 0) results.scrollIntoView({ block: "start" });
@@ -634,7 +657,10 @@
 		clearSearch();
 		for (let d = el.parentElement; d; d = d.parentElement) if (d.matches("details") && d.firstElementChild !== el) d.open = true;
 		if (el.id) location.hash = el.id;
-		else el.scrollIntoView({ block: "center" });
+		// The same hash again fires no hashchange, so column view brings
+		// the match itself.
+		if (inColumns(el)) bring(el, true, false);
+		else if (!el.id) el.scrollIntoView({ block: "center" });
 		hold();
 	};
 	document.addEventListener("DOMContentLoaded", () => {
@@ -667,7 +693,10 @@
 	const chrome = "header, div.search, div.view";
 	// While calmTimer runs, the controls stay shown.
 	let calmTimer = null;
+	// In column view the page's start is main's left end, and a scroll to
+	// the left counts as a scroll up.
 	const atTop = () => {
+		if (columnar()) return strip().scrollLeft < 1;
 		const m = document.querySelector("main");
 		const row = document.querySelector("div.search");
 		return !m || m.getBoundingClientRect().top >= (row ? row.getBoundingClientRect().bottom : 0);
@@ -697,6 +726,13 @@
 		else settle();
 		lastY = scrollY;
 	}, { passive: true });
+	let lastX = 0;
+	document.addEventListener("scroll", (e) => {
+		if (!columnar() || e.target !== strip()) return;
+		if (e.target.scrollLeft < lastX) wake();
+		else settle();
+		lastX = e.target.scrollLeft;
+	}, { capture: true, passive: true });
 	document.addEventListener("focusin", settle);
 	document.addEventListener("focusout", () => setTimeout(settle));
 	document.addEventListener("DOMContentLoaded", settle);
@@ -823,7 +859,8 @@
 
 	// The bug button, at each page's foot, files a numbered bug in the
 	// program itself, not in the tree it shows. It sends the page's URL, the
-	// selected text as the note, the window's size and scroll, the browser,
+	// selected text as the note, the window's size and scroll, in column
+	// view with main's scroll sideways after it, the browser,
 	// and a snapshot of the page as it stands, scripts taken out, so the
 	// snapshot shows what the reader saw without running again; the server
 	// adds its own state. The button then says the number, and a field
@@ -878,7 +915,7 @@
 		const body = new URLSearchParams({
 			url: location.href,
 			note,
-			view: innerWidth + "x" + innerHeight + "+" + Math.round(scrollY),
+			view: innerWidth + "x" + innerHeight + "+" + Math.round(scrollY) + (columnar() ? " columns+" + Math.round(strip().scrollLeft) : ""),
 			ua: navigator.userAgent,
 			page: "<!doctype html>\n" + page.outerHTML,
 		});
@@ -937,6 +974,8 @@
 			add(n, viewWhat[n] || (n.startsWith("as ") ? "this file " + n : n), a);
 		}
 		for (const a of document.querySelectorAll("header > span > a")) add(text(a), viewWhat[text(a)] || text(a), a);
+		const cols = document.querySelector("header button.columns");
+		if (cols) add("columns", columnar() ? "back to one column" : "read in columns that scroll sideways", cols);
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
 		const crumbs = [...document.querySelectorAll("header nav a")];
@@ -1089,7 +1128,8 @@
 					if (e.key === "ArrowDown") select(walk[Math.min(i + 1, walk.length - 1)]);
 					else select(walk[i < 0 ? walk.length - 1 : Math.max(i - 1, 0)]);
 					if (b) b.focus({ preventScroll: true });
-				} else if (inBox) scrollBy(0, e.key === "ArrowDown" ? 40 : -40);
+				} else if (columnar()) shift(e.key === "ArrowDown" ? 1 : -1);
+				else if (inBox) scrollBy(0, e.key === "ArrowDown" ? 40 : -40);
 				else return;
 				break;
 			case "Enter": {
@@ -1114,8 +1154,22 @@
 				else up();
 				break;
 			case " ":
-				if (!inBox || q) return;
-				scrollBy(0, (e.shiftKey ? -0.85 : 0.85) * innerHeight);
+				if (q || (!inBox && (presses || !columnar()))) return;
+				if (columnar()) shift(e.shiftKey ? -screenful() : screenful());
+				else scrollBy(0, (e.shiftKey ? -0.85 : 0.85) * innerHeight);
+				break;
+			// The page keys move column view by a window of columns, and
+			// Home and End outside the box to either end; the box keeps
+			// Home and End for its caret.
+			case "PageDown":
+			case "PageUp":
+				if (!columnar()) return;
+				shift(e.key === "PageDown" ? screenful() : -screenful());
+				break;
+			case "Home":
+			case "End":
+				if (inBox || !columnar()) return;
+				shift(e.key === "End" ? Infinity : -Infinity);
 				break;
 			default:
 				return;
@@ -1135,9 +1189,194 @@
 		const root = document.documentElement.style;
 		root.setProperty("--search-h", (row ? row.offsetHeight : 0) + "px");
 		root.setProperty("--view-h", (view ? view.offsetHeight : 0) + "px");
+		// A column's height caps an image's in column view.
+		if (columnar()) root.setProperty("--cols-h", strip().clientHeight + "px");
 	};
 	addEventListener("resize", measureBars);
 	document.addEventListener("DOMContentLoaded", measureBars);
+
+	// Column view: a doc's main is a strip of columns one window high that
+	// scrolls sideways; the stylesheet lays it out. The view rests on whole
+	// columns. The wheel moves it a column per turn in the turn's direction,
+	// and a column more for each column's width the turn runs on. Up and
+	// Down move a column, Space, PageDown and PageUp a window of columns,
+	// Home and End to either end. A jump to a heading, a match or a
+	// fragment puts its column first; a highlight moved by the keys brings
+	// its column into view. The reader's place survives a toggle, a resize,
+	// the fonts arriving and a live update: the first block that starts in
+	// view keeps its place among the columns shown.
+	const strip = () => document.querySelector("body.doc > main");
+	const columnar = () => document.documentElement.classList.contains("columns") && !!strip();
+	const inColumns = (el) => columnar() && strip().contains(el) && !el.closest("details.latest");
+	// grid is the strip's geometry: n columns show, each step apart, with
+	// gap between them, and the last one starts at max. The width is
+	// measured unrounded, since clientWidth's whole pixels would set the
+	// step off by a fraction that adds up over many columns.
+	const grid = () => {
+		const m = strip();
+		const cs = getComputedStyle(m);
+		const w = m.getBoundingClientRect().width, gap = parseFloat(cs.columnGap) || 0, cw = Math.min(parseFloat(cs.columnWidth) || w, w);
+		const n = Math.max(1, Math.floor((w + gap + 1) / (cw + gap)));
+		const step = (w + gap) / n;
+		return { m, n, step, gap, max: Math.max(0, Math.round((m.scrollWidth - w) / step)) };
+	};
+	// colOf is the column el starts in: that of its first piece with any
+	// height, since a block split across columns has a piece in each. A
+	// piece's left edge is at its column's, or indented into it; half a gap
+	// of slack takes up the browsers' rounding of where columns fall.
+	const colOf = (g, el) => {
+		const r = [...el.getClientRects()].find((r) => r.height >= 1) || el.getBoundingClientRect();
+		return Math.floor((r.left - g.m.getBoundingClientRect().left + g.m.scrollLeft + g.gap / 2) / g.step);
+	};
+	const firstCol = (g) => Math.round(g.m.scrollLeft / g.step);
+	const smooth = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+	// aim is the column a move is under way to, so a second key before the
+	// first move ends goes on from there.
+	let aim = null;
+	let aimTimer = null;
+	const go = (g, col, glide) => {
+		col = Math.max(0, Math.min(g.max, col));
+		aim = col;
+		clearTimeout(aimTimer);
+		aimTimer = setTimeout(() => (aim = null), 1000);
+		g.m.scrollTo({ left: col * g.step, behavior: glide && smooth() ? "smooth" : "instant" });
+	};
+	const screenful = () => grid().n;
+	const shift = (k) => {
+		const g = grid();
+		go(g, (aim === null ? firstCol(g) : aim) + k, true);
+	};
+	// bring shows el's column: first when start is set, else only as far
+	// as it takes.
+	const bring = (el, start, glide) => {
+		const g = grid();
+		const c = colOf(g, el);
+		const first = aim === null ? firstCol(g) : aim;
+		if (start) go(g, c, glide);
+		else if (c < first) go(g, c, glide);
+		else if (c >= first + g.n) go(g, c - g.n + 1, glide);
+	};
+	// place is the reader's place: the first block of main that starts in
+	// view, or past it when one block fills the view, and how many columns
+	// from the view's first it starts. One column view
+	// counts a block in view once its bottom is below the search row, and
+	// it goes first again.
+	const place = () => {
+		const m = strip();
+		if (!m) return null;
+		const blocks = [...m.children].filter((el) => !el.hidden && el.getClientRects().length);
+		if (!columnar()) {
+			const row = document.querySelector("div.search");
+			const top = row ? row.getBoundingClientRect().bottom : 0;
+			const el = blocks.find((el) => el.getBoundingClientRect().bottom > top);
+			return el ? { el, into: 0 } : null;
+		}
+		const g = grid();
+		const first = firstCol(g);
+		const el = blocks.find((el) => colOf(g, el) >= first);
+		return el ? { el, into: colOf(g, el) - first } : null;
+	};
+	const restore = (at) => {
+		if (!at || !at.el.isConnected) return;
+		if (!columnar()) return at.el.scrollIntoView({ block: "start" });
+		const g = grid();
+		go(g, colOf(g, at.el) - at.into, false);
+		aim = null;
+	};
+	// kept is the place to keep when the layout changes under the reader.
+	let kept = null;
+	document.addEventListener("scrollend", (e) => {
+		if (e.target !== strip()) return;
+		aim = null;
+		kept = place();
+	}, true);
+	const setPressed = () => {
+		const b = document.querySelector("header button.columns");
+		if (b) b.setAttribute("aria-pressed", columnar() ? "true" : "false");
+	};
+	// setColumns turns column view on or off and keeps the reader's place.
+	const setColumns = (on) => {
+		const at = place();
+		document.documentElement.classList.toggle("columns", on);
+		aim = null;
+		lastX = 0;
+		setPressed();
+		measureBars();
+		placeResults();
+		restore(at);
+		kept = place();
+		settle();
+	};
+	document.addEventListener("click", (e) => {
+		const b = e.target.closest && e.target.closest("header button.columns");
+		if (!b) return;
+		const on = !document.documentElement.classList.contains("columns");
+		setColumns(on);
+		try {
+			if (on) localStorage.setItem(colsKey, "on");
+			else localStorage.removeItem(colsKey);
+		} catch {}
+		hold();
+	});
+	// placeResults keeps a doc's search lines where the view can show
+	// them: in column view at main's end, in its columns, else after main.
+	const placeResults = () => {
+		const m = strip();
+		if (!m) return;
+		const lines = [...document.querySelectorAll("body > p.unfound, body > div.found, main > p.unfound, main > div.found")];
+		if (columnar()) m.append(...lines);
+		else m.after(...lines);
+	};
+	// The wheel's vertical turn moves the strip, wherever the pointer is,
+	// unless a box under it scrolls on its own, eg the palette. A turn
+	// runs until the wheel rests for 250 ms. A turn under 16 px moves
+	// nothing, so a resting finger on a touchpad does not. Sideways turns
+	// and Shift stay the browser's, and Ctrl zooms.
+	let turnFrom = null, turned = 0, turnTimer = null;
+	document.addEventListener("wheel", (e) => {
+		if (!columnar() || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+		const g = grid();
+		for (let el = e.target; el && el !== g.m && el !== document.body; el = el.parentElement)
+			if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+		e.preventDefault();
+		if (turnFrom === null) {
+			turnFrom = aim === null ? firstCol(g) : aim;
+			turned = 0;
+		}
+		turned += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? g.m.clientWidth : 1);
+		const dead = 16;
+		const k = Math.abs(turned) < dead ? 0 : Math.sign(turned) * (1 + Math.floor((Math.abs(turned) - dead) / g.step));
+		const to = Math.max(0, Math.min(g.max, turnFrom + k));
+		if (to !== aim) go(g, to, true);
+		clearTimeout(turnTimer);
+		turnTimer = setTimeout(() => (turnFrom = null), 250);
+	}, { passive: false });
+	// A fragment, on load or later, puts its target's column first.
+	const toFragment = () => {
+		if (!columnar() || !location.hash || location.hash.startsWith("#:~:")) return;
+		let el = null;
+		try {
+			el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+		} catch {}
+		if (el && inColumns(el)) bring(el, true, false);
+		kept = place();
+	};
+	addEventListener("hashchange", toFragment);
+	// The layout changes under the reader when the window resizes, when
+	// the fonts arrive and when a doc updates in place.
+	const keepPlace = () => {
+		if (!columnar()) return;
+		restore(kept);
+		kept = place();
+	};
+	addEventListener("resize", keepPlace);
+	document.addEventListener("DOMContentLoaded", () => {
+		setPressed();
+		if (!columnar()) return;
+		kept = place();
+		if (document.fonts) document.fonts.ready.then(() => (location.hash ? toFragment() : keepPlace()));
+	});
+	addEventListener("load", toFragment);
 
 	// A line's number marks the line and puts it in the address, eg #L42;
 	// clicking the marked line's number again clears both. An empty

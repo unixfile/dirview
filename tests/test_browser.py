@@ -442,3 +442,178 @@ def test_tree_search_without_its_folds(servers, page):
     page.unroute_all(behavior="ignoreErrors")
     assert got["lazy"] and got["note"] == ["the folds not yet opened could not be fetched, so the search skips them"], got
 
+
+
+def long_doc(server, name):
+    """A doc of 12 sections, long enough for several columns, and its URL."""
+    tree = server.home / "tree" / name
+    tree.mkdir()
+    words = "the reader walks a tree of docs and code while git keeps its history beside the files".split()
+    parts = ["# Long", ""]
+    for n in range(1, 13):
+        parts += [f"## Section {n}", ""]
+        for p in range(4):
+            parts += [" ".join(words[(n + p + i) % len(words)] for i in range(90)) + ".", ""]
+    (tree / "README.md").write_text("\n".join(parts))
+    (tree / "main.go").write_text("package main\n")
+    return server.origin.replace(".2:", ".1:") + "/tree/" + name + "/"
+
+
+@pytest.fixture
+def wide(browser):
+    """A window two columns wide that moves without animation."""
+    page = browser.new_page(viewport={"width": 1920, "height": 1200}, reduced_motion="reduce")
+    yield page
+    page.close()
+
+
+COLUMNS = """(() => {
+    const m = document.querySelector("main");
+    const cs = getComputedStyle(m);
+    const step = parseFloat(cs.columnWidth) + parseFloat(cs.columnGap);
+    const h = document.querySelector("header").getBoundingClientRect();
+    return {
+        on: document.documentElement.classList.contains("columns"),
+        pressed: (document.querySelector("header button.columns") || {}).ariaPressed,
+        shown: Math.round((m.clientWidth + parseFloat(cs.columnGap)) / step),
+        col: m.scrollLeft / step,
+        more: m.scrollWidth > m.clientWidth,
+        pageScrolls: document.scrollingElement.scrollHeight > innerHeight,
+        header: [h.left, h.width],
+    };
+})()"""
+
+
+# A doc reads in columns on request: the header's columns button turns
+# column view on, two columns fill a window 1920 px wide, the rest of the
+# doc lies to the right, and the page itself no longer scrolls down. The
+# header keeps its place and width. The choice outlives a reload, and a
+# code page has no button.
+def test_a_doc_reads_in_columns_on_request(servers, wide):
+    url = long_doc(servers("default"), "cols-on")
+    wide.goto(url + "README.md", wait_until="load")
+    before = wide.evaluate(COLUMNS)
+    assert not before["on"] and before["pressed"] == "false" and before["pageScrolls"], before
+    wide.click("header button.columns")
+    got = wide.evaluate(COLUMNS)
+    assert got["on"] and got["pressed"] == "true", got
+    assert got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
+    assert got["header"] == before["header"], (before, got)
+    wide.reload(wait_until="load")
+    assert wide.evaluate(COLUMNS)["on"]
+    wide.goto(url + "main.go", wait_until="load")
+    assert wide.evaluate("""!document.querySelector("header button.columns")""")
+
+
+# Column view moves by whole columns: Down a column, Space a window of
+# them, Shift+Space and PageUp back, a turn of the wheel a column, End to
+# the last.
+def test_column_view_moves_by_whole_columns(servers, wide):
+    url = long_doc(servers("default"), "cols-keys")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("header button.columns")
+    wide.click("input.search")
+    col = lambda: wide.evaluate(COLUMNS)["col"]
+    wide.keyboard.press("ArrowDown")
+    assert col() == pytest.approx(1, abs=0.01)
+    wide.keyboard.press("Space")
+    assert col() == pytest.approx(3, abs=0.01)
+    wide.keyboard.press("Shift+Space")
+    assert col() == pytest.approx(1, abs=0.01)
+    wide.keyboard.press("PageDown")
+    assert col() == pytest.approx(3, abs=0.01)
+    wide.keyboard.press("PageUp")
+    assert col() == pytest.approx(1, abs=0.01)
+    wide.mouse.move(900, 600)
+    wide.mouse.wheel(0, 100)
+    wide.wait_for_timeout(300)
+    assert col() == pytest.approx(2, abs=0.01)
+    wide.mouse.wheel(0, -100)
+    wide.wait_for_timeout(300)
+    assert col() == pytest.approx(1, abs=0.01)
+    # End stays with the box's caret; outside the box it goes to the last.
+    wide.keyboard.press("End")
+    assert col() == pytest.approx(1, abs=0.01)
+    wide.evaluate("document.activeElement.blur()")
+    wide.keyboard.press("End")
+    left = wide.evaluate("""(() => { const m = document.querySelector("main"); return m.scrollWidth - m.clientWidth - m.scrollLeft; })()""")
+    assert abs(left) <= ROUNDING, left
+
+
+# A link to a heading puts the heading's column first, on load and later.
+def test_a_jump_puts_its_column_first(servers, wide):
+    url = long_doc(servers("default"), "cols-jump")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("header button.columns")
+    at = """((id) => document.getElementById(id).getBoundingClientRect().left - document.querySelector("main").getBoundingClientRect().left)"""
+    wide.goto(url + "README.md#section-9", wait_until="load")
+    wide.wait_for_timeout(300)
+    assert abs(wide.evaluate(at, "section-9")) <= ROUNDING
+    assert wide.evaluate(COLUMNS)["col"] > 1
+    wide.evaluate("""location.hash = "section-4" """)
+    wide.wait_for_timeout(300)
+    assert abs(wide.evaluate(at, "section-4")) <= ROUNDING
+
+
+# Turning column view on or off keeps the reader's place. Off, the block
+# first in view in the columns is first in view on the page; on, the
+# block first in view on the page is in the first column. The header does not follow the page down,
+# so from the middle of a page the palette turns the view on; a click
+# would scroll the page to the header first.
+def test_column_view_keeps_the_place(servers, wide):
+    url = long_doc(servers("default"), "cols-place")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("header button.columns")
+    wide.click("input.search")
+    wide.keyboard.press("Space")
+    wide.keyboard.press("Space")
+    first = """(() => {
+        const m = document.querySelector("main");
+        const left = m.getBoundingClientRect().left;
+        const row = document.querySelector("div.search").getBoundingClientRect().bottom;
+        const on = document.documentElement.classList.contains("columns");
+        return [...m.children].findIndex((el) => on ? el.getBoundingClientRect().left >= left - 1 : el.getBoundingClientRect().bottom > row);
+    })()"""
+    shown = wide.evaluate(first)
+    assert shown > 10, shown
+    wide.click("header button.columns")
+    assert wide.evaluate(first) == shown
+    # Opening the palette can scroll the page, so the place is taken after.
+    wide.keyboard.type(":columns")
+    shown = wide.evaluate(first)
+    wide.keyboard.press("Enter")
+    assert wide.evaluate(COLUMNS)["on"]
+    into = wide.evaluate(
+        """((i) => {
+            const m = document.querySelector("main");
+            const cs = getComputedStyle(m);
+            return (m.children[i].getBoundingClientRect().left - m.getBoundingClientRect().left) / (parseFloat(cs.columnWidth) + parseFloat(cs.columnGap));
+        })""",
+        shown,
+    )
+    assert -0.01 < into < 1, into
+
+
+# A search in column view keeps its results in the columns, so the page
+# still does not scroll down, and Escape brings the doc back.
+def test_a_search_in_column_view_stays_in_the_columns(servers, wide):
+    url = long_doc(servers("default"), "cols-search")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("header button.columns")
+    wide.click("input.search")
+    wide.keyboard.type("history")
+    wide.wait_for_selector("main div.found", state="attached")
+    assert not wide.evaluate(COLUMNS)["pageScrolls"]
+    wide.keyboard.press("Escape")
+    assert wide.evaluate("""!document.querySelector("div.found") && !document.querySelector("main [hidden]")""")
+
+
+# The palette offers columns on a doc, and Enter turns the view on.
+def test_the_palette_turns_columns_on(servers, wide):
+    url = long_doc(servers("default"), "cols-palette")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("input.search")
+    wide.keyboard.type(":col")
+    assert palette(wide)["sel"] == "columns", palette(wide)
+    wide.keyboard.press("Enter")
+    assert wide.evaluate(COLUMNS)["on"]

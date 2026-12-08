@@ -29,7 +29,7 @@ Escape clears the query and brings the page back. Escape on an empty query goes 
 
 Up and Down move a highlight through a listing's entries, or through a search's matches and results, and Enter opens it. A match opens at its place in the whole page. The highlight survives a reload.
 
-Left and Right move the cursor in the box and never navigate. With nothing to walk, Up, Down and Space scroll the page.
+Left and Right move the cursor in the box and never navigate. With nothing to walk, Up, Down and Space scroll the page. In a doc's [column view](pages.md#column-view) they move it sideways, a column or a window of columns at a time.
 
 Shift+Tab in the box enters the header at the crumb Escape goes to, and Tab goes on from there to raw on a doc and Delete lock. Escape on a focused link or button returns to the box.
 
@@ -37,7 +37,7 @@ On a touch screen the box takes the keyboard only when tapped, since it would ra
 
 ## Commands
 
-A colon as the box's first character lists the page's commands instead of searching. The list holds what the page offers: a listing's views and sorts, eg `ls -lt`, a code page's views, a doc's raw, the versions, then what every page has: up, index, the colour modes, copy, share, the bug button and the stop button. Each row names the command as the page does and says what it does.
+A colon as the box's first character lists the page's commands instead of searching. The list holds what the page offers: a listing's views and sorts, eg `ls -lt`, a code page's views, a doc's raw and columns, the versions, then what every page has: up, index, the colour modes, copy, share, the bug button and the stop button. Each row names the command as the page does and says what it does.
 
 What follows the colon filters the list: by the start of a name first, then anywhere in it, then by its letters in order, so `:-t` finds `ls -lt`, and last by what a command does. Up and Down move through the list, Enter runs the highlighted command and Escape returns to the page. A click runs a row too.
 
@@ -61,7 +61,7 @@ The search row, box and buttons alike, sticks to the top of the window as the pa
 
 The box, its buttons, raw, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
 
-They show while the page sits at its top, since the gaps they leave there look odd. Once the first line scrolls under the search row, they show only:
+They show while the page sits at its top, since the gaps they leave there look odd. In a doc's column view the top is the left end, and a scroll to the left counts as a scroll up. Once the first line scrolls under the search row, they show only:
 
 - while the query holds a character
 - while keyboard focus sits on one of them or a crumb

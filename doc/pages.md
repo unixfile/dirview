@@ -40,6 +40,16 @@ A fenced block marked `dot` or `graphviz` becomes a diagram, drawn by Graphviz's
 
 Every gap between blocks is the same, whether the block is a paragraph, list, table or code. Headings sit close to their text.
 
+## Column view
+
+`columns` in a doc's header, beside raw and pdf, turns column view on and off, and the command list offers it as `columns`. The text then flows down columns one window high, from each column into the next, and the page scrolls sideways, as a newspaper reads. The header and the search row stay where they were. The browser keeps the choice per server address, as it keeps the colour mode, so each doc opens in the view last chosen. Code pages, listings and histories keep one column.
+
+Each column is 58ch wide, the doc's measure. The type scales with half the window's width, so two columns fit where the page fits one. It stops growing at 38px, and a wider window then shows more columns. A window under 1028 px, too narrow for two, keeps the page's type and shows one. The view only ever shows whole columns.
+
+A turn of the wheel moves the view a column in the turn's direction, wherever the pointer is, and a longer turn moves it further. Up and Down move a column. Space, Shift+Space, PageDown and PageUp move a window of columns, and Home and End, outside the search box, go to either end. A link to a heading puts the heading's column first, and so does Enter on a search match. Turning the view on or off keeps your place, and so do a resize and a live update.
+
+A long code line wraps at the column's edge instead of scrolling, since a block that scrolls cannot break across columns. An image or graph is at most a column high. A search's results follow the doc's matches in the columns. A print and the PDF keep the page's one column.
+
 ## PDF
 
 pdf in a doc's header, beside raw, opens a menu of the pages a PDF comes on. a4 saves the doc for print, eg `README.pdf`. screen saves it on a page 133 mm wide for reading on a screen, eg `README-screen.pdf`. `?pdf=a4` and `?pdf=screen` ask for them directly, and `?pdf` alone gives A4. The command list offers them as `pdf a4` and `pdf screen`. typst typesets it from drvu's own reading of the doc, so wiki links, alerts, broken-link marks and each block's language carry over.
