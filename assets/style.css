@@ -634,11 +634,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 }
 :root.columns body.doc main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
 :root.columns body.doc main :is(img, div.graph, tr) { break-inside: avoid; }
-/* A paragraph the script moves or cuts to keep a lone last line from a
-   column's top; see widows in live.js. */
-:root.columns body.doc main p:is(.widow-whole, .widow-tail) { break-inside: avoid; }
-:root.columns body.doc main p.widow-head { margin-bottom: 0; text-align-last: justify; }
-:root.columns body.doc main p.widow-tail { margin-top: 0; }
+/* What the script moves or cuts to hold text together where a column
+   ends; see holdText in live.js. */
+:root.columns body.doc main :is(.keep-whole, p.cut-tail) { break-inside: avoid; }
+:root.columns body.doc main p.cut-head { margin-bottom: 0; text-align-last: justify; }
+:root.columns body.doc main p.cut-tail { margin-top: 0; }
 :root.columns body.doc main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
 :root.columns body.doc main div.sourceCode, :root.columns body.doc main pre { overflow: visible; }
 :root.columns body.doc main pre, :root.columns body.doc main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }

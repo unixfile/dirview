@@ -177,7 +177,7 @@
 				const live = next.querySelector("script[data-live]");
 				const main = next.querySelector("main");
 				if (!live || !main || next.body.className !== "doc" || styleOf(next) !== styleOf(document)) return reload();
-				unwidow();
+				unholdText();
 				const shown = new Map();
 				for (const el of document.querySelectorAll("main > *")) {
 					const k = blockKey(el);
@@ -195,7 +195,7 @@
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
 				mount();
-				widows();
+				holdText();
 				scrollTo(x, y);
 				// In column view the place is main's, sideways.
 				if (columnar()) {
@@ -249,7 +249,7 @@
 	};
 	const filters = () => ["code", "doc", "log", "commit", "tree"].includes(document.body.className);
 	const unfilter = () => {
-		unwidow();
+		unholdText();
 		for (const el of hidden) el.hidden = false;
 		hidden = [];
 		for (const d of opened) d.open = false;
@@ -271,7 +271,7 @@
 		if (pending) {
 			pending = false;
 			update();
-		} else widows();
+		} else holdText();
 	};
 	// mark adds a range for each match of q in el's text, across the
 	// spans that colour it. Text inside an element that matches skip
@@ -1301,7 +1301,7 @@
 	const place = () => {
 		const m = strip();
 		if (!m) return null;
-		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.widow-tail") && el.getClientRects().length);
+		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.cut-tail, div.keep-gap") && el.getClientRects().length);
 		if (!columnar()) {
 			const row = document.querySelector("div.search");
 			const top = row ? row.getBoundingClientRect().bottom : 0;
@@ -1341,7 +1341,7 @@
 		setPressed();
 		measureBars();
 		placeResults();
-		widows();
+		holdText();
 		restore(at);
 		lastX = columnar() ? strip().scrollLeft : 0;
 		setAway();
@@ -1368,30 +1368,42 @@
 		if (columnar()) m.append(...lines);
 		else m.after(...lines);
 	};
-	// A paragraph's last line alone at the top of a column, a horunge, is
-	// kept out in column view, where the browser does not do it itself:
-	// Firefox ignores the stylesheet's widows. A paragraph of three lines
-	// or fewer then moves whole to the next column, since a line pulled
-	// from it would leave its first line alone at the bottom. A longer one
-	// is cut before the last line of the column before, and the cut-off
-	// two lines, which do not fit in the one line left there, move on
-	// together. The cut is at a word's start, so no word is split, and
-	// the first part keeps its last line justified, so it reads as one
-	// paragraph. unwidow puts each cut paragraph back whole, from a copy
-	// taken before the cut: a search, a live update and a change of
-	// layout each start from whole paragraphs, and widows runs again
-	// once the layout has settled. A search leaves them whole, since its
-	// marks hold ranges in the paragraphs' text.
+	// In column view the script holds text together where a column ends,
+	// and spends white space at a column's foot to do it:
+	// - A paragraph up to a third of a column high is never broken; it
+	//   moves whole to the next column.
+	// - A heading goes with the text it heads, and a run of headings with
+	//   the block after the last: it never ends a column, and if that
+	//   block breaks, at least three of its lines stand with the heading.
+	//   Otherwise the heading moves to the next column, and the block
+	//   follows it.
+	// - A longer paragraph breaks with at least two lines on either side.
+	//   Brave sees to that itself; Firefox ignores the stylesheet's
+	//   widows and orphans, so there the script does it. A first line
+	//   alone at a column's foot moves on. A last line alone at a column's
+	//   top gets company: the paragraph is cut before the last line of
+	//   the column before, at a word's start so no word splits, and the
+	//   cut-off two lines move on together. The first part keeps its last
+	//   line justified, so it reads as one paragraph.
+	// Firefox also ignores a forced column break and the stylesheet's
+	// break-after on headings, so a block moves on behind an empty div,
+	// a gap that fills the rest of its column; the block's top margin
+	// then falls at the break, where browsers drop it. A block moves
+	// whole by break-inside: avoid, which both browsers honour.
+	// unholdText undoes it all, and a cut paragraph comes back from a copy
+	// taken before the cut: a search, a live update and a new layout each
+	// start from the doc as it came, and holdText runs again once the layout
+	// has settled. A search leaves the doc as it came, since its marks
+	// hold ranges in the text.
 	const keepsWidows = !!(window.CSS && CSS.supports && CSS.supports("widows", "2"));
 	const wholes = new WeakMap();
-	// A paragraph put back whole has no class attribute left, as it came,
-	// since a live update tells blocks apart by their markup.
-	function unwidow() {
-		for (const t of document.querySelectorAll("main p.widow-tail")) t.remove();
-		for (const p of document.querySelectorAll("main p:is(.widow-head, .widow-whole)")) {
-			if (p.matches(".widow-head")) p.replaceChildren(...wholes.get(p));
-			p.classList.remove("widow-head", "widow-whole");
-			if (!p.classList.length) p.removeAttribute("class");
+	// An element put back has no class attribute left, as it came, since a live update tells blocks apart by their markup.
+	function unholdText() {
+		for (const t of document.querySelectorAll("main :is(p.cut-tail, div.keep-gap)")) t.remove();
+		for (const el of document.querySelectorAll("main :is(.cut-head, .keep-whole)")) {
+			if (el.matches(".cut-head")) el.replaceChildren(...wholes.get(el));
+			el.classList.remove("cut-head", "keep-whole");
+			if (!el.classList.length) el.removeAttribute("class");
 		}
 	}
 	// lineStart finds where the last line of r, a paragraph's piece in one
@@ -1421,36 +1433,111 @@
 		while (at.offset > 0 && !/\s/.test(at.node.data[at.offset - 1])) at.offset--;
 		return at;
 	};
-	function widows() {
-		unwidow();
-		if (keepsWidows || !columnar() || searching()) return;
+	const pieces = (el) => [...el.getClientRects()].filter((r) => r.height >= 1);
+	const lineOf = (el) => {
+		const cs = getComputedStyle(el);
+		return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+	};
+	// push moves el to the next column: a gap before it fills the rest of
+	// its column, foot being where the column's text ends. The gap stops
+	// short of the foot by under a pixel, so no sliver of it reaches the
+	// next column.
+	const push = (el, foot) => {
+		const gap = document.createElement("div");
+		gap.className = "keep-gap";
+		gap.setAttribute("aria-hidden", "true");
+		el.before(gap);
+		gap.style.height = Math.max(0, Math.floor(foot - gap.getBoundingClientRect().top)) + "px";
+	};
+	const cut = (p, r, lh) => {
+		const at = lineStart(p, r, lh);
+		if (!at || (at.node === p.firstChild && at.offset === 0)) return p.classList.add("keep-whole");
+		wholes.set(p, [...p.childNodes].map((n) => n.cloneNode(true)));
+		const range = document.createRange();
+		range.setStart(at.node, at.offset);
+		range.setEndAfter(p.lastChild);
+		const tail = p.cloneNode(false);
+		tail.removeAttribute("id");
+		tail.classList.add("cut-tail");
+		tail.append(range.extractContents());
+		p.classList.add("cut-head");
+		p.after(tail);
+	};
+	function holdText() {
+		unholdText();
+		if (!columnar() || searching()) return;
 		const m = strip();
-		for (const p of [...m.querySelectorAll("p")]) {
-			if (p.hidden || p.closest("div.found, header") || p.matches("p.unfound, p.built")) continue;
-			const rs = [...p.getClientRects()].filter((r) => r.height >= 1);
-			if (rs.length < 2) continue;
-			const lh = parseFloat(getComputedStyle(p).lineHeight);
-			const last = rs[rs.length - 1];
-			if (!lh || last.height > lh * 1.5) continue;
-			if (Math.round(rs.reduce((a, r) => a + r.height, 0) / lh) <= 3) {
-				p.classList.add("widow-whole");
-				continue;
+		const cs = getComputedStyle(m);
+		const mr = m.getBoundingClientRect();
+		const head = mr.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
+		const foot = mr.top + parseFloat(cs.borderTopWidth) + m.clientHeight - parseFloat(cs.paddingBottom);
+		const third = (foot - head) / 3;
+		const shown = (el) => !el.hidden && el.getClientRects().length && !el.closest("div.found, header") && !el.matches("p.unfound, p.built, p.cut-tail, div.keep-gap");
+		const next = (el) => {
+			let n = el.nextElementSibling;
+			while (n && (!shown(n) || /^H[1-6]$/.test(n.tagName))) n = n.nextElementSibling;
+			return n;
+		};
+		// Every short paragraph is held whole at once, broken or not:
+		// holding one that is not broken changes nothing. Each is measured
+		// unbroken, since a broken paragraph's piece can reach down to its
+		// column's foot in Firefox: all are held, read in one layout, and
+		// those over a third let go. What is left moves one block at a
+		// time, since each move shifts what follows and the browser lays
+		// the columns out again before the next is measured; that is slow
+		// in Firefox, so the moves are kept few.
+		const paras = [...m.querySelectorAll("p")].filter(shown);
+		for (const p of paras) p.classList.add("keep-whole");
+		const tall = paras.map((p) => pieces(p).reduce((a, q) => a + q.height, 0) > third);
+		paras.forEach((p, i) => {
+			if (!tall[i]) return;
+			p.classList.remove("keep-whole");
+			if (!p.classList.length) p.removeAttribute("class");
+		});
+		// Each move can part a heading the pass has already passed, so the
+		// pass runs again until nothing moves, three times at most. A block
+		// once moved stays so.
+		for (let pass = 0; pass < 3; pass++) {
+			let moved = false;
+			const els = [...m.querySelectorAll("h1, h2, h3, h4, h5, h6, p")].filter(shown);
+			for (const el of els) {
+				if (!el.isConnected || !shown(el)) continue;
+				if (/^H[1-6]$/.test(el.tagName)) {
+					// Only the first of a run of headings moves; the rest follow.
+					const prev = el.previousElementSibling;
+					if (prev && /^H[1-6]$/.test(prev.tagName)) continue;
+					const n = next(el);
+					const r = el.getBoundingClientRect();
+					if (!n || r.top <= head + 1) continue;
+					const ps = pieces(n);
+					if (!ps.length) continue;
+					const total = ps.reduce((a, q) => a + q.height, 0);
+					const lh = lineOf(n);
+					const parted = Math.abs(ps[0].left - r.left) > 1;
+					const few = ps.length > 1 && ps[0].height < Math.min(total, 3 * lh) - 1;
+					if (parted || few) {
+						push(el, foot);
+						moved = true;
+					}
+					continue;
+				}
+				if (keepsWidows || el.matches(".keep-whole")) continue;
+				let ps = pieces(el);
+				if (ps.length < 2) continue;
+				const lh = lineOf(el);
+				if (ps[0].height < lh * 1.5) {
+					push(el, foot);
+					moved = true;
+					ps = pieces(el);
+					if (ps.length < 2) continue;
+				}
+				const last = ps[ps.length - 1];
+				if (last.height < lh * 1.5) {
+					cut(el, ps[ps.length - 2], lh);
+					moved = true;
+				}
 			}
-			const at = lineStart(p, rs[rs.length - 2], lh);
-			if (!at || (at.node === p.firstChild && at.offset === 0)) {
-				p.classList.add("widow-whole");
-				continue;
-			}
-			wholes.set(p, [...p.childNodes].map((n) => n.cloneNode(true)));
-			const cut = document.createRange();
-			cut.setStart(at.node, at.offset);
-			cut.setEndAfter(p.lastChild);
-			const tail = p.cloneNode(false);
-			tail.removeAttribute("id");
-			tail.classList.add("widow-tail");
-			tail.append(cut.extractContents());
-			p.classList.add("widow-head");
-			p.after(tail);
+			if (!moved) break;
 		}
 	}
 	// The wheel's vertical turn moves the strip, wherever the pointer is,
@@ -1492,17 +1579,30 @@
 	// the fonts arrive and when a doc updates in place.
 	const keepPlace = () => {
 		if (!columnar()) return;
-		widows();
+		holdText();
 		restore(kept);
 		kept = place();
 	};
-	addEventListener("resize", keepPlace);
+	// While the window keeps changing size the text is let go, so a drag
+	// is not held up laying it out; it is held again once the size has
+	// rested for 200 ms.
+	let resting = null;
+	addEventListener("resize", () => {
+		if (!columnar()) return;
+		if (!resting) unholdText();
+		clearTimeout(resting);
+		restore(kept);
+		resting = setTimeout(() => {
+			resting = null;
+			keepPlace();
+		}, 200);
+	});
 	document.addEventListener("DOMContentLoaded", () => {
 		setPressed();
 		if (!columnar()) return;
 		mount();
 		measureBars();
-		widows();
+		holdText();
 		kept = place();
 		if (document.fonts) document.fonts.ready.then(() => (location.hash ? toFragment() : keepPlace()));
 	});

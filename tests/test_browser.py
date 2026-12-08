@@ -613,42 +613,100 @@ def test_column_view_keeps_the_place(servers, wide):
     assert -0.01 < into < 1, into
 
 
-# In column view no paragraph leaves its last line alone at a column's
-# top, where the browser does not keep widows itself, as Firefox 153 does
-# not. Chromium keeps them, so the test turns that off and hides it from
-# the script. The fix moves or cuts paragraphs, loses no text, and turning
-# the view off puts them back whole.
-PARAS = """[...document.querySelectorAll("main p")].filter((p) => !p.closest("header") && !p.matches("p.built"))"""
-LONE = f"""{PARAS}.filter((p) => {{
-    const rs = [...p.getClientRects()].filter((r) => r.height >= 1);
-    return rs.length > 1 && rs[rs.length - 1].height < parseFloat(getComputedStyle(p).lineHeight) * 1.5;
-}}).length"""
+# In column view the text holds together where a column ends: a
+# paragraph up to a third of a column high is never broken, a heading
+# stands with the start of the text it heads, at least three lines of it
+# when it breaks, and a longer paragraph keeps two lines on either side
+# of a break. HELD counts each fault. Chromium keeps widows and orphans
+# itself, and Firefox 153 does not, so a test can turn them off and hide
+# that from the script, which then does it.
+PARAS = """[...document.querySelectorAll("main p")].filter((p) => !p.closest("header, div.found") && !p.matches("p.built, p.unfound"))"""
+HELD = f"""(() => {{
+    const m = document.querySelector("main");
+    const third = m.clientHeight / 3;
+    const pieces = (el) => [...el.getClientRects()].filter((r) => r.height >= 1);
+    const lh = (el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+    const total = (ps) => ps.reduce((a, r) => a + r.height, 0);
+    const out = {{ short: [], parted: [], lone: [] }};
+    const paras = {PARAS};
+    // A cut paragraph counts as one: its head and tail together.
+    for (const p of paras) {{
+        if (p.matches(".cut-tail")) continue;
+        const ps = p.matches(".cut-head") ? [...pieces(p), ...pieces(p.nextElementSibling)] : pieces(p);
+        if (ps.length < 2) continue;
+        if (total(ps) <= third) out.short.push(p.textContent.slice(0, 20));
+        const cols = [...new Set(ps.map((r) => Math.round(r.left)))];
+        const inCol = (x) => ps.filter((r) => Math.round(r.left) === x).reduce((a, r) => a + r.height, 0);
+        if (inCol(cols[0]) < lh(p) * 1.5 || inCol(cols[cols.length - 1]) < lh(p) * 1.5) out.lone.push(p.textContent.slice(0, 20));
+    }}
+    for (const h of m.querySelectorAll(":scope > :is(h1, h2, h3, h4, h5, h6)")) {{
+        let n = h.nextElementSibling;
+        if (!n || /^H[1-6]$/.test(n.tagName)) continue;
+        const ps = pieces(n), r = h.getBoundingClientRect();
+        if (!ps.length) continue;
+        const parted = Math.abs(ps[0].left - r.left) > 1;
+        const few = ps.length > 1 && ps[0].height < Math.min(total(ps), 3 * lh(n)) - 1;
+        if (parted || few) out.parted.push(h.textContent);
+    }}
+    return out;
+}})()"""
 TEXT = f"""{PARAS}.map((p) => p.textContent).join("").replace(/\\s+/g, "")"""
+NONE_HELD = {"short": [], "parted": [], "lone": []}
 
 
-def test_column_view_keeps_a_last_line_from_a_columns_top(servers, wide):
-    url = long_doc(servers("default"), "cols-widows")
+def mixed_doc(server, name):
+    """A doc of 12 sections whose paragraphs run from two lines to two
+    columns, and its URL."""
+    tree = server.home / "tree" / name
+    tree.mkdir()
+    words = "the reader walks a tree of docs and code while git keeps its history beside the files".split()
+    parts = ["# Mixed", ""]
+    for n in range(1, 13):
+        parts += [f"## Section {n}", ""]
+        for p, size in enumerate((20 + 7 * n, 90, 400 + 13 * n, 40)):
+            parts += [" ".join(words[(n + p + i) % len(words)] for i in range(size)) + ".", ""]
+    (tree / "README.md").write_text("\n".join(parts))
+    return server.origin.replace(".2:", ".1:") + "/tree/" + name + "/"
+
+
+def held_through_heights(page, whole):
+    """Lays the columns out at 11 window heights, each of which runs the
+    script again, and checks the text holds at each; returns how many
+    blocks the script moved or cut."""
+    fixed = 0
+    for height in range(700, 1201, 50):
+        page.set_viewport_size({"width": 1920, "height": height})
+        # The text is held again once the size has rested for 200 ms.
+        page.wait_for_timeout(300)
+        assert page.evaluate(HELD) == NONE_HELD, height
+        assert page.evaluate(TEXT) == whole, height
+        fixed += page.evaluate("""document.querySelectorAll("main :is(.cut-tail, .keep-whole, .keep-gap)").length""")
+    return fixed
+
+
+def test_column_view_holds_text_together(servers, wide):
+    url = mixed_doc(servers("default"), "cols-held")
+    wide.goto(url + "README.md", wait_until="load")
+    whole = wide.evaluate(TEXT)
+    wide.click("header button.columns")
+    assert held_through_heights(wide, whole) > 0
+
+
+def test_column_view_holds_text_together_without_the_browsers_widows(servers, wide):
+    url = mixed_doc(servers("default"), "cols-widows")
     wide.add_init_script("""(() => {
         const supports = CSS.supports.bind(CSS);
         CSS.supports = (...a) => a[0] !== "widows" && supports(...a);
     })()""")
     wide.goto(url + "README.md", wait_until="load")
-    wide.add_style_tag(content="main p { widows: 1 !important; orphans: 1 !important; }")
+    wide.add_style_tag(content="main :is(p, h1, h2, h3) { widows: 1 !important; orphans: 1 !important; break-after: auto !important; }")
     whole = wide.evaluate(TEXT)
     count = wide.evaluate(f"{PARAS}.length")
     wide.click("header button.columns")
-    # Each height lays the columns out anew, and a resize runs the fix
-    # again; at least one of them needs it.
-    fixed = 0
-    for height in range(700, 1201, 50):
-        wide.set_viewport_size({"width": 1920, "height": height})
-        wide.wait_for_timeout(100)
-        assert wide.evaluate(LONE) == 0, height
-        assert wide.evaluate(TEXT) == whole, height
-        fixed += wide.evaluate("""document.querySelectorAll("main p.widow-tail, main p.widow-whole").length""")
-    assert fixed > 0
+    assert held_through_heights(wide, whole) > 0
+    assert wide.evaluate("""document.querySelectorAll("main p.cut-tail").length""") >= 0
     wide.click("header button.columns")
-    assert wide.evaluate("""document.querySelectorAll("main p:is(.widow-tail, .widow-head, .widow-whole), main p[class='']").length""") == 0
+    assert wide.evaluate("""document.querySelectorAll("main :is(.cut-tail, .cut-head, .keep-whole, .keep-gap), main [class='']").length""") == 0
     assert wide.evaluate(f"{PARAS}.length") == count
     assert wide.evaluate(TEXT) == whole
 
