@@ -586,6 +586,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    the row sits at the window's top, over the text, as the sticky row
    does on the page. The script measures main's left edge into
    --strip-left and the header's foot into --head-b.
+   The strip is 1px wider than its columns and gaps: Firefox lays out in
+   sixtieths of a pixel, and an exact width rounded down there by 0.02px
+   fit one column fewer, one as wide as two.
    --measure, --colgap and --strip hold the column, the gap and main's
    width as lengths resolved in the body's type, so rows whose own type
    is smaller line up with main. --strip's 100% is the body's width for
@@ -602,7 +605,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
 :root.columns body.doc { --measure: 58ch; --colgap: 2em;
-  --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap), min(100%, var(--measure)));
+  --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100%, var(--measure)));
   max-width: none; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
   display: flex; flex-direction: column; }
 /* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
@@ -631,6 +634,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 }
 :root.columns body.doc main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
 :root.columns body.doc main :is(img, div.graph, tr) { break-inside: avoid; }
+/* A paragraph the script moves or cuts to keep a lone last line from a
+   column's top; see widows in live.js. */
+:root.columns body.doc main p:is(.widow-whole, .widow-tail) { break-inside: avoid; }
+:root.columns body.doc main p.widow-head { margin-bottom: 0; text-align-last: justify; }
+:root.columns body.doc main p.widow-tail { margin-top: 0; }
 :root.columns body.doc main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
 :root.columns body.doc main div.sourceCode, :root.columns body.doc main pre { overflow: visible; }
 :root.columns body.doc main pre, :root.columns body.doc main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }

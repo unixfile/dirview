@@ -48,7 +48,7 @@ Each column is 58ch wide, the doc's measure. The type scales with half the windo
 
 A turn of the wheel moves the view a column in the turn's direction, wherever the pointer is, and a longer turn moves it further. Up and Down move a column. Space, Shift+Space, PageDown and PageUp move a window of columns, and Home and End, outside the search box, go to either end. A link to a heading puts the heading's column first, and so does Enter on a search match. Turning the view on or off keeps your place, and so do a resize and a live update.
 
-A long code line wraps at the column's edge instead of scrolling, since a block that scrolls cannot break across columns. An image or graph is at most a column high. A search's results follow the doc's matches in the columns. A print and the PDF keep the page's one column.
+No paragraph leaves its last line alone at the top of a column. Brave sees to that itself, and Firefox, which does not, gets it from the page's script: a paragraph of three lines or fewer moves whole to the next column, and a longer one breaks a line earlier so two lines carry over. A long code line wraps at the column's edge instead of scrolling, since a block that scrolls cannot break across columns. An image or graph is at most a column high. A search's results follow the doc's matches in the columns. A print and the PDF keep the page's one column.
 
 ## PDF
 

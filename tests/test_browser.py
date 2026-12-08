@@ -603,6 +603,46 @@ def test_column_view_keeps_the_place(servers, wide):
     assert -0.01 < into < 1, into
 
 
+# In column view no paragraph leaves its last line alone at a column's
+# top, where the browser does not keep widows itself, as Firefox 153 does
+# not. Chromium keeps them, so the test turns that off and hides it from
+# the script. The fix moves or cuts paragraphs, loses no text, and turning
+# the view off puts them back whole.
+PARAS = """[...document.querySelectorAll("main p")].filter((p) => !p.closest("header") && !p.matches("p.built"))"""
+LONE = f"""{PARAS}.filter((p) => {{
+    const rs = [...p.getClientRects()].filter((r) => r.height >= 1);
+    return rs.length > 1 && rs[rs.length - 1].height < parseFloat(getComputedStyle(p).lineHeight) * 1.5;
+}}).length"""
+TEXT = f"""{PARAS}.map((p) => p.textContent).join("").replace(/\\s+/g, "")"""
+
+
+def test_column_view_keeps_a_last_line_from_a_columns_top(servers, wide):
+    url = long_doc(servers("default"), "cols-widows")
+    wide.add_init_script("""(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...a) => a[0] !== "widows" && supports(...a);
+    })()""")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.add_style_tag(content="main p { widows: 1 !important; orphans: 1 !important; }")
+    whole = wide.evaluate(TEXT)
+    count = wide.evaluate(f"{PARAS}.length")
+    wide.click("header button.columns")
+    # Each height lays the columns out anew, and a resize runs the fix
+    # again; at least one of them needs it.
+    fixed = 0
+    for height in range(700, 1201, 50):
+        wide.set_viewport_size({"width": 1920, "height": height})
+        wide.wait_for_timeout(100)
+        assert wide.evaluate(LONE) == 0, height
+        assert wide.evaluate(TEXT) == whole, height
+        fixed += wide.evaluate("""document.querySelectorAll("main p.widow-tail, main p.widow-whole").length""")
+    assert fixed > 0
+    wide.click("header button.columns")
+    assert wide.evaluate("""document.querySelectorAll("main p:is(.widow-tail, .widow-head, .widow-whole), main p[class='']").length""") == 0
+    assert wide.evaluate(f"{PARAS}.length") == count
+    assert wide.evaluate(TEXT) == whole
+
+
 # A search in column view keeps its results in the columns, so the page
 # still does not scroll down, and Escape brings the doc back.
 def test_a_search_in_column_view_stays_in_the_columns(servers, wide):

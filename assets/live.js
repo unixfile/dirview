@@ -177,6 +177,7 @@
 				const live = next.querySelector("script[data-live]");
 				const main = next.querySelector("main");
 				if (!live || !main || next.body.className !== "doc" || styleOf(next) !== styleOf(document)) return reload();
+				unwidow();
 				const shown = new Map();
 				for (const el of document.querySelectorAll("main > *")) {
 					const k = blockKey(el);
@@ -194,6 +195,7 @@
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
 				mount();
+				widows();
 				scrollTo(x, y);
 				// In column view the place is main's, sideways.
 				if (columnar()) {
@@ -247,6 +249,7 @@
 	};
 	const filters = () => ["code", "doc", "log", "commit", "tree"].includes(document.body.className);
 	const unfilter = () => {
+		unwidow();
 		for (const el of hidden) el.hidden = false;
 		hidden = [];
 		for (const d of opened) d.open = false;
@@ -268,7 +271,7 @@
 		if (pending) {
 			pending = false;
 			update();
-		}
+		} else widows();
 	};
 	// mark adds a range for each match of q in el's text, across the
 	// spans that colour it. Text inside an element that matches skip
@@ -1291,7 +1294,7 @@
 	const place = () => {
 		const m = strip();
 		if (!m) return null;
-		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && el.getClientRects().length);
+		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.widow-tail") && el.getClientRects().length);
 		if (!columnar()) {
 			const row = document.querySelector("div.search");
 			const top = row ? row.getBoundingClientRect().bottom : 0;
@@ -1331,6 +1334,7 @@
 		setPressed();
 		measureBars();
 		placeResults();
+		widows();
 		restore(at);
 		lastX = columnar() ? strip().scrollLeft : 0;
 		setAway();
@@ -1357,6 +1361,91 @@
 		if (columnar()) m.append(...lines);
 		else m.after(...lines);
 	};
+	// A paragraph's last line alone at the top of a column, a horunge, is
+	// kept out in column view, where the browser does not do it itself:
+	// Firefox ignores the stylesheet's widows. A paragraph of three lines
+	// or fewer then moves whole to the next column, since a line pulled
+	// from it would leave its first line alone at the bottom. A longer one
+	// is cut before the last line of the column before, and the cut-off
+	// two lines, which do not fit in the one line left there, move on
+	// together. The cut is at a word's start, so no word is split, and
+	// the first part keeps its last line justified, so it reads as one
+	// paragraph. unwidow puts each cut paragraph back whole, from a copy
+	// taken before the cut: a search, a live update and a change of
+	// layout each start from whole paragraphs, and widows runs again
+	// once the layout has settled. A search leaves them whole, since its
+	// marks hold ranges in the paragraphs' text.
+	const keepsWidows = !!(window.CSS && CSS.supports && CSS.supports("widows", "2"));
+	const wholes = new WeakMap();
+	// A paragraph put back whole has no class attribute left, as it came,
+	// since a live update tells blocks apart by their markup.
+	function unwidow() {
+		for (const t of document.querySelectorAll("main p.widow-tail")) t.remove();
+		for (const p of document.querySelectorAll("main p:is(.widow-head, .widow-whole)")) {
+			if (p.matches(".widow-head")) p.replaceChildren(...wholes.get(p));
+			p.classList.remove("widow-head", "widow-whole");
+			if (!p.classList.length) p.removeAttribute("class");
+		}
+	}
+	// lineStart finds where the last line of r, a paragraph's piece in one
+	// column, starts: the text node and offset of that line's first word.
+	const lineStart = (p, r, lh) => {
+		const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+		const nodes = [];
+		for (let n; (n = walk.nextNode()); ) nodes.push(n);
+		const range = document.createRange();
+		let at = null;
+		for (let k = nodes.length - 1; k >= 0; k--) {
+			const n = nodes[k];
+			for (let i = n.data.length - 1; i >= 0; i--) {
+				range.setStart(n, i);
+				range.setEnd(n, i + 1);
+				const q = range.getClientRects()[0];
+				if (!q || q.left < r.left - 1 || q.right > r.right + 1) continue;
+				const y = (q.top + q.bottom) / 2;
+				if (y < r.bottom - lh) {
+					k = -1;
+					break;
+				}
+				if (y <= r.bottom) at = { node: n, offset: i };
+			}
+		}
+		if (!at) return null;
+		while (at.offset > 0 && !/\s/.test(at.node.data[at.offset - 1])) at.offset--;
+		return at;
+	};
+	function widows() {
+		unwidow();
+		if (keepsWidows || !columnar() || searching()) return;
+		const m = strip();
+		for (const p of [...m.querySelectorAll("p")]) {
+			if (p.hidden || p.closest("div.found, header") || p.matches("p.unfound, p.built")) continue;
+			const rs = [...p.getClientRects()].filter((r) => r.height >= 1);
+			if (rs.length < 2) continue;
+			const lh = parseFloat(getComputedStyle(p).lineHeight);
+			const last = rs[rs.length - 1];
+			if (!lh || last.height > lh * 1.5) continue;
+			if (Math.round(rs.reduce((a, r) => a + r.height, 0) / lh) <= 3) {
+				p.classList.add("widow-whole");
+				continue;
+			}
+			const at = lineStart(p, rs[rs.length - 2], lh);
+			if (!at || (at.node === p.firstChild && at.offset === 0)) {
+				p.classList.add("widow-whole");
+				continue;
+			}
+			wholes.set(p, [...p.childNodes].map((n) => n.cloneNode(true)));
+			const cut = document.createRange();
+			cut.setStart(at.node, at.offset);
+			cut.setEndAfter(p.lastChild);
+			const tail = p.cloneNode(false);
+			tail.removeAttribute("id");
+			tail.classList.add("widow-tail");
+			tail.append(cut.extractContents());
+			p.classList.add("widow-head");
+			p.after(tail);
+		}
+	}
 	// The wheel's vertical turn moves the strip, wherever the pointer is,
 	// unless a box under it scrolls on its own, eg the palette. A turn
 	// runs until the wheel rests for 250 ms. A turn under 16 px moves
@@ -1396,6 +1485,7 @@
 	// the fonts arrive and when a doc updates in place.
 	const keepPlace = () => {
 		if (!columnar()) return;
+		widows();
 		restore(kept);
 		kept = place();
 	};
@@ -1405,6 +1495,7 @@
 		if (!columnar()) return;
 		mount();
 		measureBars();
+		widows();
 		kept = place();
 		if (document.fonts) document.fonts.ready.then(() => (location.hash ? toFragment() : keepPlace()));
 	});
