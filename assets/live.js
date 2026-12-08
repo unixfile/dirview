@@ -1439,25 +1439,28 @@
 	}
 	// lineStart finds where the last line of r, a paragraph's piece in one
 	// column, starts: the text node and offset of that line's first word.
+	// The last line is the one the piece's last character sits on, since
+	// a piece reaches down to its column's foot, below its last line.
 	const lineStart = (p, r, lh) => {
 		const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
 		const nodes = [];
 		for (let n; (n = walk.nextNode()); ) nodes.push(n);
 		const range = document.createRange();
-		let at = null;
+		let at = null, line = null;
 		for (let k = nodes.length - 1; k >= 0; k--) {
 			const n = nodes[k];
 			for (let i = n.data.length - 1; i >= 0; i--) {
 				range.setStart(n, i);
 				range.setEnd(n, i + 1);
 				const q = range.getClientRects()[0];
-				if (!q || q.left < r.left - 1 || q.right > r.right + 1) continue;
+				if (!q || q.left < r.left - 1 || q.right > r.right + 1 || q.top < r.top - 1 || q.bottom > r.bottom + 1) continue;
 				const y = (q.top + q.bottom) / 2;
-				if (y < r.bottom - lh) {
+				line ??= y;
+				if (y < line - lh / 2) {
 					k = -1;
 					break;
 				}
-				if (y <= r.bottom) at = { node: n, offset: i };
+				at = { node: n, offset: i };
 			}
 		}
 		if (!at) return null;
@@ -1465,6 +1468,11 @@
 		return at;
 	};
 	const pieces = (el) => [...el.getClientRects()].filter((r) => r.height >= 1);
+	// A heading is an h1 to h6, or a paragraph that is all bold, which
+	// notes use as one, eg **Pending / next.** above a list.
+	const heading = (el) =>
+		/^H[1-6]$/.test(el.tagName) ||
+		(el.tagName === "P" && el.children.length === 1 && el.firstElementChild.matches("strong, b") && el.textContent.trim() === el.firstElementChild.textContent.trim());
 	const lineOf = (el) => {
 		const cs = getComputedStyle(el);
 		return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
@@ -1506,7 +1514,7 @@
 		const shown = (el) => !el.hidden && el.getClientRects().length && !el.closest("div.found, header") && !el.matches("p.unfound, p.built, p.cut-tail, div.keep-gap");
 		const next = (el) => {
 			let n = el.nextElementSibling;
-			while (n && (!shown(n) || /^H[1-6]$/.test(n.tagName))) n = n.nextElementSibling;
+			while (n && (!shown(n) || heading(n))) n = n.nextElementSibling;
 			return n;
 		};
 		// Every short paragraph is held whole at once, broken or not:
@@ -1533,10 +1541,10 @@
 			const els = [...m.querySelectorAll("h1, h2, h3, h4, h5, h6, p")].filter(shown);
 			for (const el of els) {
 				if (!el.isConnected || !shown(el)) continue;
-				if (/^H[1-6]$/.test(el.tagName)) {
+				if (heading(el)) {
 					// Only the first of a run of headings moves; the rest follow.
 					const prev = el.previousElementSibling;
-					if (prev && /^H[1-6]$/.test(prev.tagName)) continue;
+					if (prev && heading(prev)) continue;
 					const n = next(el);
 					const r = el.getBoundingClientRect();
 					if (!n || r.top <= head + 1) continue;

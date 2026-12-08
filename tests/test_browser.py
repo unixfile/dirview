@@ -654,9 +654,13 @@ HELD = f"""(() => {{
         const inCol = (x) => ps.filter((r) => Math.round(r.left) === x).reduce((a, r) => a + r.height, 0);
         if (inCol(cols[0]) < lh(p) * 1.5 || inCol(cols[cols.length - 1]) < lh(p) * 1.5) out.lone.push(p.textContent.slice(0, 20));
     }}
-    for (const h of m.querySelectorAll(":scope > :is(h1, h2, h3, h4, h5, h6)")) {{
+    // A heading is an h1 to h6 or a paragraph that is all bold.
+    const heading = (el) => /^H[1-6]$/.test(el.tagName) || (el.tagName === "P" && el.children.length === 1
+        && el.firstElementChild.matches("strong, b") && el.textContent.trim() === el.firstElementChild.textContent.trim());
+    for (const h of [...m.children].filter(heading)) {{
         let n = h.nextElementSibling;
-        if (!n || /^H[1-6]$/.test(n.tagName)) continue;
+        while (n && n.matches("div.keep-gap")) n = n.nextElementSibling;
+        if (!n || heading(n)) continue;
         const ps = pieces(n), r = h.getBoundingClientRect();
         if (!ps.length) continue;
         const parted = Math.abs(ps[0].left - r.left) > 1;
@@ -680,6 +684,8 @@ def mixed_doc(server, name):
         parts += [f"## Section {n}", ""]
         for p, size in enumerate((20 + 7 * n, 90, 400 + 13 * n, 40)):
             parts += [" ".join(words[(n + p + i) % len(words)] for i in range(size)) + ".", ""]
+        # A note's bold paragraph standing as a heading over a list.
+        parts += ["**Pending / next.**"] + [f"- {' '.join(words[(n + i) % len(words)] for i in range(12 + n))}" for _ in range(1 + n % 4)] + [""]
     (tree / "README.md").write_text("\n".join(parts))
     return server.origin.replace(".2:", ".1:") + "/tree/" + name + "/"
 
