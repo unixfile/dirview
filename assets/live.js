@@ -1088,7 +1088,8 @@
 	// focus is. Up and Down move the highlight through what can be opened,
 	// a listing's entries or a search's matches and results, and Enter
 	// opens it, or the first one during a search. Left and Right stay with
-	// the box's caret. Escape clears the query, and with none goes up to
+	// the box's caret, except in column view with the box empty, where the
+	// caret has nowhere to go and they move a column. Escape clears the query, and with none goes up to
 	// the last linked crumb. With nothing to walk, Up, Down and Space
 	// scroll the page as they would outside the box; during a search Space
 	// types. Shift+Tab in the box enters the header at the crumb Escape
@@ -1137,6 +1138,12 @@
 				} else if (columnar()) shift(e.key === "ArrowDown" ? 1 : -1);
 				else if (inBox) scrollBy(0, e.key === "ArrowDown" ? 40 : -40);
 				else return;
+				break;
+			case "ArrowLeft":
+			case "ArrowRight":
+				if (!columnar() || e.shiftKey || (b && b.value !== "")) return;
+				disarm();
+				shift(e.key === "ArrowRight" ? 1 : -1);
 				break;
 			case "Enter": {
 				if (inBox && palOn()) {

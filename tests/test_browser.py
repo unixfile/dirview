@@ -525,6 +525,16 @@ def test_column_view_moves_by_whole_columns(servers, wide):
     assert col() == pytest.approx(3, abs=0.01)
     wide.keyboard.press("PageUp")
     assert col() == pytest.approx(1, abs=0.01)
+    # Left and Right move a column while the box is empty, and the caret
+    # once it holds a query.
+    wide.keyboard.press("ArrowRight")
+    assert col() == pytest.approx(2, abs=0.01)
+    wide.keyboard.press("ArrowLeft")
+    assert col() == pytest.approx(1, abs=0.01)
+    wide.keyboard.type("ab")
+    wide.keyboard.press("ArrowLeft")
+    assert wide.evaluate("document.querySelector('input.search').selectionStart") == 1
+    wide.keyboard.press("Escape")
     wide.mouse.move(900, 600)
     wide.mouse.wheel(0, 100)
     wide.wait_for_timeout(300)

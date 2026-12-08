@@ -29,7 +29,7 @@ Escape clears the query and brings the page back. Escape on an empty query goes 
 
 Up and Down move a highlight through a listing's entries, or through a search's matches and results, and Enter opens it. A match opens at its place in the whole page. The highlight survives a reload.
 
-Left and Right move the cursor in the box and never navigate. With nothing to walk, Up, Down and Space scroll the page. In a doc's [column view](pages.md#column-view) they move it sideways, a column or a window of columns at a time.
+Left and Right move the cursor in the box. With nothing to walk, Up, Down and Space scroll the page. In a doc's [column view](pages.md#column-view) they move it sideways, a column or a window of columns at a time, and while the box is empty Left and Right move it a column.
 
 Shift+Tab in the box enters the header at the crumb Escape goes to, and Tab goes on from there to raw on a doc and Delete lock. Escape on a focused link or button returns to the box.
 
