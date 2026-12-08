@@ -195,6 +195,7 @@
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
 				mount();
+				fit();
 				holdText();
 				scrollTo(x, y);
 				// In column view the place is main's, sideways.
@@ -1204,6 +1205,7 @@
 		root.setProperty("--view-h", (view ? view.offsetHeight : 0) + "px");
 		// A column's height caps an image's in column view; the search
 		// row there stands at main's left edge, under the header's foot.
+		fit();
 		if (columnar()) {
 			const m = strip();
 			const head = masthead.find((el) => el.matches("header"));
@@ -1214,6 +1216,34 @@
 	};
 	addEventListener("resize", measureBars);
 	document.addEventListener("DOMContentLoaded", measureBars);
+	// fit spreads column view's columns across the body: as many as fit
+	// with a gap of 2em, and the width left over goes into the gaps, up
+	// to 8em each, so the window's sides keep only the body's 1em and no
+	// band of rounding. Past 8em the rest stays at the sides. The
+	// stylesheet's own strip, a whole number of columns centred, stands
+	// in without the script. The strip is the body's width less 1px,
+	// since Firefox lays out in sixtieths of a pixel and could fit a
+	// column fewer in an exact width.
+	const fit = () => {
+		const b = document.body;
+		if (!b) return;
+		if (!columnar()) {
+			b.style.removeProperty("--colgap");
+			b.style.removeProperty("--strip");
+			if (!b.style.length) b.removeAttribute("style");
+			return;
+		}
+		b.style.removeProperty("--colgap");
+		const cs = getComputedStyle(b);
+		const w = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+		const em = parseFloat(cs.fontSize);
+		const m = parseFloat(cs.getPropertyValue("--measure"));
+		if (!w || !m) return;
+		const n = Math.max(1, Math.floor((w + 2 * em) / (m + 2 * em)));
+		const gap = n > 1 ? Math.min(8 * em, (w - n * m) / (n - 1)) : 2 * em;
+		b.style.setProperty("--colgap", gap + "px");
+		b.style.setProperty("--strip", Math.min(w, n * m + (n - 1) * gap) + "px");
+	};
 
 	// Column view: a doc's main is a strip of columns one window high that
 	// scrolls sideways; the stylesheet lays it out. The view rests on whole
@@ -1579,6 +1609,7 @@
 	// the fonts arrive and when a doc updates in place.
 	const keepPlace = () => {
 		if (!columnar()) return;
+		measureBars();
 		holdText();
 		restore(kept);
 		kept = place();
