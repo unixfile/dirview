@@ -626,7 +626,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
    column whatever the type, so there it keeps the page's type. */
 @media (width >= 1028px) { :root.columns body.doc { font-size: clamp(16px, 1.5vw, 38px); } }
-:root.columns body.doc > p.bug { width: 100%; max-width: var(--measure); margin: 0.5em auto 0 calc((100% - var(--strip)) / 2); }
+/* The bug button keeps the page's place at the text's bottom right:
+   under the last column shown, as on the page under the column. */
+:root.columns body.doc > p.bug { width: var(--strip); max-width: none; margin: 0.5em auto 0; }
 :root.columns body.doc > :is(p.built, header) { visibility: hidden; position: absolute; }
 :root.columns body.doc main > header { margin-bottom: calc(1.7em + var(--search-h, 2em)); break-inside: avoid; }
 :root.columns body.doc main > p.built { margin-top: 0; }

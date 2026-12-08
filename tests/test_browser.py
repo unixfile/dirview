@@ -495,11 +495,26 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     wide.goto(url + "README.md", wait_until="load")
     before = wide.evaluate(COLUMNS)
     assert not before["on"] and before["pressed"] == "false" and before["pageScrolls"], before
+    # The test servers run without the bug button, so the page gets one
+    # where the layout puts it, after main.
+    wide.evaluate("""document.querySelector("main").insertAdjacentHTML("afterend", '<p class="bug"><button class="bug">bug</button></p>')""")
     wide.click("span.menus button.columns")
     got = wide.evaluate(COLUMNS)
     assert got["on"] and got["pressed"] == "true", got
     assert got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
     assert got["header"] == pytest.approx(got["column"], abs=ROUNDING), got
+    # The columns spread evenly: each side as wide as the gap between
+    # them. The bug button stands at the bottom right, under the last
+    # column shown.
+    spread = wide.evaluate("""(() => {
+        const m = document.querySelector("main").getBoundingClientRect();
+        const b = document.querySelector("button.bug").getBoundingClientRect();
+        return { left: m.left, right: innerWidth - m.right, gap: parseFloat(getComputedStyle(document.querySelector("main")).columnGap),
+            bugRight: m.right - b.right, bugBottom: innerHeight - b.bottom };
+    })()""")
+    assert spread["left"] == pytest.approx(spread["right"], abs=2), spread
+    assert spread["left"] == pytest.approx(spread["gap"], abs=2), spread
+    assert abs(spread["bugRight"]) <= 2 and 0 <= spread["bugBottom"] < 40, spread
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
     wide.goto(url + "main.go", wait_until="load")
