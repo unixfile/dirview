@@ -474,7 +474,7 @@ COLUMNS = """(() => {
     const h = document.querySelector("header").getBoundingClientRect();
     return {
         on: document.documentElement.classList.contains("columns"),
-        pressed: (document.querySelector("header button.columns") || {}).ariaPressed,
+        pressed: (document.querySelector("span.menus button.columns") || {}).ariaPressed,
         shown: Math.round((m.clientWidth + parseFloat(cs.columnGap)) / step),
         col: m.scrollLeft / step,
         more: m.scrollWidth > m.clientWidth,
@@ -495,7 +495,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     wide.goto(url + "README.md", wait_until="load")
     before = wide.evaluate(COLUMNS)
     assert not before["on"] and before["pressed"] == "false" and before["pageScrolls"], before
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     got = wide.evaluate(COLUMNS)
     assert got["on"] and got["pressed"] == "true", got
     assert got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
@@ -503,7 +503,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
     wide.goto(url + "main.go", wait_until="load")
-    assert wide.evaluate("""!document.querySelector("header button.columns")""")
+    assert wide.evaluate("""!document.querySelector("span.menus button.columns")""")
 
 
 # Column view moves by whole columns: Down a column, Space a window of
@@ -512,7 +512,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
 def test_column_view_moves_by_whole_columns(servers, wide):
     url = long_doc(servers("default"), "cols-keys")
     wide.goto(url + "README.md", wait_until="load")
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     wide.click("input.search")
     col = lambda: wide.evaluate(COLUMNS)["col"]
     wide.keyboard.press("ArrowDown")
@@ -555,7 +555,7 @@ def test_column_view_moves_by_whole_columns(servers, wide):
 def test_a_jump_puts_its_column_first(servers, wide):
     url = long_doc(servers("default"), "cols-jump")
     wide.goto(url + "README.md", wait_until="load")
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     at = """((id) => document.getElementById(id).getBoundingClientRect().left - document.querySelector("main").getBoundingClientRect().left)"""
     wide.goto(url + "README.md#section-9", wait_until="load")
     wide.wait_for_timeout(300)
@@ -574,7 +574,7 @@ def test_a_jump_puts_its_column_first(servers, wide):
 def test_column_view_keeps_the_place(servers, wide):
     url = long_doc(servers("default"), "cols-place")
     wide.goto(url + "README.md", wait_until="load")
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     wide.click("input.search")
     wide.keyboard.press("Space")
     wide.keyboard.press("Space")
@@ -688,7 +688,7 @@ def test_column_view_holds_text_together(servers, wide):
     url = mixed_doc(servers("default"), "cols-held")
     wide.goto(url + "README.md", wait_until="load")
     whole = wide.evaluate(TEXT)
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     assert held_through_heights(wide, whole) > 0
 
 
@@ -702,10 +702,10 @@ def test_column_view_holds_text_together_without_the_browsers_widows(servers, wi
     wide.add_style_tag(content="main :is(p, h1, h2, h3) { widows: 1 !important; orphans: 1 !important; break-after: auto !important; }")
     whole = wide.evaluate(TEXT)
     count = wide.evaluate(f"{PARAS}.length")
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     assert held_through_heights(wide, whole) > 0
     assert wide.evaluate("""document.querySelectorAll("main p.cut-tail").length""") >= 0
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     assert wide.evaluate("""document.querySelectorAll("main :is(.cut-tail, .cut-head, .keep-whole, .keep-gap), main [class='']").length""") == 0
     assert wide.evaluate(f"{PARAS}.length") == count
     assert wide.evaluate(TEXT) == whole
@@ -716,7 +716,7 @@ def test_column_view_holds_text_together_without_the_browsers_widows(servers, wi
 def test_a_search_in_column_view_stays_in_the_columns(servers, wide):
     url = long_doc(servers("default"), "cols-search")
     wide.goto(url + "README.md", wait_until="load")
-    wide.click("header button.columns")
+    wide.click("span.menus button.columns")
     wide.click("input.search")
     wide.keyboard.type("history")
     wide.wait_for_selector("main div.found", state="attached")

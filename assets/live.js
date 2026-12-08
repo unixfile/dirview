@@ -29,8 +29,8 @@
 	document.addEventListener("click", (e) => {
 		// A click outside an open menu of the header closes it, and so
 		// does a page chosen in the pdf menu.
-		for (const menu of document.querySelectorAll("header details:is(.theme, .pdf)[open]"))
-			if (!(e.target.closest && e.target.closest("header details:is(.theme, .pdf)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
+		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .pdf)[open]"))
+			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .pdf)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
 		const b = e.target.closest && e.target.closest("details.theme button");
 		if (!b) return;
 		// The menu closes on a choice, and its line names the new mode.
@@ -980,8 +980,8 @@
 			const n = text(a);
 			add(n, viewWhat[n] || (n.startsWith("as ") ? "this file " + n : n), a);
 		}
-		for (const a of document.querySelectorAll("header > span > a")) add(text(a), viewWhat[text(a)] || text(a), a);
-		const cols = document.querySelector("header button.columns");
+		for (const a of document.querySelectorAll("span.menus > a")) add(text(a), viewWhat[text(a)] || text(a), a);
+		const cols = document.querySelector("span.menus button.columns");
 		if (cols) add("columns", columnar() ? "back to one column" : "read in columns that scroll sideways", cols);
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
@@ -1160,7 +1160,7 @@
 				break;
 			}
 			case "Escape":
-				if (document.querySelector("header details:is(.theme, .pdf)[open]")) document.querySelector("header details:is(.theme, .pdf)[open]").open = false;
+				if (document.querySelector("span.menus details:is(.theme, .pdf)[open]")) document.querySelector("span.menus details:is(.theme, .pdf)[open]").open = false;
 				else if (palOn()) clearSearch();
 				else if (openMenu()) openMenu().open = false;
 				else if (b && !inBox && document.activeElement !== document.body) b.focus({ preventScroll: true });
@@ -1359,7 +1359,7 @@
 		kept = place();
 	}, true);
 	const setPressed = () => {
-		const b = document.querySelector("header button.columns");
+		const b = document.querySelector("span.menus button.columns");
 		if (b) b.setAttribute("aria-pressed", columnar() ? "true" : "false");
 	};
 	// setColumns turns column view on or off and keeps the reader's place.
@@ -1380,7 +1380,7 @@
 		settle();
 	};
 	document.addEventListener("click", (e) => {
-		const b = e.target.closest && e.target.closest("header button.columns");
+		const b = e.target.closest && e.target.closest("span.menus button.columns");
 		if (!b) return;
 		const on = !document.documentElement.classList.contains("columns");
 		setColumns(on);

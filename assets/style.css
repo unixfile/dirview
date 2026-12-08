@@ -11,7 +11,7 @@
    on the root. */
 /* The menu's buttons declare the palette again, each for itself, so a
    button shows its own mode while another palette is in force. */
-:root, header details.theme button {
+:root, span.menus details.theme button {
   color-scheme: light dark;
   --page: light-dark(#f6f6f6, #1c1c1c);
   --text: light-dark(#1a1a1a, #d6d6d6);
@@ -42,7 +42,7 @@
    palettes; diffs and the danger colour keep their red, since it
    carries meaning. Its button in the menu wears it too. A later
    palette is another block like this one and a button. */
-:root[data-theme="green"], header details.theme button[data-theme="green"] {
+:root[data-theme="green"], span.menus details.theme button[data-theme="green"] {
   color-scheme: dark;
   --page: #0b0f0b;
   --text: #9fd49a;
@@ -152,7 +152,16 @@ header nav > *, .seg { display: inline-block; max-width: 100%; overflow-wrap: an
 @media (max-width: 480px) {
   header { flex-wrap: wrap; }
 }
-header > span { display: inline-flex; gap: 1em; align-items: baseline; flex: none; margin-left: auto; }
+header > span, span.menus { display: inline-flex; gap: 1em; align-items: baseline; flex: none; }
+header > span { margin-left: auto; }
+header > span.menus + span { margin-left: 0; }
+/* The tools, the page's views, its pdf, column view and the colour
+   mode, have a line of their own right above the search box, at its
+   right end, and belong to the search row: they stay at hand as it
+   follows the page down, and fade with it. A page with no search box
+   keeps them in its header. */
+div.search { flex-wrap: wrap; row-gap: 0.3em; }
+div.search > span.menus { flex: 1 0 100%; justify-content: flex-end; }
 header form { display: inline; }
 /* The colour mode opens like the menu of versions: its line names the
    mode in force after the browser's disclosure marker, and a click drops
@@ -166,37 +175,37 @@ header form { display: inline; }
    modes are buttons, since they change a setting, drawn as text.
    A doc's pdf menu opens the same way and drops the pages a PDF comes
    on, a4 and screen, as links, since each saves a file. */
-header details:is(.theme, .pdf) { position: relative; color: var(--muted);
+span.menus details:is(.theme, .pdf) { position: relative; color: var(--muted);
   font-family: "Iosevka", "Iosevka web", monospace; font-size: max(0.625em, 11px); font-variant-ligatures: none; }
-header details:is(.theme, .pdf) > summary { cursor: pointer; white-space: nowrap; }
-header details.theme > summary > span { display: none; }
+span.menus details:is(.theme, .pdf) > summary { cursor: pointer; white-space: nowrap; }
+span.menus details.theme > summary > span { display: none; }
 :root[data-theme="light"] summary > span[data-theme="light"], :root[data-theme="dark"] summary > span[data-theme="dark"],
   :root[data-theme="green"] summary > span[data-theme="green"], :root:not([data-theme]) summary > span[data-theme="system"] { display: inline; }
-header details:is(.theme, .pdf) > summary:hover, header details:is(.theme, .pdf)[open] > summary { color: var(--text); }
-header details:is(.theme, .pdf) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column;
+span.menus details:is(.theme, .pdf) > summary:hover, span.menus details:is(.theme, .pdf)[open] > summary { color: var(--text); }
+span.menus details:is(.theme, .pdf) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column; white-space: nowrap;
   gap: 0.3em; padding: 0.4em; background: var(--page); border: 1px solid var(--text); }
-header details.theme button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
-header details.pdf a { padding: 0.15em 0.8em; color: var(--text); white-space: nowrap; }
-header details.theme button[data-theme="light"] { color-scheme: light; }
-header details.theme button[data-theme="system"] { color-scheme: light dark; }
-header details.theme button[data-theme="dark"] { color-scheme: dark; }
-header details.theme button:focus-visible, header details.pdf a:focus-visible, header details:is(.theme, .pdf) > summary:focus-visible,
-  header > span > a:focus-visible, header button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+span.menus details.theme button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
+span.menus details.pdf a { padding: 0.15em 0.8em; color: var(--text); white-space: nowrap; }
+span.menus details.theme button[data-theme="light"] { color-scheme: light; }
+span.menus details.theme button[data-theme="system"] { color-scheme: light dark; }
+span.menus details.theme button[data-theme="dark"] { color-scheme: dark; }
+span.menus details.theme button:focus-visible, span.menus details.pdf a:focus-visible, span.menus details:is(.theme, .pdf) > summary:focus-visible,
+  span.menus > a:focus-visible, span.menus button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 :root[data-theme="dark"] button[data-theme="dark"], :root[data-theme="light"] button[data-theme="light"],
   :root[data-theme="green"] button[data-theme="green"], :root:not([data-theme]) button[data-theme="system"] { box-shadow: inset 0 0 0 1px var(--text); }
 /* The header's tool links, raw, rss and checkout, look like the pdf
    and colour-mode menus' summaries: small, in the muted colour, text
    colour on hover. The header already sets mono without ligatures.
    They keep their underline, so they still read as links. */
-header > span > a { color: var(--muted); font-size: max(0.625em, 11px); }
-header > span > a:hover { color: var(--text); }
+span.menus > a { color: var(--muted); font-size: max(0.625em, 11px); }
+span.menus > a:hover { color: var(--text); }
 /* A doc's columns turns column view on and off. It changes a setting,
    so it is a button, drawn as text the size of the tool links; while
    column view is on it is in reverse video, as the view on screen is in
    a view row, its block reaching past the word without moving it. */
-header button.columns { all: unset; cursor: pointer; white-space: nowrap; color: var(--muted); font-size: max(0.625em, 11px); }
-header button.columns:hover { color: var(--text); }
-:root.columns header button.columns { color: var(--page); background: var(--text); margin: 0 -0.4em; padding: 0 0.4em; }
+span.menus button.columns { all: unset; cursor: pointer; white-space: nowrap; color: var(--muted); font-size: max(0.625em, 11px); }
+span.menus button.columns:hover { color: var(--text); }
+:root.columns span.menus button.columns { color: var(--page); background: var(--text); margin: 0 -0.4em; padding: 0 0.4em; }
 /* Buttons are flat, as on printed paper: one border in the text's
    colour, square corners, no bevel. */
 header button, table.locks button, p.bug button.bug {
@@ -278,7 +287,7 @@ ul.listing li:not(.cmds):hover > a, ol.versions > li:hover > a, div.backlinks li
    not lost: the text colour with a faint underline, which tells a link
    from the current crumb or a refused entry on a share. The underline
    turns full under the pointer. The header's tool links are the
-   exception: muted, as header > span > a above sets. A visited link looks like any other.
+   exception: muted, as span.menus > a above sets. A visited link looks like any other.
    A link in a document looks the same: the text colour and the faint
    underline of a listing. */
 main a { color: inherit; text-decoration-color: var(--rule); }
@@ -503,12 +512,12 @@ button.copy:focus-visible, button.share:focus-visible { outline: none; }
    control takes no pointer, so nothing presses it unseen. The box keeps
    the keyboard. The sticky rows turn clear too, so text scrolls through
    them unhidden. */
-input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > * { transition: opacity 0.3s; }
+input.search, span.tools, span.menus > *, header form, div.view > * { transition: opacity 0.3s; }
 div.search, div.view { transition: background-color 0.3s; }
-html.calm :is(input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > *) { opacity: 0; pointer-events: none; }
+html.calm :is(input.search, span.tools, span.menus > *, header form, div.view > *) { opacity: 0; pointer-events: none; }
 html.calm :is(div.search, div.view) { background-color: transparent; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  input.search, span.tools, header > span > a, header button.columns, header details.theme, header details.pdf, header form, div.view > *, div.search, div.view { transition: none; }
+  input.search, span.tools, span.menus > *, header form, div.view > *, div.search, div.view { transition: none; }
 }
 /* While the copy button reads the page's text, the program's own lines and links
    leave the layout, so only the page's content is copied: a listing's

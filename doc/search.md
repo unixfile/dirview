@@ -59,7 +59,7 @@ The link carries the page's own address, so a share's link opens on other machin
 
 The search row, box and buttons alike, sticks to the top of the window as the page scrolls. All three stay at hand while reading, and a jump to a line stops below the row and a code page's views.
 
-The box, its buttons, raw, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
+The box, its buttons, the tools above it, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
 
 They show while the page sits at its top, since the gaps they leave there look odd. In a doc's column view the top is the left end, and a scroll to the left counts as a scroll up. Once the first line scrolls under the search row, they show only:
 
