@@ -569,16 +569,18 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    The body is one window high and does not scroll; main takes the height
    the header, the search row and the foot leave, and scrolls sideways.
    Its width is a whole number of columns, so none shows in part. Each
-   column is 58ch of main's type, the doc's measure. That type scales
-   with half the window's width, as the page's scales with the whole, so
-   two columns fit where the page fits one, and more once the type
-   reaches its 38px cap. A window too narrow for two columns keeps the
-   page's type. Code and tables in a column size themselves from
-   58ch of main's type, as on the page.
-   The header, the search row, the build stamp and the foot keep the
-   page's type and its 58ch, so the header holds still from page to page.
-   --measure holds that 58ch as a length, resolved in the body's type;
-   58ch on the header itself would be its own smaller type's.
+   column is 58ch, the doc's measure, of a type that scales with half the
+   window's width, as the page's scales with the whole, so two columns
+   fit where the page fits one, and more once the type reaches its 38px
+   cap. A window too narrow for two columns keeps the page's type.
+   The whole body takes that type, so the header, the search row, the
+   build stamp and the foot are a column's width and keep their
+   proportions to the text. They stay fixed over the leftmost column
+   shown, at its left edge; the other columns stand beside them.
+   --measure, --colgap and --strip hold the column, the gap and main's
+   width as lengths resolved in the body's type, so the header, whose own
+   type is smaller, lines up with main. --strip's 100% is the body's
+   width for every child of the body.
    A long code line wraps rather than scroll, since a box that scrolls
    cannot break across columns: a block taller than a column would be cut
    off. It wraps at the column's edge, as a terminal does, not at its
@@ -588,21 +590,27 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    graph is at most a column high, as the script measures it into
    --cols-h. A heading stays with the text it heads. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
-:root.columns body.doc { --measure: 58ch; max-width: none; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
+:root.columns body.doc { --measure: 58ch; --colgap: 2em;
+  --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap), min(100%, var(--measure)));
+  max-width: none; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
   display: flex; flex-direction: column; }
-:root.columns body.doc > :is(p.built, header, div.search, p.bug) { width: 100%; max-width: var(--measure); margin-left: auto; margin-right: auto; }
+/* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
+   a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
+   column whatever the type, so there it keeps the page's type. */
+@media (width >= 1028px) { :root.columns body.doc { font-size: clamp(16px, 1.5vw, 38px); } }
+:root.columns body.doc > :is(p.built, header, div.search, p.bug) { width: 100%; max-width: var(--measure);
+  margin-left: calc((100% - var(--strip)) / 2); margin-right: auto; }
 :root.columns body.doc > p.bug { margin-top: 0.5em; }
 :root.columns body.doc > main {
-  --gap: 2em;
   flex: 1 1 0;
   min-height: 0;
-  font-size: clamp(16px, 1.5vw, 38px);
   width: 100%;
-  width: max(round(down, 100% + var(--gap), 58ch + var(--gap)) - var(--gap), min(100%, 58ch));
+  width: var(--strip);
   margin: 0 auto;
-  column-width: 58ch;
-  column-gap: var(--gap);
+  column-width: var(--measure);
+  column-gap: var(--colgap);
   column-fill: auto;
   overflow-x: auto;
   overflow-y: hidden;
@@ -613,10 +621,6 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.doc main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
 :root.columns body.doc main div.sourceCode, :root.columns body.doc main pre { overflow: visible; }
 :root.columns body.doc main pre, :root.columns body.doc main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
-/* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
-   a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
-   column whatever the type, so there it keeps the page's type. */
-@media (width < 1028px) { :root.columns body.doc > main { font-size: inherit; } }
 }
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */

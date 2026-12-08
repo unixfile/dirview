@@ -480,6 +480,7 @@ COLUMNS = """(() => {
         more: m.scrollWidth > m.clientWidth,
         pageScrolls: document.scrollingElement.scrollHeight > innerHeight,
         header: [h.left, h.width],
+        column: [m.getBoundingClientRect().left, parseFloat(cs.columnWidth)],
     };
 })()"""
 
@@ -487,8 +488,8 @@ COLUMNS = """(() => {
 # A doc reads in columns on request: the header's columns button turns
 # column view on, two columns fill a window 1920 px wide, the rest of the
 # doc lies to the right, and the page itself no longer scrolls down. The
-# header keeps its place and width. The choice outlives a reload, and a
-# code page has no button.
+# header stands over the leftmost column, at its left edge and width. The
+# choice outlives a reload, and a code page has no button.
 def test_a_doc_reads_in_columns_on_request(servers, wide):
     url = long_doc(servers("default"), "cols-on")
     wide.goto(url + "README.md", wait_until="load")
@@ -498,7 +499,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     got = wide.evaluate(COLUMNS)
     assert got["on"] and got["pressed"] == "true", got
     assert got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
-    assert got["header"] == before["header"], (before, got)
+    assert got["header"] == pytest.approx(got["column"], abs=ROUNDING), got
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
     wide.goto(url + "main.go", wait_until="load")
