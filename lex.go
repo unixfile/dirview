@@ -18,6 +18,8 @@ var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("bash"):       shTokens,
 	lexers.Get("c"):          cTokens,
 	lexers.Get("cpp"):        cppTokens,
+	lexers.Get("typescript"): tsTokens,
+	lexers.Get("json"):       jsonTokens,
 }
 
 // ensureLF turns \r\n and a lone \r into \n, as chroma does to every

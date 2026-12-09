@@ -89,16 +89,10 @@ func (l *shLex) step(i int, st int) int {
 		case strings.IndexByte("-+*/%^|&", s[i]) >= 0:
 			l.emit(chroma.Operator, i, i+1)
 			return i + 1
-		case isDigit(s[i]):
-			e := i
-			for e < len(s) && isDigit(s[e]) {
-				e++
-			}
+		case digitsEnd(s, i) > i:
+			e := digitsEnd(s, i)
 			if e < len(s) && s[e] == '#' {
-				f := e + 1
-				for f < len(s) && isDigit(s[f]) {
-					f++
-				}
+				f := digitsEnd(s, e+1)
 				if f > e+1 {
 					e = f
 				} else if e+1 >= len(s) || s[e+1] != ' ' {
@@ -297,11 +291,7 @@ func (l *shLex) data(i int) int {
 		l.emit(chroma.Text, i, e)
 		return e
 	}
-	if isDigit(c) {
-		e := i
-		for e < len(s) && isDigit(s[e]) {
-			e++
-		}
+	if e := digitsEnd(s, i); e > i {
 		// \d+(?= |$): the digits may end early where a space follows.
 		for k := e; k > i; k-- {
 			if k == len(s) || s[k] == ' ' || s[k] == '\n' {
@@ -375,12 +365,21 @@ func (l *shLex) double(i int) int {
 		default:
 			e := i
 			for e < len(s) && s[e] != '"' && s[e] != '$' {
-				if s[e] == '\\' && e+1 < len(s) {
+				if s[e] == '\\' {
+					if e+1 >= len(s) {
+						break
+					}
 					e++
 				}
 				e++
 			}
-			l.emit(chroma.LiteralStringDouble, i, e)
+			if e == i {
+				// A backslash that ends the text matches no rule.
+				l.emit(chroma.Error, i, i+1)
+				e++
+			} else {
+				l.emit(chroma.LiteralStringDouble, i, e)
+			}
 			i = e
 		}
 	}
@@ -412,11 +411,8 @@ func (l *shLex) interp(i int) int {
 			e := wordEnd(s, i+1, isWord)
 			l.emit(chroma.NameVariable, i, e)
 			return e
-		case isDigit(c):
-			e := i + 1
-			for e < len(s) && isDigit(s[e]) {
-				e++
-			}
+		case digitsEnd(s, i+1) > i+1:
+			e := digitsEnd(s, i+1)
 			l.emit(chroma.NameVariable, i, e)
 			return e
 		case strings.IndexByte("#$?!_*@-", c) >= 0:

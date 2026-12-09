@@ -88,3 +88,31 @@ func FuzzCppChroma(f *testing.F) {
 func FuzzCppTokens(f *testing.F) {
 	fuzzLexer(f, cppTokens, "namespace n { class A { int f() { return 1; } }; }\n", "R\"x{,16}(", "[[", "0x'", "enum class", "\xff")
 }
+
+func FuzzTSChroma(f *testing.F) {
+	fuzzChroma(f, "a.ts", "import { a } from 'b';\nexport function f<T>(x: T): Array<string> {\n  const r = /a[/]b/g, n = 0x1F + 1.5e3;\n  return `t${x}\\n` + \"q\\\"\" ? a : b;\n}\n", "<div className=\"x\" onClick={() => f()}>hi</div>", "a<b && c>d", "<!-- c -->", "module \"m\" {", "f() {", "/re/u", "'\\", "\"", "@dec class A {}")
+}
+
+func FuzzTSTokens(f *testing.F) {
+	fuzzLexer(f, tsTokens, "let x: number = 1;\n", "`${", "<a b={", "/[", "<!--", "\xff")
+}
+
+func FuzzJSONChroma(f *testing.F) {
+	fuzzChroma(f, "a.json", "{\"a\": [1, -2.5e3, true, null, \"x\\\"y\"], // c\n \"b\": {}}\n", "[1, 2", "{1: 2}", "\"\\", "0123", "-", "// c", "{\"a\":1}}")
+}
+
+func FuzzJSONTokens(f *testing.F) {
+	fuzzLexer(f, jsonTokens, "{\"a\": [1, 2]}", "\"", "{", "\xff")
+}
+
+func FuzzJSChroma(f *testing.F) {
+	fuzzChroma(f, "a.js", "const re = /a[/]b/g, n = 0x1F + 1.5e3;\nlet s = `t${a + `n${b}`}u` + \"q\\\"\" + 'x';\n", "x = [\n\t/a/v,\n\n\t/b/,\n];\n", "/[", "`${", "<!--", "a / b / c")
+}
+
+func FuzzPyChroma(f *testing.F) {
+	fuzzChroma(f, "a.py", "def f(x: int = 1) -> str:\n    '''doc'''\n    return f\"{x!r:>{w}}\" + r'\\d' # c\n", "f'{", "'''", "@dec\nclass A(B):\n\tpass\n", "x = 1_000.5e-3j", "\\\n")
+}
+
+func FuzzShChroma(f *testing.F) {
+	fuzzChroma(f, "a.sh", "#!/bin/sh\nset -eu\nx=${1:-$(pwd)}\ncat <<'EOF' >\"$x\"\nbody $y\nEOF\ncase $x in a|b) echo \"$((1+2))\" ;; esac\n", "$(", "${", "<<-EOF\n\tx\n\tEOF\n", "$'\\x'", "a=(1 2)")
+}

@@ -3,6 +3,7 @@ package dirview
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -84,7 +85,7 @@ func (p *pyLex) step(i int, inF bool) int {
 		return e
 	case c == '"' || c == '\'':
 		return p.str(i, i)
-	case isDigit(c) || c == '.' && i+1 < len(s) && isDigit(s[i+1]):
+	case digitAt(s, i) > 0 || c == '.' && digitAt(s, i+1) > 0:
 		e, t := pyNumber(s, i)
 		p.emit(t, i, e)
 		return e
@@ -221,10 +222,18 @@ func (p *pyLex) statement(w string, i, e, ws int) int {
 			return k
 		}
 	case "class":
-		if k := ident(j); k > j {
-			p.emit(chroma.NameClass, j, k)
-			return k
+		// The classname state has one rule, so each rune before a
+		// name is an error, up to a newline, which resets the lexer.
+		for j < len(s) && s[j] != '\n' {
+			if k := ident(j); k > j {
+				p.emit(chroma.NameClass, j, k)
+				return k
+			}
+			_, n := runeAt(s, j)
+			p.emit(chroma.Error, j, j+n)
+			j += n
 		}
+		return j
 	case "from":
 		for j < len(s) {
 			if s[j] == '.' {
@@ -306,22 +315,40 @@ func (p *pyLex) decorator(i int) int {
 	}
 }
 
-// pyDigits returns the end of \d(?:_?\d)* at i, or -1.
+// pyDigits returns the end of \d(?:_?\d)* at i, or -1. \d takes a
+// decimal digit of any script.
 func pyDigits(s string, i int) int {
-	if i >= len(s) || !isDigit(s[i]) {
+	n := digitAt(s, i)
+	if n == 0 {
 		return -1
 	}
-	i++
-	for i < len(s) {
-		if isDigit(s[i]) {
-			i++
-		} else if s[i] == '_' && i+1 < len(s) && isDigit(s[i+1]) {
-			i += 2
+	i += n
+	for {
+		if n := digitAt(s, i); n > 0 {
+			i += n
+		} else if i < len(s) && s[i] == '_' && digitAt(s, i+1) > 0 {
+			i += 1 + digitAt(s, i+1)
 		} else {
-			break
+			return i
 		}
 	}
-	return i
+}
+
+// digitAt returns the size of the \d rune at i, or 0.
+func digitAt(s string, i int) int {
+	if i >= len(s) {
+		return 0
+	}
+	if c := s[i]; c < utf8.RuneSelf {
+		if isDigit(c) {
+			return 1
+		}
+		return 0
+	}
+	if r, n := utf8.DecodeRuneInString(s[i:]); isUniDigit(r) {
+		return n
+	}
+	return 0
 }
 
 // pyExponent returns the end of [eE][+-]?digits at i, or -1.

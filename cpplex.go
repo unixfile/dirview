@@ -219,7 +219,7 @@ func quotedDigits(s string, i int, digit func(rune) bool) int {
 	}
 }
 
-func isBinRune(r rune) bool   { return r == '0' || r == '1' }
+func isBinRune(r rune) bool    { return r == '0' || r == '1' }
 func isASCIIDigit(r rune) bool { return r >= '0' && r <= '9' }
 
 // cppNumber matches the C++ lexer's number rules at i in their order.

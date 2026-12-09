@@ -137,6 +137,10 @@ func TestOwnLexersSamples(t *testing.T) {
 			"if (a) { y = a / 2 } // c\n/* m\n */ function f$_x(a) { return typeof a === 'undefined' ? NaN : this }\n"},
 		{"a.sh", "#!/bin/sh\nfor f in *.md; do echo \"$f ${x:-y} $(ls -l) $((1 + 2#10))\"; done\nX+=1 cat <<EOF\nhi $USER\nEOF\n" +
 			"if [ -n \"$1\" ]; then exit 2; fi # c\nlocal v=$'a\\n' w='b' `pwd`\n"},
+		{"b.js", "x = [\n\t/a/v,\n\n\t/b/,\n];\n"},
+		{"a.ts", "import { a } from 'b';\nexport function f<T>(x: T): Array<string> {\n  const r = /a[/]b/g, n = 0x1F + 1.5e3;\n" +
+			"  return `t${x}\\n` + \"q\\\"\" ? a : b;\n}\n<div className=\"x\" onClick={() => f()}>hi</div>\n"},
+		{"a.json", "{\"a\": [1, -2.5e3, true, null, \"x\\\"y\"], // c\n \"b\": {}}\n"},
 		{"a.c", "#include <stdio.h>\n  /* c */ #define X(a) \\\n  (a) // c\n#if 0\nskip\n#endif\nstatic int\nf(int a) {\n" +
 			"\tchar *s = L\"x\\n\\x41\\q\" \"y\";\n\treturn a ? b : 0x1FUL + 07 + 1.5e3f + .5 + 'c' + '\\012';\n}\n" +
 			"size_t g(void);\nint h(a)\nint a;\n{ out: goto out; }\n"},

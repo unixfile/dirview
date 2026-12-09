@@ -13,10 +13,16 @@ import (
 // an opening bracket starts a regular expression, and one that does not
 // close marks the rest of its line as an error.
 func jsTokens(code string) []chroma.Token {
-	j := &jsLex{lex: newLex(code)}
+	src := code
+	if !strings.HasSuffix(src, "\n") {
+		// The lexer sets ensure_nl: rules see a final newline that
+		// the loop never starts a token on.
+		src += "\n"
+	}
+	j := &jsLex{lex: newLex(src)}
 	i := 0
-	if strings.HasPrefix(code, "#!") {
-		if k := strings.IndexByte(code, '\n'); k >= 0 && (strings.HasPrefix(code, "#!/") || strings.HasPrefix(code, "#! /")) {
+	if strings.HasPrefix(src, "#!") {
+		if k := strings.IndexByte(src, '\n'); k >= 0 && (strings.HasPrefix(src, "#!/") || strings.HasPrefix(src, "#! /")) {
 			j.emit(chroma.CommentHashbang, 0, k+1)
 			i = k + 1
 		}
@@ -24,6 +30,7 @@ func jsTokens(code string) []chroma.Token {
 	for i < len(code) {
 		i = j.step(i, false)
 	}
+	j.clip(len(code))
 	return j.tokens()
 }
 
@@ -88,12 +95,18 @@ func (j *jsLex) step(i int, interp bool) int {
 				j.emit(chroma.LiteralStringRegex, i, e)
 				return e
 			}
-			// badregex: every rune to the line's end is an error.
+			// badregex: every rune to the line's end is an error. The
+			// newline is a token of its own, so the next line starts
+			// one and may open a regex.
 			e := lineEnd(s, i)
 			for k := i; k < e; {
 				_, n := runeAt(s, k)
 				j.emit(chroma.Error, k, k+n)
 				k += n
+			}
+			if e < len(s) {
+				j.emit(chroma.Text, e, e+1)
+				e++
 			}
 			return e
 		}
