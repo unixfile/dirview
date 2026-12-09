@@ -132,3 +132,11 @@ func FuzzJavaChroma(f *testing.F) {
 func FuzzJavaTokens(f *testing.F) {
 	fuzzLexer(f, javaTokens, "class A { void f() {} }\n", "\"\"\"\n", "'\\u", "0x.", "\xff")
 }
+
+func FuzzCSSChroma(f *testing.F) {
+	fuzzChroma(f, "a.css", "@media (max-width: 10px) {\n  a.b#c::before, div > p:hover { color: #fff; margin: -1.5em 0 !important; background: url(\"x.png\") no-repeat; --x-y: calc(1px + 2%); }\n}\n@import 'a.css';\n", "a{\n@b c\n}", "a{b:c}", "/* x", "\"\\", "a { width: rgba(0,0,0,.5) }", "a{b:url(x}")
+}
+
+func FuzzCSSTokens(f *testing.F) {
+	fuzzLexer(f, cssTokens, "a { b: c; }\n", "@a{", "a{b:", "url(", "\xff")
+}

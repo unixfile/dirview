@@ -6,7 +6,7 @@ Code pages are highlighted by chroma, by the language the file name gives, in fe
 
 Go is lexed by Go's own scanner from the standard library instead, about 150 times faster, with the same colours. A Go page of 1,400 lines takes 2 ms.
 
-Python, JavaScript, TypeScript, shell, C, C++, JSON, Rust and Java have lexers of drvu's own. They follow chroma's rules and give every byte the class chroma gives it. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 3 ms, and jquery.js, 10,907 lines, in about 20 ms instead of 400. C and TypeScript lex at about 1 µs a line against chroma's 20 to 40, so curses.h, 2,115 lines, renders in 3.5 ms. JSON lexes at 0.3 µs a line against 9, so a lock file of 50,000 lines takes 16 ms instead of 440. Rust and Java lex at 0.7 and 1.6 µs a line against chroma's 58 and 48.
+Python, JavaScript, TypeScript, shell, C, C++, JSON, Rust, Java and CSS have lexers of drvu's own. They follow chroma's rules and give every byte the class chroma gives it. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 3 ms, and jquery.js, 10,907 lines, in about 20 ms instead of 400. C and TypeScript lex at about 1 µs a line against chroma's 20 to 40, so curses.h, 2,115 lines, renders in 3.5 ms. JSON lexes at 0.3 µs a line against 9, so a lock file of 50,000 lines takes 16 ms instead of 440. Rust, Java and CSS lex at 0.7, 1.6 and 1.2 µs a line against chroma's 58, 48 and 66.
 
 Other languages go through chroma, at 10 to 100 µs a line.
 
