@@ -92,9 +92,7 @@ var onePixel = func() []byte {
 // needTypst skips a test where typst is not installed.
 func needTypst(t *testing.T) {
 	t.Helper()
-	if _, err := exec.LookPath("typst"); err != nil {
-		t.Skip("typst is not installed")
-	}
+	needTool(t, "typst")
 }
 
 // pdfOf asks h for path as PDF and fails unless a PDF comes back.
@@ -112,9 +110,7 @@ func pdfOf(t *testing.T, h http.Handler, path string) []byte {
 // where the tool is missing.
 func pdfTool(t *testing.T, pdf []byte, tool string, args ...string) string {
 	t.Helper()
-	if _, err := exec.LookPath(tool); err != nil {
-		t.Skipf("%s is not installed", tool)
-	}
+	needTool(t, tool)
 	f := filepath.Join(t.TempDir(), "doc.pdf")
 	os.WriteFile(f, pdf, 0o644)
 	args = slices.Clone(args)
@@ -630,9 +626,5 @@ func TestPDFPages(t *testing.T) {
 // mustLook is the path of prog, which the test needs.
 func mustLook(t *testing.T, prog string) string {
 	t.Helper()
-	p, err := exec.LookPath(prog)
-	if err != nil {
-		t.Skipf("%s is not installed", prog)
-	}
-	return p
+	return needTool(t, prog)
 }

@@ -1,0 +1,2 @@
+disable=SC3043
+enable=check-set-e-suppressed

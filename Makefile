@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts run test blackbox bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
+.PHONY: all build syntax fonts run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -76,6 +76,20 @@ test:
 	go test -skip '^TestPageBudget$$' ./...
 	go test -count=1 -run '^TestPageBudget$$' .
 
+# docker-test builds the Dockerfile's test stage: Debian 12 with every
+# tool in TOOLS, then make test and make blackbox, where a missing tool
+# fails instead of skipping. docker-debs builds both packages there and
+# copies them to build/debs. CI runs both; so does any machine with
+# docker. DOCKERFLAGS passes flags to docker build, eg CI's layer cache.
+# DOCKER_BUILDKIT=1 makes docker 20.10, Debian 12's, honour --output.
+DOCKERFLAGS ?=
+
+docker-test:
+	DOCKER_BUILDKIT=1 docker build $(DOCKERFLAGS) --target test .
+
+docker-debs:
+	DOCKER_BUILDKIT=1 docker build $(DOCKERFLAGS) --target debs --output build/debs .
+
 # blackbox runs tests/ against the built binary. See doc/testing.md.
 blackbox: build
 	cd tests && TEST_BIN=$(CURDIR)/build/$(NAME) TEST_PUBLIC_BIN=$(CURDIR)/build/$(NAME)-public uv run pytest
@@ -149,7 +163,9 @@ deb:
 	mkdir -p $(STAGE)/DEBIAN
 	sed 's/@NAME@/$(NAME)/g' deb/postinst.in > $(STAGE)/DEBIAN/postinst
 	sed -e 's/@NAME@/$(NAME)/g' -e 's/@PACKAGE@/$(PACKAGE)/g' -e 's/@VERSION@/$(VERSION)/' -e 's/@ARCH@/$(ARCH)/' \
-		-e "s/@SIZE@/$$(du -sk $(STAGE)/usr | cut -f1)/" deb/control.in > $(STAGE)/DEBIAN/control
+		-e "s/@SIZE@/$$(du -sk $(STAGE)/usr | cut -f1)/" -e "s/@DEPENDS@/$$(ci/tools debian runtime)/" \
+		-e "s/@RECOMMENDS@/$$(ci/tools debian recommend)/" -e "s/@SUGGESTS@/$$(ci/tools debian suggest)/" \
+		deb/control.in > $(STAGE)/DEBIAN/control
 	chmod -R u=rwX,go=rX $(STAGE)
 	chmod 0755 $(STAGE)/DEBIAN/postinst
 	dpkg-deb --root-owner-group --build $(STAGE) $(DEB)

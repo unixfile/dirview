@@ -1,5 +1,6 @@
 """Pages in a real browser, asserting layout and never pixels."""
 
+import os
 import re
 import shutil
 
@@ -30,6 +31,9 @@ def browser():
             yield b
             b.close()
             return
+    # CI sets REQUIRE_TOOLS, so a missing browser fails there; see TOOLS.
+    if os.environ.get("REQUIRE_TOOLS"):
+        pytest.fail(f"no browser starts: {failure}")
     pytest.skip(f"no browser starts: {failure}")
 
 

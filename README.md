@@ -77,7 +77,8 @@ drvu needs git. It saves a doc as PDF where typst is installed.
 - [Debugging](doc/debugging.md): the bug button and the build stamp
 - [Install](doc/install.md): the Debian package, port 80 and locks in git
 - [Development](doc/development.md): `make run`, the two executables, the working name and the usage check
-- [Testing](doc/testing.md): Go tests, the black-box suite and the heavy runs
+- [Testing](doc/testing.md): Go tests, the black-box suite, CI and the heavy runs
+- [Tools](doc/tools.md): every system tool drvu uses, builds with or tests with, generated from `TOOLS`
 
 ## Licence
 

@@ -209,10 +209,7 @@ func TestUsageIsDocopt(t *testing.T) {
 }
 
 func checkDocopt(t *testing.T, text string, ok [][]string) {
-	uv, err := exec.LookPath("uv")
-	if err != nil {
-		t.Skip("uv is not installed")
-	}
+	uv := needTool(t, "uv")
 	usage := filepath.Join(t.TempDir(), "usage")
 	if err := os.WriteFile(usage, []byte(strings.ReplaceAll(text, "--share[=HOST]", "--share")), 0o600); err != nil {
 		t.Fatal(err)

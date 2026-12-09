@@ -30,6 +30,12 @@ Rules for the suite:
 - Make runs repeatable: git repos built with fixed dates, a throwaway `HOME` and `XDG_*`, a free port, no network
 - Replace volatile parts in expected output before comparing: stardates, timestamps, ports, temp paths
 
+## Tools and CI
+
+A test that needs a tool, eg typst or pdftotext, calls `needTool`, which skips the test where the tool is missing. `needTool` fails a test that asks for a tool `TOOLS` does not list, so [Tools](tools.md) names every tool a test uses.
+
+With `REQUIRE_TOOLS` set, a missing tool fails the test instead, and a browser that does not start fails the browser cases. `make docker-test` sets it. It builds the `Dockerfile`'s test stage: Debian 12 with every tool installed, then `make test` and `make blackbox` as a user, not root. `make docker-debs` copies both packages to `build/debs`. The GitHub workflow in `.github/workflows/ci.yml` runs both on each push, and `act` runs it locally. Any machine with docker runs the same two targets. Process cases still skip there, since docker refuses `unshare`.
+
 ## Race detector
 
 Run `go test -race` when a change touches locks, restart, serve or the watcher.

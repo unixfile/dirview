@@ -3,9 +3,9 @@ Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: unixfile <unixfile@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: git, libcap2-bin
-Recommends: xdg-utils, @PACKAGE@-syntax (= @VERSION@)
-Suggests: graphviz
+Depends: @DEPENDS@
+Recommends: @RECOMMENDS@, @PACKAGE@-syntax (= @VERSION@)
+Suggests: @SUGGESTS@
 Section: text
 Priority: optional
 Homepage: https://github.com/unixfile/@PACKAGE@

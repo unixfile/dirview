@@ -111,6 +111,9 @@ func TestParseCharset(t *testing.T) {
 // the PDF embeds STIX Two Text and Iosevka.
 func TestPDFTakesTheLinkedFonts(t *testing.T) {
 	needTypst(t)
+	needTool(t, "fc-list")
+	needTool(t, "STIX-Two-Text")
+	needTool(t, "Iosevka")
 	if pdfFontSetNow().dir == "" {
 		t.Skip("fc-list finds no STIX Two Text or no Iosevka")
 	}

@@ -15,9 +15,7 @@ import (
 
 func needGit(t *testing.T) {
 	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
-	}
+	needTool(t, "git")
 }
 
 // commitAll commits every change in dir with message msg.

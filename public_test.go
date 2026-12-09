@@ -38,9 +38,7 @@ var readerOnly = []string{
 // leads to. The reader's executable holds every name in the list, which
 // shows that the list names real code.
 func TestPublicLeavesOutTheReadersFeatures(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("go is not installed")
-	}
+	needTool(t, "go")
 	// Symbols carry the package's import path, which the name test keeps
 	// out of string literals.
 	pkg := reflect.TypeOf(server{}).PkgPath()

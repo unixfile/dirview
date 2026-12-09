@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,9 +64,7 @@ func TestTypstMarkup(t *testing.T) {
 // A Graphviz fence draws in the PDF as the SVG dot draws for the page.
 // Where dot cannot draw it, the code shows under a line that says why.
 func TestTypstGraph(t *testing.T) {
-	if _, err := exec.LookPath("dot"); err != nil {
-		t.Skip("dot is not installed")
-	}
+	needTool(t, "dot")
 	markup := typstDoc([]byte("```dot\ndigraph { a -> b }\n```\n\n```dot\nnot a graph\n```\n"), "g.md", pdfPages[0], nil, nil, nil)
 	if !bytes.Contains(markup, []byte(`#image(bytes("<svg`)) {
 		t.Errorf("no SVG for the graph:\n%s", markup)

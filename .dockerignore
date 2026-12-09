@@ -1,0 +1,11 @@
+# What docker build leaves out of the context: builds, the csi and
+# Claude links, locks and caches.
+build
+csi
+.claude
+.lord
+*.lock
+*.LOCK
+*.test
+tests/.venv
+**/__pycache__
