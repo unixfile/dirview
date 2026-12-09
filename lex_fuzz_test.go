@@ -124,3 +124,11 @@ func FuzzRustChroma(f *testing.F) {
 func FuzzRustTokens(f *testing.F) {
 	fuzzLexer(f, rustTokens, "fn f() {}\n", "r#\"", "/*", "format!(\"{", "b'", "\xff")
 }
+
+func FuzzJavaChroma(f *testing.F) {
+	fuzzChroma(f, "a.java", "package a.b;\nimport static java.util.*;\n@Override\npublic static <T> List<T> f(int x) throws E {\n  var y = 0x1.8p1 + 1e5f + 12e5 + 0_7L + .5 + 'c' + '\\u0041';\n  String s = \"\"\"\n  text\"\"\";\n  label: for (;;) { break label; }\n}\n", "public record R(int x) {}", "non-sealed class A", "\n\ndefault:", "'", "\"\\", "/* x", "a b\nc(")
+}
+
+func FuzzJavaTokens(f *testing.F) {
+	fuzzLexer(f, javaTokens, "class A { void f() {} }\n", "\"\"\"\n", "'\\u", "0x.", "\xff")
+}
