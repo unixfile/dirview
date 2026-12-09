@@ -40,7 +40,7 @@ The cache lives in `~/.cache/drvu/`, or `$XDG_CACHE_HOME/drvu/`, one directory p
 
 The worktree's checkout fetches every file of that commit in one request. Older file versions arrive when a page needs them: a commit's diff fetches the blobs it shows, which takes about half a second on GitHub. A version fetches a directory's files in one request, the first time its listing or one of its files opens, so its first page takes about the same.
 
-`--disk=SIZE` sets the cache's limit, 2G by default. When a fetch takes it over, drvu deletes the repos read longest ago until it fits. A repo larger than the limit on its own goes too, and its page says so.
+`--disk=SIZE` sets the cache's limit, 16G by default. When a fetch takes it over, drvu deletes the repos read longest ago until it fits. A repo larger than the limit on its own goes too, and its page says so.
 
 Delete the directory any time; drvu fetches what it needs again.
 

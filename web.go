@@ -91,7 +91,7 @@ var webScheme = "https"
 const webRefresh = 5 * time.Minute
 
 // defaultDisk is the cache's disk limit without --disk.
-const defaultDisk = 2 << 30
+const defaultDisk = 16 << 30
 
 // probeMax caps the prefixes probed for one path.
 const probeMax = 8

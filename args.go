@@ -80,7 +80,7 @@ Options:
   --cache=SIZE          memory a new server may spend on cached git answers,
                         eg 64M; 0 caches nothing [default: 32M]
   --disk=SIZE           disk a new server may fill with online repos, eg 4G;
-                        it drops the repos read longest ago [default: 2G]
+                        it drops the repos read longest ago [default: 16G]
   --base=PATH           serve a new server's every URL below PATH, eg /@NAME@,
                         for a proxy that gives it that part of a domain; a
                         tree that joins a server takes the server's base,
