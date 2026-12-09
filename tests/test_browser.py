@@ -732,6 +732,39 @@ def test_column_view_holds_text_together_without_the_browsers_widows(servers, wi
     assert wide.evaluate(TEXT) == whole
 
 
+# A print from column view gets the page: the header above the search
+# row, and the doc as it came, with no gap the script set to fill a
+# column's foot and no paragraph cut in two. Back on screen the header
+# heads the first column again and the text is held again.
+def test_a_print_from_column_view_gets_the_page(servers, wide):
+    url = mixed_doc(servers("default"), "cols-print")
+    wide.add_init_script("""(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...a) => a[0] !== "widows" && supports(...a);
+    })()""")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.add_style_tag(content="main :is(p, h1, h2, h3) { widows: 1 !important; orphans: 1 !important; break-after: auto !important; }")
+    count = wide.evaluate(f"{PARAS}.length")
+    wide.click("span.menus button.columns")
+    wide.wait_for_timeout(300)
+    held = """document.querySelectorAll("main :is(.cut-tail, .cut-head, .keep-whole, .keep-gap)").length"""
+    order = """(() => {
+        const h = document.querySelector("header"), s = document.querySelector("div.search");
+        return { inMain: !!h.closest("main"), aboveSearch: h.getBoundingClientRect().bottom <= s.getBoundingClientRect().top };
+    })()"""
+    assert wide.evaluate(held) > 0
+    wide.evaluate("""dispatchEvent(new Event("beforeprint"))""")
+    wide.emulate_media(media="print")
+    assert wide.evaluate(held) == 0
+    assert wide.evaluate(f"{PARAS}.length") == count
+    assert wide.evaluate(order) == {"inMain": False, "aboveSearch": True}
+    wide.emulate_media(media="screen")
+    wide.evaluate("""dispatchEvent(new Event("afterprint"))""")
+    assert wide.evaluate(order)["inMain"]
+    assert wide.evaluate(held) > 0
+    assert wide.evaluate(HELD) == NONE_HELD
+
+
 # A search in column view keeps its results in the columns, so the page
 # still does not scroll down, and Escape brings the doc back.
 def test_a_search_in_column_view_stays_in_the_columns(servers, wide):

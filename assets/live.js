@@ -1260,16 +1260,19 @@
 	const columnar = () => document.documentElement.classList.contains("columns") && !!strip();
 	// The masthead is the build stamp and the header. In column view they
 	// head the first column, so they move into main and scroll away with
-	// it; out of it they go back above the search row. The stylesheet
-	// hides them until they are in place.
+	// it; out of it, and while the page prints, they go back above the
+	// search row. The stylesheet hides them until they are in place.
+	// printing is set from beforeprint to afterprint, since a print gets
+	// the page and not the columns.
 	let masthead = [];
+	let printing = false;
 	const mount = () => {
 		const m = strip();
 		if (!m) return (masthead = []);
 		if (!masthead.length || !masthead[0].isConnected)
 			masthead = [...document.querySelectorAll("body > p.built, body > header")];
 		if (!masthead.length) return;
-		if (columnar()) m.prepend(...masthead);
+		if (columnar() && !printing) m.prepend(...masthead);
 		else (document.querySelector("body > div.search") || m).before(...masthead);
 	};
 	// away marks the strip moved from its start, where the search row
@@ -1425,7 +1428,8 @@
 	// taken before the cut: a search, a live update and a new layout each
 	// start from the doc as it came, and holdText runs again once the layout
 	// has settled. A search leaves the doc as it came, since its marks
-	// hold ranges in the text.
+	// hold ranges in the text. So does a print, which gets the page: a
+	// gap would print as blank space and a cut paragraph as two.
 	const keepsWidows = !!(window.CSS && CSS.supports && CSS.supports("widows", "2"));
 	const wholes = new WeakMap();
 	// An element put back has no class attribute left, as it came, since a live update tells blocks apart by their markup.
@@ -1504,7 +1508,7 @@
 	};
 	function holdText() {
 		unholdText();
-		if (!columnar() || searching()) return;
+		if (!columnar() || searching() || printing) return;
 		const m = strip();
 		const cs = getComputedStyle(m);
 		const mr = m.getBoundingClientRect();
@@ -1628,7 +1632,7 @@
 	// rested for 200 ms.
 	let resting = null;
 	addEventListener("resize", () => {
-		if (!columnar()) return;
+		if (!columnar() || printing) return;
 		if (!resting) unholdText();
 		clearTimeout(resting);
 		restore(kept);
@@ -1636,6 +1640,19 @@
 			resting = null;
 			keepPlace();
 		}, 200);
+	});
+	// A print lays the page out for paper, so the text is let go and the
+	// masthead goes back above the search row before it, and both return
+	// after.
+	addEventListener("beforeprint", () => {
+		printing = true;
+		unholdText();
+		mount();
+	});
+	addEventListener("afterprint", () => {
+		printing = false;
+		mount();
+		keepPlace();
 	});
 	document.addEventListener("DOMContentLoaded", () => {
 		setPressed();
