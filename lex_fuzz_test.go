@@ -156,3 +156,11 @@ func FuzzRubyChroma(f *testing.F) {
 func FuzzRubyTokens(f *testing.F) {
 	fuzzLexer(f, rubyTokens, "def f; end\n", "%(", "#{", "\"", "/", "<<A\n", "\xff")
 }
+
+func FuzzPHPChroma(f *testing.F) {
+	fuzzChroma(f, "a.php", "<?php\nnamespace A\\B;\n#[Attr(1)]\nfinal class C extends D {\n  const X = 0x1F;\n  public function __construct(private $a) { $this->a = \"x {$a['k']} ${b} $c[0] \\n\" . 'q\\'' . <<<EOT\n  body\n  EOT;\n  }\n}\n// c\n/** d */ /* m */ # h\n?>\n<p>x</p>\n", "$$a ${'b'}", "function &f()", "new class {}", "\"{${x}}\"", "1.5e3 0o17 017 0b1", "'\\", "\"$a[ b]\"", "İF")
+}
+
+func FuzzPHPTokens(f *testing.F) {
+	fuzzLexer(f, phpTokens, "<?php echo 1;\n", "<<<A\n", "\"{$", "#[", "?>", "\xff")
+}
