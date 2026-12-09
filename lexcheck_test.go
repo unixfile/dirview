@@ -15,16 +15,22 @@ import (
 // chroma's, byte by byte, by the class each byte gets on a page.
 // DRVU_LEXCHECK names the files and directories to compare, eg
 // DRVU_LEXCHECK=/usr/lib/python3.11; without it the test is skipped. It
-// reports the share of bytes that agree per language and the first lines
-// that differ.
+// reports the share of bytes that differ per language, the files with the
+// most of them and the first lines that differ in each language.
 func TestOwnLexersMatchChroma(t *testing.T) {
 	roots := strings.Fields(os.Getenv(envPrefix + "LEXCHECK"))
 	if len(roots) == 0 {
 		t.Skip("set " + envPrefix + "LEXCHECK to files or directories to compare")
 	}
-	type tally struct{ files, bytes, wrong int }
+	type file struct {
+		path  string
+		wrong int
+	}
+	type tally struct {
+		files, bytes, wrong, shown int
+		worst                      []file
+	}
 	tallies := map[string]*tally{}
-	var shown int
 	for _, root := range roots {
 		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -63,7 +69,7 @@ func TestOwnLexersMatchChroma(t *testing.T) {
 			tl.files++
 			tl.bytes += len(code)
 			lines := strings.SplitAfter(code, "\n")
-			off := 0
+			off, wrong := 0, 0
 			for n, line := range lines {
 				bad := 0
 				for k := off; k < off+len(line); k++ {
@@ -71,13 +77,17 @@ func TestOwnLexersMatchChroma(t *testing.T) {
 						bad++
 					}
 				}
-				tl.wrong += bad
-				if bad > 0 && shown < 40 {
-					shown++
+				wrong += bad
+				if bad > 0 && tl.shown < 5 {
+					tl.shown++
 					t.Logf("%s:%d\n  %s\n  want %s\n  got  %s", p, n+1, strings.TrimRight(line, "\n"),
 						classLine(want[off:off+len(line)]), classLine(got[off:off+len(line)]))
 				}
 				off += len(line)
+			}
+			tl.wrong += wrong
+			if wrong > 0 {
+				tl.worst = append(tl.worst, file{p, wrong})
 			}
 			return nil
 		})
@@ -89,8 +99,12 @@ func TestOwnLexersMatchChroma(t *testing.T) {
 	sort.Strings(names)
 	for _, n := range names {
 		tl := tallies[n]
-		t.Logf("%s: %d files, %d bytes, %d differ (%.4f%%)", n, tl.files, tl.bytes, tl.wrong,
-			100*float64(tl.wrong)/float64(max(tl.bytes, 1)))
+		t.Logf("%s: %d files, %d bytes, %d differ (%.4f%%), in %d files", n, tl.files, tl.bytes, tl.wrong,
+			100*float64(tl.wrong)/float64(max(tl.bytes, 1)), len(tl.worst))
+		sort.Slice(tl.worst, func(i, j int) bool { return tl.worst[i].wrong > tl.worst[j].wrong })
+		for _, f := range tl.worst[:min(len(tl.worst), 5)] {
+			t.Logf("  %d %s", f.wrong, f.path)
+		}
 	}
 }
 
