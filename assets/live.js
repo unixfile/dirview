@@ -271,7 +271,10 @@
 		if (results) results.remove();
 		unfilter();
 		const main = document.querySelector("main");
-		if (main) main.hidden = false;
+		if (main && main.hidden) {
+			main.hidden = false;
+			if (columnar()) keepPlace();
+		}
 		if (pending) {
 			pending = false;
 			update();
@@ -1264,12 +1267,16 @@
 		if (listing) {
 			// Measured in one column, since a list in columns spans them
 			// all; main's columns are off for the measure.
+			// The commands row and ls -l's sort flags wrap in a column, so
+			// only the entries set its width; the rows are out of the measure.
 			const m = strip();
+			const rows = [...listing.querySelectorAll(":scope > li.cmds, :scope > li.flags")];
 			m.style.columns = "auto";
 			listing.style.width = "max-content";
+			for (const li of rows) li.style.display = "none";
 			const widest = listing.getBoundingClientRect().width;
-			for (const el of [m, listing]) {
-				el.style.removeProperty(el === m ? "columns" : "width");
+			for (const el of [m, listing, ...rows]) {
+				el.style.removeProperty(el === m ? "columns" : el === listing ? "width" : "display");
 				if (!el.style.length) el.removeAttribute("style");
 			}
 			b.style.setProperty("--measure", Math.min(Math.ceil(widest) + 1, b.clientWidth) + "px");
@@ -1301,7 +1308,9 @@
 	// The pages that take column view have the class cols: a doc, a
 	// listing, and a flat code page whose lines all fit a column.
 	const strip = () => document.querySelector("body.cols > main");
-	const columnar = () => document.documentElement.classList.contains("columns") && !!strip();
+	// While a listing's search hides main, its results scroll down as a
+	// page does, so the view is not columnar then.
+	const columnar = () => document.documentElement.classList.contains("columns") && !!strip() && !strip().hidden;
 	// listed is a listing's list of entries in column view, which sets its
 	// columns by the entries' width and keeps its header over them.
 	const listed = () => (columnar() && document.body.classList.contains("dir") && strip().querySelector("ul.listing")) || null;
@@ -1343,9 +1352,13 @@
 	// height, since a block split across columns has a piece in each. A
 	// piece's left edge is at its column's, or indented into it; half a gap
 	// of slack takes up the browsers' rounding of where columns fall.
+	// A piece's content starts past its padding: a code line's span hangs
+	// left of its column by the width of its number, and its padding
+	// brings the text back, so the padding is counted.
 	const colOf = (g, el) => {
 		const r = [...el.getClientRects()].find((r) => r.height >= 1) || el.getBoundingClientRect();
-		return Math.floor((r.left - g.m.getBoundingClientRect().left + g.m.scrollLeft + g.gap / 2) / g.step);
+		const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+		return Math.floor((r.left + pad - g.m.getBoundingClientRect().left + g.m.scrollLeft + g.gap / 2) / g.step);
 	};
 	const firstCol = (g) => Math.round(g.m.scrollLeft / g.step);
 	const smooth = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1728,6 +1741,9 @@
 		mount();
 		measureBars();
 		holdText();
+		// A highlight restored on load was brought into view before the
+		// columns had their width; bring it again.
+		if (sel && inColumns(sel)) bring(sel, false, false);
 		kept = place();
 		if (document.fonts) document.fonts.ready.then(() => (location.hash ? toFragment() : keepPlace()));
 	});

@@ -63,9 +63,15 @@ func TestFitsColumn(t *testing.T) {
 		{strings.Repeat("a", 99) + "\r\n" + strings.Repeat("b", 99), true},
 		{strings.Repeat("é", 99), true},
 		{strings.Repeat("é", 100), false},
+		{"// " + strings.Repeat("漢", 48), true},
+		{"// " + strings.Repeat("漢", 49), false},
+		{strings.Repeat("e\u0301", 99), true},
+		{strings.Repeat("x\n", 9999), true},
+		{strings.Repeat("x\n", 9999) + "x", false},
+		{strings.Repeat("x\n", 10000), false},
 	} {
 		if got := fitsColumn([]byte(c.src)); got != c.want {
-			t.Errorf("fitsColumn(%q) = %v, want %v", c.src, got, c.want)
+			t.Errorf("fitsColumn(%.40q) = %v, want %v", c.src, got, c.want)
 		}
 	}
 }

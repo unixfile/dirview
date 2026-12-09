@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -262,15 +263,28 @@ func (t *tree) serveCode(w http.ResponseWriter, r *http.Request, name string, in
 }
 
 // codeColumn is how many cells of code a code page's line holds beside
-// its number; a longer line scrolls sideways on the page.
-const codeColumn = 99
+// its number; a longer line scrolls sideways on the page. codeLines is
+// one more than the most lines whose numbers fit the four digits the
+// page leaves them.
+const (
+	codeColumn = 99
+	codeLines  = 10000
+)
 
 // fitsColumn reports whether every line of src fits a code page's
 // column, a tab reaching the next multiple of eight as the browser sets
-// it. Column view takes only such a file, since a line that scrolls
-// cannot break across columns, and one that wraps reads badly as code.
-// A rune counts one cell.
+// it, and whether the file has fewer than codeLines lines. Column view
+// takes only such a file, since a line that scrolls cannot break across
+// columns, and one that wraps reads badly as code; a fifth digit of a
+// line number would hang past the strip's edge and be cut off.
 func fitsColumn(src []byte) bool {
+	lines := bytes.Count(src, []byte("\n"))
+	if len(src) > 0 && src[len(src)-1] != '\n' {
+		lines++
+	}
+	if lines >= codeLines {
+		return false
+	}
 	cell := 0
 	for _, r := range string(src) {
 		switch r {
@@ -282,13 +296,30 @@ func fitsColumn(src []byte) bool {
 		case '\t':
 			cell += 8 - cell%8
 		default:
-			cell++
+			cell += cells(r)
 		}
 		if cell > codeColumn {
 			return false
 		}
 	}
 	return true
+}
+
+// cells is how many cells r takes in a monospace font: none for a
+// combining mark, two for a wide East Asian character or an emoji, else
+// one. The ranges are the common wide blocks, not the whole of Unicode's
+// East Asian Width table.
+func cells(r rune) int {
+	switch {
+	case unicode.In(r, unicode.Mn, unicode.Me):
+		return 0
+	case r >= 0x1100 && r <= 0x115f, r >= 0x2e80 && r <= 0x303e, r >= 0x3041 && r <= 0xa4cf,
+		r >= 0xac00 && r <= 0xd7a3, r >= 0xf900 && r <= 0xfaff, r >= 0xfe30 && r <= 0xfe4f,
+		r >= 0xff00 && r <= 0xff60, r >= 0xffe0 && r <= 0xffe6, r >= 0x1f300 && r <= 0x1faff,
+		r >= 0x20000 && r <= 0x3fffd:
+		return 2
+	}
+	return 1
 }
 
 // serveFold sends the rows of the syntax tree of src's fold n, which a

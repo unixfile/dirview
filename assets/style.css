@@ -669,7 +669,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.cols main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
 :root.columns body.cols main div.sourceCode, :root.columns body.cols main pre { overflow: visible; }
 :root.columns body.cols main pre, :root.columns body.cols main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
-/* A code page: the view links and the timeline head the first column. */
+/* A code page: its column is as wide as 104 cells of its code, which is
+   58ch until the code's 11px floor takes over, about 1316px down to
+   1028px, so a line that fits never wraps. The view links and the
+   timeline head the first column. */
+:root.columns body.code.cols { --measure: max(58ch, 572px); }
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
 /* A listing: the page's width and type for the header and search row,

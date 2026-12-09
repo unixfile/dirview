@@ -561,6 +561,33 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=4) and name2 != name
     wide.keyboard.press("ArrowLeft")
     assert at()[2] == name
+    # A search hides the columns; a resize meanwhile lays them out again
+    # once Escape brings them back, as wide as before.
+    wide.keyboard.type("file-1")
+    wide.set_viewport_size({"width": 1800, "height": 1200})
+    wide.wait_for_timeout(400)
+    wide.set_viewport_size({"width": 1920, "height": 1200})
+    wide.wait_for_timeout(400)
+    wide.keyboard.press("Escape")
+    wide.wait_for_timeout(100)
+    assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
+
+
+# A listing of short names takes columns as wide as its names, not as its
+# commands row, which wraps in its column.
+def test_a_listing_s_columns_fit_its_names(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-short"
+    tree.mkdir()
+    for n in range(200):
+        (tree / f"f{n:03}").write_text("x\n")
+    wide.goto(server.origin.replace(".2:", ".1:") + "/tree/cols-short/", wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate("""(() => {
+        const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
+        return { width: parseFloat(getComputedStyle(document.querySelector("main")).columnWidth), widest: Math.max(...names) };
+    })()""")
+    assert got["widest"] <= got["width"] < got["widest"] + 40, got
 
 
 # A code page whose lines all fit 99 columns reads in columns as a doc
@@ -577,16 +604,37 @@ def test_a_code_page_that_fits_reads_in_columns(servers, wide):
     got = wide.evaluate(COLUMNS)
     assert got["on"] and got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
     assert wide.evaluate("""!!document.querySelector("main > header")""")
-    wide.goto(url + "long.go#L400", wait_until="load")
-    wide.wait_for_timeout(300)
-    # A line's number hangs left of its column, so the line's column is
-    # counted from the middle of the step.
-    col = wide.evaluate("""(() => {
-        const m = document.querySelector("main"), r = document.getElementById("L400").getBoundingClientRect();
-        const step = parseFloat(getComputedStyle(m).columnWidth) + parseFloat(getComputedStyle(m).columnGap);
-        return [Math.floor((r.left - m.getBoundingClientRect().left + step / 2) / step), m.scrollLeft];
+    # A line's number hangs left of its column, and its padding brings
+    # the text back to the column's edge. At 1100 px the hang is wider
+    # than half the gap, so a line counted by its box lands a column off.
+    for width in (1920, 1100):
+        wide.set_viewport_size({"width": width, "height": 1200})
+        wide.goto(url + "long.go#L400", wait_until="load")
+        wide.wait_for_timeout(300)
+        col = wide.evaluate("""(() => {
+            const m = document.querySelector("main"), l = document.getElementById("L400");
+            const step = parseFloat(getComputedStyle(m).columnWidth) + parseFloat(getComputedStyle(m).columnGap);
+            const text = l.getBoundingClientRect().left + parseFloat(getComputedStyle(l).paddingLeft);
+            return [Math.floor((text - m.getBoundingClientRect().left + 1) / step), m.scrollLeft];
+        })()""")
+        assert col[0] == 0 and col[1] > 0, (width, col)
+
+
+# A code page's line of 99 columns stays on one row in column view, also
+# where the code's type stops shrinking, eg in a window 1280 px wide.
+def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-wrap"
+    tree.mkdir()
+    (tree / "long.go").write_text("".join(f"// {n:04} " + "x" * 91 + "\n" for n in range(600)))
+    wide.set_viewport_size({"width": 1280, "height": 900})
+    wide.goto(server.origin.replace(".2:", ".1:") + "/tree/cols-wrap/long.go", wait_until="load")
+    wide.click("span.menus button.columns")
+    rows = wide.evaluate("""(() => {
+        const l = document.getElementById("L1");
+        return l.getClientRects().length > 1 ? 2 : Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight));
     })()""")
-    assert col[0] == 0 and col[1] > 0, col
+    assert rows == 1, rows
 
 
 # Column view moves by whole columns: Down a column, Space a window of
