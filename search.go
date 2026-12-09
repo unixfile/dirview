@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -118,7 +122,7 @@ func (t *tree) webHit(q string) *hit {
 func (t *tree) search(ctx context.Context, dir, q string) found {
 	lq := strings.ToLower(strings.TrimSpace(q))
 	s := searcher{t: t, ctx: ctx, dir: dir, lq: lq, needle: []byte(lq), contents: len(lq) >= minContentQuery,
-		ignored: map[string]bool{}, res: found{Names: []hit{}, Lines: []hit{}}}
+		fold: newFolder([]byte(lq)), ignored: map[string]bool{}, res: found{Names: []hit{}, Lines: []hit{}}}
 	if lq == "" {
 		return s.res
 	}
@@ -145,6 +149,8 @@ type searcher struct {
 	lq       string
 	needle   []byte
 	contents bool
+	fold     *folder  // nil when the needle needs a lowered copy of the text
+	bufs     [][]byte // each worker's buffer for the files it reads
 	res      found
 	ignored  map[string]bool // paths git ignores, by their path in the tree
 	deferred []searchEntry   // ignored entries met so far
@@ -168,33 +174,261 @@ func (s *searcher) done() bool {
 	return false
 }
 
+// searchBatch is how many entries of a level the workers read before the
+// walk takes their answers in order; a level stops early at its hit
+// limits, so a smaller batch reads fewer files a search does not show.
+const searchBatch = 256
+
+// scanned is a worker's answer for one entry: a directory's listing, or a
+// file's matching lines.
+type scanned struct {
+	ran     bool          // a worker reached it before the search stopped
+	entries []fs.DirEntry // a directory's entries, nil if it cannot be read
+	repo    bool          // the directory holds .git
+	ignores []string      // what git ignores below a repo, relative to it
+	text    bool          // a text file small enough to search
+	lines   []hit         // its first maxFileLines matching lines
+	total   int           // all its matching lines
+}
+
 // walk visits entries, then the entries of the directories among them,
-// and so on down. An entry git ignores goes to deferred.
+// and so on down. An entry git ignores goes to deferred. Workers read a
+// batch of entries at a time; the walk then takes their answers in the
+// entries' order, so the answer is the one a walk on its own would give.
 func (s *searcher) walk(level []searchEntry) {
 	for s.depth = 0; len(level) > 0; s.depth++ {
 		s.names, s.lines = 0, 0
 		var next []searchEntry
-		for _, e := range level {
+		for len(level) > 0 {
 			if s.done() {
 				return
 			}
-			if s.ignored[e.path] {
-				s.deferred = append(s.deferred, e)
-				continue
-			}
-			s.visit(e.path, e.d)
-			if e.d.IsDir() {
-				if entries, err := fs.ReadDir(s.t.fsys, e.path); err == nil {
+			batch := level[:min(searchBatch, len(level))]
+			level = level[len(batch):]
+			scans := s.scan(batch)
+			for i, e := range batch {
+				if s.done() {
+					return
+				}
+				if s.ignored[e.path] {
+					s.deferred = append(s.deferred, e)
+					continue
+				}
+				if !scans[i].ran {
+					s.res.Cut = true
+					return
+				}
+				s.take(e, &scans[i])
+				if e.d.IsDir() && scans[i].entries != nil {
 					// A repo inside the tree has its own ignores.
-					if !s.ignoring && slices.ContainsFunc(entries, func(d fs.DirEntry) bool { return d.Name() == ".git" }) {
-						s.gitIgnored(e.path)
+					if scans[i].repo {
+						s.addIgnored(e.path, scans[i].ignores)
 					}
-					next = append(next, s.listed(e.path, entries)...)
+					next = append(next, s.listed(e.path, scans[i].entries)...)
 				}
 			}
 		}
 		level = next
 	}
+}
+
+// scan reads batch on one worker per CPU: each directory's entries, and
+// each file's matching lines while the level can still show lines. A
+// worker takes a run of entries that share a directory, so it opens that
+// directory once for the run.
+func (s *searcher) scan(batch []searchEntry) []scanned {
+	out := make([]scanned, len(batch))
+	files := s.contents && s.lines < maxLineHits
+	var runs []int // where each run starts
+	for i, e := range batch {
+		if i == 0 || i-runs[len(runs)-1] == maxRun || path.Dir(e.path) != path.Dir(batch[i-1].path) {
+			runs = append(runs, i)
+		}
+	}
+	runs = append(runs, len(batch))
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	workers := min(runtime.GOMAXPROCS(0), len(runs)-1)
+	for len(s.bufs) < workers {
+		s.bufs = append(s.bufs, nil)
+	}
+	for w := range workers {
+		wg.Go(func() {
+			buf := s.bufs[w]
+			defer func() { s.bufs[w] = buf }()
+			o := s.t.opener()
+			defer o.close()
+			for {
+				r := int(next.Add(1) - 1)
+				if r >= len(runs)-1 {
+					return
+				}
+				for i := runs[r]; i < runs[r+1]; i++ {
+					if s.ctx.Err() != nil {
+						return
+					}
+					e, sc := batch[i], &out[i]
+					sc.ran = true
+					switch {
+					case s.ignored[e.path]:
+					case e.d.IsDir():
+						s.scanDir(o, e.path, sc)
+					case files:
+						buf = s.scanFile(o, e.path, e.d, sc, buf)
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// maxRun bounds the entries one worker takes at a time, so a large
+// directory is shared among workers.
+const maxRun = 32
+
+func (s *searcher) scanDir(o *dirOpener, p string, sc *scanned) {
+	f, err := o.open(p)
+	if err != nil {
+		return
+	}
+	dir, ok := f.(fs.ReadDirFile)
+	if !ok {
+		f.Close()
+		return
+	}
+	entries, err := dir.ReadDir(-1)
+	f.Close()
+	if err != nil {
+		return
+	}
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	if entries == nil {
+		entries = []fs.DirEntry{}
+	}
+	sc.entries = entries
+	if !s.ignoring && slices.ContainsFunc(entries, func(d fs.DirEntry) bool { return d.Name() == ".git" }) {
+		sc.repo = true
+		sc.ignores = s.t.ignoredBelow(s.ctx, p)
+	}
+}
+
+// dirOpener opens a tree's entries relative to their directory, opened
+// once for a run of them, and not from the tree's root, which costs a
+// system call or two for each directory on the path. What it cannot open
+// that way, eg a link out of the directory, it opens through the tree's
+// file system, as does a tree whose file system checks each name: a
+// share, a public tree and a version.
+type dirOpener struct {
+	t    *tree
+	fast bool
+	dir  string
+	root *os.Root
+}
+
+func (t *tree) opener() *dirOpener {
+	_, plain := t.fsys.(treeFS)
+	return &dirOpener{t: t, fast: plain && t.root != nil && !t.shared && !t.public}
+}
+
+func (o *dirOpener) open(p string) (fs.File, error) {
+	if o.fast {
+		if dir := path.Dir(p); dir != o.dir {
+			o.close()
+			o.dir = dir
+			o.root, _ = o.t.root.OpenRoot(dir)
+		}
+		if o.root != nil {
+			if f, err := o.root.Open(path.Base(p)); err == nil {
+				return f, nil
+			}
+		}
+	}
+	return o.t.fsys.Open(p)
+}
+
+func (o *dirOpener) close() {
+	if o.root != nil {
+		o.root.Close()
+		o.root = nil
+	}
+	o.dir = ""
+}
+
+// scanFile finds the lines of p that hold the query. It reads p into buf
+// and returns buf, grown if it had to be, for the next file.
+func (s *searcher) scanFile(o *dirOpener, p string, d fs.DirEntry, sc *scanned, buf []byte) []byte {
+	info, err := d.Info()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxSearchFile {
+		return buf
+	}
+	if size := int(info.Size()) + 1; cap(buf) < size {
+		buf = make([]byte, 0, max(size, 64<<10))
+	}
+	b, err := readInto(o, p, buf[:0])
+	if cap(b) > cap(buf) {
+		buf = b
+	}
+	if err != nil || !isText(b) {
+		return buf
+	}
+	sc.text = true
+	rel := s.rel(p)
+	add := func(i int, line []byte) {
+		sc.total++
+		if len(sc.lines) < maxFileLines {
+			text := around(strings.TrimSpace(string(line)), s.lq, len(rel))
+			sc.lines = append(sc.lines, hit{Href: s.t.href(p, i+1), Path: rel, Line: i + 1, Text: text, Depth: s.depth, Ignored: s.ignoring})
+		}
+	}
+	if s.fold != nil {
+		s.fold.lines(b, add)
+		return buf
+	}
+	// A query outside ASCII is matched in the text as Unicode lowers it.
+	lower := bytes.ToLower(b)
+	if !bytes.Contains(lower, s.needle) {
+		return buf
+	}
+	for i, line := range bytes.Split(lower, []byte("\n")) {
+		if bytes.Contains(line, s.needle) {
+			// Lowering may change a line's length outside ASCII but
+			// keeps its newlines, so the line is cut from the original
+			// by number.
+			add(i, []byte(lineAt(b, i)))
+		}
+	}
+	return buf
+}
+
+// readInto reads p into buf's spare room, growing it as needed.
+func readInto(o *dirOpener, p string, buf []byte) ([]byte, error) {
+	f, err := o.open(p)
+	if err != nil {
+		return buf, err
+	}
+	defer f.Close()
+	for {
+		if len(buf) == cap(buf) {
+			buf = append(buf, 0)[:len(buf)]
+		}
+		n, err := f.Read(buf[len(buf):cap(buf)])
+		buf = buf[:len(buf)+n]
+		if err == io.EOF {
+			return buf, nil
+		}
+		if err != nil {
+			return buf, err
+		}
+	}
+}
+
+func (s *searcher) rel(p string) string {
+	if s.dir == "." {
+		return p
+	}
+	return strings.TrimPrefix(p, s.dir+"/")
 }
 
 // listed keeps what a search covers. What a listing leaves out, search
@@ -211,33 +445,44 @@ func (s *searcher) listed(dir string, entries []fs.DirEntry) []searchEntry {
 	return out
 }
 
-// gitIgnored adds what git ignores below dir. A directory that is itself
-// ignored comes back as "./": the reader searching there asked for it, so
-// nothing in it counts as ignored. A version has no ignored files, and a
-// clean clone on the web address none worth a process, so neither asks.
+// gitIgnored adds what git ignores below dir.
 func (s *searcher) gitIgnored(dir string) {
-	if s.t.at != nil || s.t.web != nil {
-		return
-	}
-	paths, ok := s.t.ignores.get(dir)
-	if !ok {
-		out, err := git(s.ctx, filepath.Join(s.t.dir, filepath.FromSlash(dir)), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
-		if err != nil && s.ctx.Err() != nil {
-			return
-		}
-		// A directory outside any repo fails too, and keeps that answer.
-		if err == nil {
-			for _, p := range strings.Split(string(out), "\x00") {
-				if p = strings.TrimSuffix(p, "/"); p != "" && p != "." {
-					paths = append(paths, p)
-				}
-			}
-		}
-		s.t.ignores.put(dir, paths)
-	}
+	s.addIgnored(dir, s.t.ignoredBelow(s.ctx, dir))
+}
+
+func (s *searcher) addIgnored(dir string, paths []string) {
 	for _, p := range paths {
 		s.ignored[path.Join(dir, p)] = true
 	}
+}
+
+// ignoredBelow returns what git ignores below dir, relative to it. A
+// directory that is itself ignored comes back as "./": the reader
+// searching there asked for it, so nothing in it counts as ignored. A
+// version has no ignored files, and a clean clone on the web address none
+// worth a process, so neither asks.
+func (t *tree) ignoredBelow(ctx context.Context, dir string) []string {
+	if t.at != nil || t.web != nil {
+		return nil
+	}
+	paths, ok := t.ignores.get(dir)
+	if ok {
+		return paths
+	}
+	out, err := git(ctx, filepath.Join(t.dir, filepath.FromSlash(dir)), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	if err != nil && ctx.Err() != nil {
+		return nil
+	}
+	// A directory outside any repo fails too, and keeps that answer.
+	if err == nil {
+		for _, p := range strings.Split(string(out), "\x00") {
+			if p = strings.TrimSuffix(p, "/"); p != "" && p != "." {
+				paths = append(paths, p)
+			}
+		}
+	}
+	t.ignores.put(dir, paths)
+	return paths
 }
 
 // ignoredTTL is how long a tree keeps git's answer for a directory. Each
@@ -283,12 +528,10 @@ func (c *ignoredCache) put(dir string, paths []string) {
 	c.dirs[dir] = ignoredDir{time.Now(), paths}
 }
 
-func (s *searcher) visit(p string, d fs.DirEntry) {
-	t := s.t
-	rel := p
-	if s.dir != "." {
-		rel = strings.TrimPrefix(p, s.dir+"/")
-	}
+// take adds what a worker found for e to the answer, within the limits.
+func (s *searcher) take(e searchEntry, sc *scanned) {
+	p, d := e.path, e.d
+	rel := s.rel(p)
 	if strings.Contains(strings.ToLower(d.Name()), s.lq) {
 		if s.names == maxNameHits {
 			s.res.Cut = true
@@ -299,7 +542,7 @@ func (s *searcher) visit(p string, d fs.DirEntry) {
 				label += "/"
 				full += "/"
 			}
-			s.res.Names = append(s.res.Names, hit{Href: t.href(full, 0), Path: label, Depth: s.depth, Ignored: s.ignoring})
+			s.res.Names = append(s.res.Names, hit{Href: s.t.href(full, 0), Path: label, Depth: s.depth, Ignored: s.ignoring})
 		}
 	}
 	if d.IsDir() || !s.contents {
@@ -309,35 +552,21 @@ func (s *searcher) visit(p string, d fs.DirEntry) {
 		s.res.Cut = true
 		return
 	}
-	if info, err := d.Info(); err != nil || !info.Mode().IsRegular() || info.Size() > maxSearchFile {
-		return
-	}
-	b, err := fs.ReadFile(t.fsys, p)
-	if err != nil || !isText(b) {
+	if !sc.text {
 		return
 	}
 	s.res.Files++
-	lower := bytes.ToLower(b)
-	if !bytes.Contains(lower, s.needle) {
-		return
-	}
-	shown, more := 0, 0
-	for i, line := range bytes.Split(lower, []byte("\n")) {
-		if !bytes.Contains(line, s.needle) {
-			continue
-		}
-		if shown == maxFileLines || s.lines == maxLineHits {
-			more++
-			continue
+	shown := 0
+	for _, h := range sc.lines {
+		if s.lines == maxLineHits {
+			break
 		}
 		shown++
 		s.lines++
-		// Lowering may change a line's length outside ASCII but keeps
-		// its newlines, so the line is cut from the original by number.
-		s.res.Lines = append(s.res.Lines, hit{Href: t.href(p, i+1), Path: rel, Line: i + 1, Text: around(lineAt(b, i), s.lq, len(rel)), Depth: s.depth, Ignored: s.ignoring})
+		s.res.Lines = append(s.res.Lines, h)
 	}
 	if shown > 0 {
-		s.res.Lines[len(s.res.Lines)-1].More = more
+		s.res.Lines[len(s.res.Lines)-1].More = sc.total - shown
 	}
 }
 
@@ -390,4 +619,124 @@ func around(s, lq string, pathLen int) string {
 		s = s[:cut] + "…"
 	}
 	return s
+}
+
+// folder finds an ASCII query in text without lowering a copy of it. It
+// looks for the query's rarest byte in both its cases, which the CPU's
+// byte search does fast, and compares the query around each.
+type folder struct {
+	needle []byte // lower case
+	k      int    // the anchor: the needle's rarest byte
+	lo, up byte   // the anchor in both cases
+}
+
+// newFolder returns a folder for needle, or nil if needle holds a byte
+// outside ASCII or a newline, which only a lowered copy of the text
+// matches as before. Unlike a lowered copy, a folder does not match the
+// two letters outside ASCII that Unicode lowers into it: the Kelvin sign
+// as k, and İ as i.
+func newFolder(needle []byte) *folder {
+	f := &folder{needle: needle}
+	best := -1
+	for i, c := range needle {
+		if c >= utf8.RuneSelf || c == '\n' {
+			return nil
+		}
+		if r := rarity(c); r > best {
+			best, f.k = r, i
+		}
+	}
+	f.lo = needle[f.k]
+	f.up = f.lo
+	if 'a' <= f.lo && f.lo <= 'z' {
+		f.up = f.lo - 'a' + 'A'
+	}
+	return f
+}
+
+// rarity ranks a byte by how seldom text holds it: letters by their
+// frequency in English, space and code's punctuation as common.
+func rarity(c byte) int {
+	const letters = "etaoinsrhldcumfpgwybvkxjqz"
+	switch {
+	case c == ' ':
+		return 0
+	case 'a' <= c && c <= 'z':
+		return 10 + strings.IndexByte(letters, c)
+	case '0' <= c && c <= '9':
+		return 20
+	case strings.IndexByte("_.,()/-\"'=:;{}", c) >= 0:
+		return 5
+	}
+	return 40
+}
+
+// index returns where the needle first starts in b, ignoring case, or -1.
+func (f *folder) index(b []byte) int {
+	n := len(f.needle)
+	nl, nu := -2, -2 // the next lo and up at or after i; -2 to look, -1 none
+	if f.lo == f.up {
+		nu = -1
+	}
+	for i := 0; ; {
+		if nl != -1 && nl < i {
+			if nl = bytes.IndexByte(b[i:], f.lo); nl >= 0 {
+				nl += i
+			}
+		}
+		if nu != -1 && nu < i {
+			if nu = bytes.IndexByte(b[i:], f.up); nu >= 0 {
+				nu += i
+			}
+		}
+		c := nl
+		if c < 0 || nu >= 0 && nu < c {
+			c = nu
+		}
+		if c < 0 {
+			return -1
+		}
+		if at := c - f.k; at >= 0 && at+n <= len(b) && f.equal(b[at:at+n]) {
+			return at
+		}
+		i = c + 1
+	}
+}
+
+func (f *folder) equal(b []byte) bool {
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != f.needle[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// lines calls add for each line of b that holds the needle, with its
+// index from 0 and its text.
+func (f *folder) lines(b []byte, add func(int, []byte)) {
+	line, from := 0, 0 // line is the index of the line that starts at from
+	for {
+		j := f.index(b[from:])
+		if j < 0 {
+			return
+		}
+		at := from + j
+		start := from
+		if n := bytes.Count(b[from:at], []byte{'\n'}); n > 0 {
+			line += n
+			start = from + bytes.LastIndexByte(b[from:at], '\n') + 1
+		}
+		end := bytes.IndexByte(b[at:], '\n')
+		if end < 0 {
+			add(line, b[start:])
+			return
+		}
+		add(line, b[start:at+end])
+		line++
+		from = at + end + 1
+	}
 }
