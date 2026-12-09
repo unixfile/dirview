@@ -26,6 +26,7 @@ var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("yaml"):       yamlTokens,
 	lexers.Get("ruby"):       rubyTokens,
 	lexers.Get("php"):        phpTokens,
+	lexers.Get("csharp"):     csTokens,
 }
 
 // ensureLF turns \r\n and a lone \r into \n, as chroma does to every

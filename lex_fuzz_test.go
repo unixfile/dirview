@@ -164,3 +164,11 @@ func FuzzPHPChroma(f *testing.F) {
 func FuzzPHPTokens(f *testing.F) {
 	fuzzLexer(f, phpTokens, "<?php echo 1;\n", "<<<A\n", "\"{$", "#[", "?>", "\xff")
 }
+
+func FuzzCSChroma(f *testing.F) {
+	fuzzChroma(f, "a.cs", "using System.Linq;\nnamespace A.B\n{\n    [Serializable]\n    public sealed class C : D\n    {\n        /// doc\n        public int? X { get; set; } = 0x1F + 1.5e3f + 'c' + '\\n';\n        string s = @\"a\"\"b\" + $\"{x}\" + \"q\\\"\";\n#region r\n        extern alias Y; global::Z z;\n    }\n}\n", "\"abc", "@\"a\"\"", "'''", "using (x)", "/* x")
+}
+
+func FuzzCSTokens(f *testing.F) {
+	fuzzLexer(f, csTokens, "class A {}\n", "@\"", "$@\"", "'", "\xff")
+}
