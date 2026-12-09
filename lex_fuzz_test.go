@@ -180,3 +180,11 @@ func FuzzKotlinChroma(f *testing.F) {
 func FuzzKotlinTokens(f *testing.F) {
 	fuzzLexer(f, ktTokens, "fun f() {}\n", "\"\"\"", "`", "'\\u", "\xff")
 }
+
+func FuzzNixChroma(f *testing.F) {
+	fuzzChroma(f, "a.nix", "{ pkgs ? import <nixpkgs> {}, lib, ... }:\nlet\n  x = 1.5 + -2 / 3e4;\n  s = \"a ${x} \\n\" + ''\n    b ''${y} '''\n  '';\nin rec {\n  inherit (pkgs) hello;\n  p = ./foo/bar + ~/baz + https://x.org/a?b;\n  f = a: b: if a == b then builtins.map f [ 1 2 ] else throw \"no\";\n  # c\n  /* m */\n}\n", "a - b", "a-b", "x.${y}", "0.5e", "'''", "\"\\")
+}
+
+func FuzzNixTokens(f *testing.F) {
+	fuzzLexer(f, nixTokens, "{ a = 1; }\n", "''", "${", "/*", "\xff")
+}
