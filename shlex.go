@@ -248,10 +248,15 @@ func shHeredoc(s string, i int) int {
 	}
 	// \w+ backtracks: the shortest word whose next appearance comes
 	// soonest wins, so try each length from the longest down, as the
-	// regex engine does, and keep the first that matches.
+	// regex engine does, and keep the first that matches. At least one
+	// byte comes between the word and its next appearance, so a word
+	// that ends the source has none.
 	for w := e; w > k; w-- {
+		if w+1 > len(s) {
+			continue
+		}
 		word := s[k:w]
-		if m := strings.Index(s[w+1:], word); m >= 0 && w+1 <= len(s) {
+		if m := strings.Index(s[w+1:], word); m >= 0 {
 			return w + 1 + m + len(word)
 		}
 	}
@@ -264,18 +269,19 @@ func (l *shLex) data(i int) int {
 	c := s[i]
 	switch {
 	case c == '"' || c == '$' && i+1 < len(s) && s[i+1] == '"':
-		start := i
+		q := i
 		if c == '$' {
-			i++
+			q++
 		}
-		if e := shPlainDouble(s, i); e > 0 {
-			l.emit(chroma.LiteralStringDouble, start, e)
+		if e := shPlainDouble(s, q); e > 0 {
+			l.emit(chroma.LiteralStringDouble, i, e)
 			return e
 		}
-		if c == '"' {
-			l.emit(chroma.LiteralStringDouble, i, i+1)
-			return l.double(i + 1)
-		}
+		// A string that holds a $ or runs to the end opens at its quote;
+		// a $ before it is text, as chroma has it.
+		l.emit(chroma.Text, i, q)
+		l.emit(chroma.LiteralStringDouble, q, q+1)
+		return l.double(q + 1)
 	case c == '$' && i+1 < len(s) && s[i+1] == '\'':
 		if e := shDollarSingle(s, i+1); e > 0 {
 			l.emit(chroma.LiteralStringSingle, i, e)
