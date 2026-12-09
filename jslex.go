@@ -19,6 +19,15 @@ func jsTokens(code string) []chroma.Token {
 		// the loop never starts a token on.
 		src += "\n"
 	}
+	return jsRun(code, src)
+}
+
+// jsNested lexes code as chroma's JavaScript lexer does when another
+// lexer hands it a part of its text: without the added newline.
+func jsNested(code string) []chroma.Token { return jsRun(code, code) }
+
+// jsRun lexes code, which src holds with an optional added newline.
+func jsRun(code, src string) []chroma.Token {
 	j := &jsLex{lex: newLex(src)}
 	i := 0
 	if strings.HasPrefix(src, "#!") {
@@ -75,11 +84,9 @@ func (j *jsLex) step(i int, interp bool) int {
 	case strings.HasPrefix(s[i:], "<!--"):
 		j.emit(chroma.Comment, i, i+4)
 		return i + 4
-	case strings.HasPrefix(s[i:], "//"):
-		e := lineEnd(s, i)
-		if e < len(s) {
-			e++
-		}
+	case strings.HasPrefix(s[i:], "//") && lineEnd(s, i) < len(s):
+		// //.*?\n needs the newline, which only nested text can lack.
+		e := lineEnd(s, i) + 1
 		j.emit(chroma.CommentSingle, i, e)
 		return e
 	case strings.HasPrefix(s[i:], "/*"):

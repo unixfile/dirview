@@ -220,3 +220,11 @@ func FuzzLuaChroma(f *testing.F) {
 func FuzzLuaTokens(f *testing.F) {
 	fuzzLexer(f, luaTokens, "local x = 1\n", "--[[", "[==[", "'\\", "\xff")
 }
+
+func FuzzHTMLChroma(f *testing.F) {
+	fuzzChroma(f, "a.html", "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<!-- c -- x -->\n<style>\nbody { color: red; }\n</style>\n<script src='a.js'></script>\n<script>\nvar x = 1 < 2;\n</script>\n</head>\n<body class=a data-x = \"y\">\n<p>a &amp; b &c</p><br/>\n<![CDATA[ x ]]><?php echo 1 ?>\n</body>\n</html>\n", "<script>x", "<SCRIPT>a()</ſcript >", "<a b=>c</a>", "<scriptx>", "< / a >", "<a \"x\">")
+}
+
+func FuzzHTMLTokens(f *testing.F) {
+	fuzzLexer(f, htmlTokens, "<p>x</p>\n", "<script>", "<!--", "&", "\xff")
+}
