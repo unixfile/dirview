@@ -60,7 +60,7 @@ Footnotes stand at the foot of the page that cites them. A Graphviz graph draws 
 
 Images come from the tree alone. drvu copies each into a directory of its own, and typst runs there and reads nothing else. An image on another host, outside the tree or in a format typst cannot read shows its description instead. If typst rejects an image, the PDF comes without images.
 
-The PDF carries its source. It embeds one file, the doc itself, byte for byte under its own name as `text/markdown`, so `pdfdetach -saveall doc.pdf` gives the Markdown back. Its document info adds these keys, which `pdfinfo -custom doc.pdf` lists:
+The PDF carries its source. It embeds one file, the doc itself, byte for byte under its own name as `text/markdown`, so `pdfdetach -saveall doc.pdf` gives the Markdown back. An empty doc embeds nothing, since typst 0.14.2 crashes on an empty file; its `SourceSHA256` still names the empty source. Its document info adds these keys, which `pdfinfo -custom doc.pdf` lists:
 
 - `GitURL`: the forge's address for a repo on the web address, else origin's URL without user or password; absent without origin
 - `GitCommit`: the commit HEAD names

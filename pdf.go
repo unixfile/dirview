@@ -188,7 +188,12 @@ func (t *tree) typesetPDF(ctx context.Context, prog, name string, src []byte, pg
 	if err := os.WriteFile(filepath.Join(dir, typstSource), src, 0o600); err != nil {
 		return nil, err
 	}
-	attach := typstAttach(path.Base(name))
+	// typst 0.14.2 panics on an empty attachment, a division by zero, so
+	// an empty doc goes without; its sum still names the empty source.
+	attach := ""
+	if len(src) > 0 {
+		attach = typstAttach(path.Base(name))
+	}
 	images := t.pdfImages(dir, name)
 	pdf, err := runTypst(ctx, prog, dir, append([]byte(attach), typstDoc(src, t.title(name), pg, page, t.missing(name), images.file)...))
 	if err != nil && images.count > 0 && ctx.Err() == nil {
@@ -270,6 +275,18 @@ func imageFormat(name string, b []byte) string {
 	return ""
 }
 
+// crashLines is what a crashed typst wrote last: up to two lines of
+// stderr, without Rust's hint about a backtrace, joined by a space.
+func crashLines(stderr string) string {
+	var keep []string
+	for _, line := range strings.Split(strings.TrimSpace(stderr), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "note: run with `RUST_BACKTRACE") {
+			keep = append(keep, line)
+		}
+	}
+	return strings.Join(keep[max(0, len(keep)-2):], " ")
+}
+
 // runTypst typesets markup in dir and returns the PDF. typst reads only
 // dir, and fonts. It prints a warning, eg for a font it lacks, even when
 // it succeeds; each goes to the log.
@@ -307,7 +324,12 @@ func runTypst(ctx context.Context, prog, dir string, markup []byte) ([]byte, err
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("typst took over %s", pdfTimeout)
 		}
+		// A crash writes no error line; its last lines on stderr, a
+		// panic's place and reason, say what happened.
 		if len(errs) == 0 {
+			if tail := crashLines(stderr.String()); tail != "" {
+				return nil, fmt.Errorf("%w: %s", err, tail)
+			}
 			return nil, err
 		}
 		return nil, errors.New(strings.Join(errs, "; "))

@@ -2,6 +2,7 @@ package dirview
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -373,6 +374,34 @@ func TestPDFOutsideARepo(t *testing.T) {
 	}
 	if len(keys["SourceSHA256"]) != 64 {
 		t.Errorf("SourceSHA256: %q", keys["SourceSHA256"])
+	}
+}
+
+// An empty doc saves as a PDF. typst 0.14.2 panics on an empty
+// attachment, so the PDF carries no attachment, and its sum names the
+// empty source.
+func TestPDFOfAnEmptyDoc(t *testing.T) {
+	needTypst(t)
+	s, _, dir := serveTree(t)
+	os.WriteFile(filepath.Join(dir, "empty.md"), nil, 0o644)
+	pdf := pdfOf(t, s.handler(), "/empty.md")
+	if got := pdfTool(t, pdf, "pdfdetach", "-list", "{}"); got != "0 embedded files\n" {
+		t.Errorf("attachments:\n%s", got)
+	}
+	sum := sha256.Sum256(nil)
+	if keys := pdfKeysOf(t, pdf); keys["SourceSHA256"] != hex.EncodeToString(sum[:]) {
+		t.Errorf("SourceSHA256: %q", keys["SourceSHA256"])
+	}
+}
+
+// A typst that crashes says why: its last line on stderr, not only its
+// exit status.
+func TestRunTypstNamesACrash(t *testing.T) {
+	prog := filepath.Join(t.TempDir(), "typst")
+	os.WriteFile(prog, []byte("#!/bin/sh\necho \"thread 'main' panicked at x.rs:1:2:\" >&2\necho 'attempt to divide by zero' >&2\nexit 101\n"), 0o755)
+	_, err := runTypst(context.Background(), prog, t.TempDir(), []byte("x"))
+	if err == nil || !strings.Contains(err.Error(), "panicked at x.rs:1:2: attempt to divide by zero") {
+		t.Errorf("got %v", err)
 	}
 }
 
