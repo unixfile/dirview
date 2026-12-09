@@ -137,11 +137,11 @@ func TestVersionOnTheName(t *testing.T) {
 		t.Errorf("version's root: %d", rec.Code)
 	}
 	for p, want := range map[string]string{
-		"/notes/@" + star + "/a/b.go":   at + "a/b.go",
-		"/notes/@" + star + "/":         at,
-		"/notes/@" + first[:7] + "/a/":  "/notes@" + first[:7] + "/a/",
-		"/notes@" + first[:7] + "/a/":   at + "a/",
-		"/notes/@" + star + "/?log":     at + "?log",
+		"/notes/@" + star + "/a/b.go":  at + "a/b.go",
+		"/notes/@" + star + "/":        at,
+		"/notes/@" + first[:7] + "/a/": "/notes@" + first[:7] + "/a/",
+		"/notes@" + first[:7] + "/a/":  at + "a/",
+		"/notes/@" + star + "/?log":    at + "?log",
 	} {
 		if rec := get(h, p); rec.Code != 301 || rec.Header().Get("Location") != want {
 			t.Errorf("%s: %d to %q, want 301 to %q", p, rec.Code, rec.Header().Get("Location"), want)

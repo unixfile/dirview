@@ -2,12 +2,12 @@ package dirview
 
 import (
 	"bytes"
+	"debug/buildinfo"
 	"encoding/binary"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
-	"debug/buildinfo"
 	"runtime/debug"
 	"strings"
 	"sync"
