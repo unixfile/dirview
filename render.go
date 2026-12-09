@@ -357,7 +357,45 @@ var (
 // tokenise lexes Go with the standard library's scanner, the languages
 // in ownLexers with the program's own lexers, and everything else with
 // chroma.
+//
+// A line longer than maxLexLine bytes comes out as plain text, and the
+// lexer starts again on the line after it. Every lexer here, chroma's and
+// the own ones alike, can take time in the square of a line's length on
+// some input, eg 16 KB of { in a Makefile takes seconds, and the 1 MB a
+// code page allows would take hours. No line a person writes is that long.
 func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
+	var toks []chroma.Token
+	start := 0
+	for i := 0; i < len(code); {
+		e := strings.IndexByte(code[i:], '\n') + 1
+		if e == 0 {
+			e = len(code)
+		} else {
+			e += i
+		}
+		if e-i > maxLexLine {
+			if start < i {
+				toks = append(toks, lexAll(lexer, code[start:i])...)
+			}
+			toks = append(toks, chroma.Token{Type: chroma.Text, Value: code[i:e]})
+			start = e
+		}
+		i = e
+	}
+	if start == 0 {
+		return lexAll(lexer, code)
+	}
+	if start < len(code) {
+		toks = append(toks, lexAll(lexer, code[start:])...)
+	}
+	return toks
+}
+
+// maxLexLine is the longest line tokenise lexes.
+const maxLexLine = 10000
+
+// lexAll lexes code with no bound on its lines.
+func lexAll(lexer chroma.Lexer, code string) []chroma.Token {
 	if lexer == lexers.Go {
 		return goTokens(code)
 	}

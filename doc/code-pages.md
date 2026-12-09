@@ -31,6 +31,8 @@ Lexing time in µs a line:
 
 Other languages go through chroma, at 10 to 100 µs a line.
 
+A line over 10,000 bytes shows as plain text, and lexing starts again on the line after it. Every lexer, chroma's and drvu's own, can take time in the square of a line's length on some input: 16 KB of `{` in a Makefile took chroma 18 s, and the 1 MB a code page allows would take hours. No line written by hand is that long; a minified bundle's may be, and it shows without colour.
+
 The server keeps each coloured page by its content's hash, within 16 MB, so a later view takes a few milliseconds.
 
 ## Line links
