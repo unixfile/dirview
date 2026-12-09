@@ -354,9 +354,9 @@ var (
 	fenceLexers = map[string]chroma.Lexer{}
 )
 
-// tokenise lexes Go with the standard library's scanner, Python,
-// JavaScript and shell with the program's own lexers, and everything else
-// with chroma.
+// tokenise lexes Go with the standard library's scanner, the languages
+// in ownLexers with the program's own lexers, and everything else with
+// chroma.
 func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
 	if lexer == lexers.Go {
 		return goTokens(code)

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -173,5 +174,19 @@ func TestOwnLexersSamples(t *testing.T) {
 		if want != got {
 			t.Errorf("%s:\nwant %s\ngot  %s", c.name, want, got)
 		}
+	}
+}
+
+// The JSON lexer reads a long run of letters outside a string in linear
+// time. It once read the rest of the run again at each letter, so 64 KB
+// of "0x" took 9.6 s and the 1 MB a code page allows would take most of
+// an hour; fixed, 1 MB takes about 0.1 s. The bound leaves room for a
+// slow machine and the race detector.
+func TestJSONLexesALongWordInLinearTime(t *testing.T) {
+	src := strings.Repeat("0x", maxCode/2)
+	start := time.Now()
+	jsonTokens(src)
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("1 MB of 0x took %v", d)
 	}
 }

@@ -104,9 +104,19 @@ func (j *jsonLex) value(s string, i int, stack *[]jsonState) (int, bool) {
 		j.emit(chroma.Text, i, e)
 		return e - i, true
 	}
+	// A constant is one of three words with a word boundary after it. It
+	// is matched by prefix, not by reading the whole word first, since a
+	// value that is not a constant moves on one rune at a time: reading a
+	// long run of letters once per rune took quadratic time.
 	if isIdentStart(s[i]) {
-		e := wordEnd(s, i+1, bWord)
-		if w := s[i:e]; w == "true" || w == "false" || w == "null" {
+		for _, w := range [...]string{"true", "false", "null"} {
+			e := i + len(w)
+			if !strings.HasPrefix(s[i:], w) {
+				continue
+			}
+			if r, _ := runeAt(s, e); e < len(s) && bWord(r) {
+				continue
+			}
 			j.emit(chroma.KeywordConstant, i, e)
 			return e - i, true
 		}

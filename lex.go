@@ -11,7 +11,8 @@ import (
 
 // ownLexers lexes the languages whose chroma lexers are too slow for the
 // page budget, with hand-written lexers that type tokens as chroma's do,
-// so the colours stay the same. Chroma lexes them at about 70 µs a line.
+// so the colours stay the same. Chroma lexes them at 2 to 66 µs a line,
+// the own lexers at 0.1 to 2.5, as doc/code-pages.md lists.
 var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("python"):     pyTokens,
 	lexers.Get("javascript"): jsTokens,
