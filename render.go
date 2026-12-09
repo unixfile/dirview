@@ -294,7 +294,7 @@ func renderFence(w util.BufWriter, src []byte, node ast.Node, entering bool) (as
 			}
 			w.WriteString(`<p class="own warn">` + template.HTMLEscapeString(err.Error()) + "</p>\n")
 		}
-		lexer = lexers.Get(string(lang))
+		lexer = fenceLexer(string(lang))
 	}
 	if lexer == nil {
 		w.WriteString("<pre><code>")
@@ -325,6 +325,34 @@ func codeLexer(name string) chroma.Lexer {
 }
 
 var lexerByName sync.Map
+
+// fenceLexer is chroma's lexer for a fenced block's language, or nil.
+// For a name it does not know, lexers.Get tries the name as a file name
+// against every glob of every lexer, about 10 ms, so a doc of many blocks
+// in such a language, eg a MyST notebook's {code-cell}, took hundreds of
+// ms. The answer is kept per name, nil included; the names come from
+// docs, so the map starts over past 1,000.
+func fenceLexer(lang string) chroma.Lexer {
+	fenceMu.Lock()
+	l, ok := fenceLexers[lang]
+	fenceMu.Unlock()
+	if ok {
+		return l
+	}
+	l = lexers.Get(lang)
+	fenceMu.Lock()
+	if len(fenceLexers) >= 1000 {
+		clear(fenceLexers)
+	}
+	fenceLexers[lang] = l
+	fenceMu.Unlock()
+	return l
+}
+
+var (
+	fenceMu     sync.Mutex
+	fenceLexers = map[string]chroma.Lexer{}
+)
 
 // tokenise lexes Go with the standard library's scanner, Python,
 // JavaScript and shell with the program's own lexers, and everything else
