@@ -330,6 +330,7 @@ func serve(c config, rep *reporter, ln net.Listener, reg *registry, dir, home, o
 	defer h.w.close()
 	defer reg.close()
 	defer reg.unmarkServer()
+	defer dropPDFFonts()
 	// The loop and the signal handler may still hold or release the
 	// registry flock after done closes, so its file closes only after them.
 	defer h.bg.Wait()

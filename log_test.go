@@ -26,6 +26,7 @@ func TestMain(m *testing.M) {
 	journalStream = filepath.Join(dir, "no-journal-stream")
 	bareEndpoint = func() (netip.AddrPort, bool) { return netip.AddrPort{}, false }
 	code := m.Run()
+	dropPDFFonts()
 	os.RemoveAll(dir)
 	os.Exit(code)
 }

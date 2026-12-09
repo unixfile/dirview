@@ -288,7 +288,8 @@ func crashLines(stderr string) string {
 }
 
 // runTypst typesets markup in dir and returns the PDF. typst reads only
-// dir, and fonts. It prints a warning, eg for a font it lacks, even when
+// dir, and fonts: the PDF's two families where the server found them,
+// else every font. It prints a warning, eg for a font it lacks, even when
 // it succeeds; each goes to the log.
 func runTypst(ctx context.Context, prog, dir string, markup []byte) ([]byte, error) {
 	in := filepath.Join(dir, "page.typ")
@@ -297,7 +298,8 @@ func runTypst(ctx context.Context, prog, dir string, markup []byte) ([]byte, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, pdfTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, "compile", "--root", dir, "--format", "pdf", "--diagnostic-format", "short", in, "-")
+	args := append([]string{"compile", "--root", dir, "--format", "pdf", "--diagnostic-format", "short"}, pdfFontSetNow().typstFontArgs(markup)...)
+	cmd := exec.CommandContext(ctx, prog, append(args, in, "-")...)
 	cmd.Dir = dir
 	// No proxy variables, though the markup imports no package that
 	// typst could fetch. fontconfig finds the fonts under home through the
