@@ -29,6 +29,7 @@ var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("csharp"):     csTokens,
 	lexers.Get("kotlin"):     ktTokens,
 	lexers.Get("nix"):        nixTokens,
+	lexers.Get("makefile"):   makeTokens,
 	lexers.Get("toml"):       tomlTokens,
 	lexers.Get("docker"):     dockerTokens,
 }

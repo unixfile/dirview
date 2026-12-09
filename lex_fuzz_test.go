@@ -189,6 +189,14 @@ func FuzzNixTokens(f *testing.F) {
 	fuzzLexer(f, nixTokens, "{ a = 1; }\n", "''", "${", "/*", "\xff")
 }
 
+func FuzzMakeChroma(f *testing.F) {
+	fuzzChroma(f, "Makefile", "# c\nCC ?= gcc\nCFLAGS := -O2 \\\n\t-Wall\nexport PATH\nexport X = 1\n.PHONY: all clean\nall: $(OBJ) | dir, x # c\n\t$(CC) -o $@ $^ \"$<\"\n\n%.o: %.c\n\t@echo 'x'\nfoo bar\n", "export  \n  A", "x$(a(b)c)", "a: \\\n b", "\"\\", "'a\\'")
+}
+
+func FuzzMakeTokens(f *testing.F) {
+	fuzzLexer(f, makeTokens, "all:\n\techo\n", "$(", "export ", "\t", "\xff")
+}
+
 func FuzzTOMLChroma(f *testing.F) {
 	fuzzChroma(f, "a.toml", "# c\n[package]\nname = \"x\" # c\nversion = '1.0'\n[[bin]]\nn = +1_000\nf = -3.14\nd = 1979-05-27T07:32:00Z\ne = 1979-05-27T07:32:00.9+-07:00\nok = true\narr = [1, 2]\nt = { a = 1 }\n", "1979-05-27", "\"a\\\"", "truex", "+x")
 }
