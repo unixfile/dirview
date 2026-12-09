@@ -34,6 +34,10 @@ Rules for the suite:
 
 Run `go test -race` when a change touches locks, restart, serve or the watcher.
 
+## Fuzzing
+
+`lex_fuzz_test.go` fuzzes the program's own lexers for Go, Python, shell and JavaScript: each must keep every byte of the source and never panic. `gron_fuzz_test.go` checks that the gron view accepts a document exactly when `encoding/json` does. `markdown_fuzz_test.go` renders any bytes as a page, as typst markup and as link targets, without a panic. `make test` runs the seeds and the inputs that once failed, kept in `testdata/fuzz/`. A minute's run fits a session, eg `go test -run '^$' -fuzz '^FuzzShTokens$' -fuzztime 60s .`; longer runs are heavy runs.
+
 ## Heavy runs
 
 Corpus crawl, differential lexing, fuzzing, mutation testing and soak runs go on the user's own machine. The model writes the script and its instructions in `csi/sketch/`. The user runs it and names the output path.
