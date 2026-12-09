@@ -228,3 +228,11 @@ func FuzzHTMLChroma(f *testing.F) {
 func FuzzHTMLTokens(f *testing.F) {
 	fuzzLexer(f, htmlTokens, "<p>x</p>\n", "<script>", "<!--", "&", "\xff")
 }
+
+func FuzzMySQLChroma(f *testing.F) {
+	fuzzChroma(f, "a.sql", "-- c\n# c\n/* a /* b */ c */\nCREATE TABLE `t` (\n  id INT(11) NOT NULL AUTO_INCREMENT,\n  name varchar (255) DEFAULT _utf8'x''y',\n  f DOUBLE PRECISION, nullable BOOL\n) ENGINE=InnoDB CHARSET=utf8;\nSELECT count(*), @v, .5e+3, 1.5 FROM t WHERE a = \"q\" AND b <> 'a\\'b';\n", "1int", "ſet", "Kill", "@a_b", "$x", "é", "_a b'")
+}
+
+func FuzzMySQLTokens(f *testing.F) {
+	fuzzLexer(f, mysqlTokens, "select 1;\n", "/*", "'", "\xff")
+}
