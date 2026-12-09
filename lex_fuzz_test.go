@@ -188,3 +188,11 @@ func FuzzNixChroma(f *testing.F) {
 func FuzzNixTokens(f *testing.F) {
 	fuzzLexer(f, nixTokens, "{ a = 1; }\n", "''", "${", "/*", "\xff")
 }
+
+func FuzzTOMLChroma(f *testing.F) {
+	fuzzChroma(f, "a.toml", "# c\n[package]\nname = \"x\" # c\nversion = '1.0'\n[[bin]]\nn = +1_000\nf = -3.14\nd = 1979-05-27T07:32:00Z\ne = 1979-05-27T07:32:00.9+-07:00\nok = true\narr = [1, 2]\nt = { a = 1 }\n", "1979-05-27", "\"a\\\"", "truex", "+x")
+}
+
+func FuzzTOMLTokens(f *testing.F) {
+	fuzzLexer(f, tomlTokens, "a = 1\n", "\"", "'", "\xff")
+}
