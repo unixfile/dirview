@@ -6,9 +6,9 @@ Code pages are highlighted by chroma, by the language the file name gives, in fe
 
 Go is lexed by Go's own scanner from the standard library instead, about 150 times faster, with the same colours. A Go page of 1,400 lines takes 2 ms.
 
-Python, JavaScript and shell have lexers of drvu's own. They follow chroma's rules and give every byte the class chroma gives it. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 3 ms, and jquery.js, 10,907 lines, in about 20 ms instead of 400.
+Python, JavaScript, shell, C and C++ have lexers of drvu's own. They follow chroma's rules and give every byte the class chroma gives it. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 3 ms, and jquery.js, 10,907 lines, in about 20 ms instead of 400. C lexes at about 1 µs a line against chroma's 37, so curses.h, 2,115 lines, renders in 3.5 ms.
 
-Other languages go through chroma, at about 70 µs a line.
+Other languages go through chroma, at 10 to 100 µs a line.
 
 The server keeps each coloured page by its content's hash, within 16 MB, so a later view takes a few milliseconds.
 

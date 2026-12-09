@@ -16,6 +16,8 @@ var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("python"):     pyTokens,
 	lexers.Get("javascript"): jsTokens,
 	lexers.Get("bash"):       shTokens,
+	lexers.Get("c"):          cTokens,
+	lexers.Get("cpp"):        cppTokens,
 }
 
 // ensureLF turns \r\n and a lone \r into \n, as chroma does to every
@@ -88,6 +90,9 @@ func wordEnd(s string, i int, ok func(rune) bool) int {
 }
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+// isUniDigit is \d as .NET reads it: any decimal digit.
+func isUniDigit(r rune) bool { return unicode.IsDigit(r) }
 
 // isSpace is \s: space, tab, newline, return, form feed and vertical tab,
 // and Unicode spaces.

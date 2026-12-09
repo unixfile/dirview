@@ -3,6 +3,7 @@ package dirview
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -43,4 +44,47 @@ func FuzzShTokens(f *testing.F) {
 
 func FuzzJsTokens(f *testing.F) {
 	fuzzLexer(f, jsTokens, "const f = (a, b) => a / b / 2; // c\nlet r = /a[/]b/gi.test(`x ${y + `z${w}`} q`);\n/* c */ class A extends B { #p = 1n; }\n", "`${", "/", "/[", "'\\", "0x", "a?.b ?? c", "x\n/re/", "\xff")
+}
+
+func FuzzCTokens(f *testing.F) {
+	fuzzLexer(f, cTokens, "#include <stdio.h>\nstatic int f(void) {\n\treturn x ? y : 0x1FUL + 1.5e3f + L'a' + '\\012';\n}\n", "#if 0\n#if x\n#endif\n#else\n", "  /* c */ #define X \\\n  1\n", "int f(a)\nint a;\n{", "\"\\", "/*", "//\\\n", "'", "x:\n", "\xff")
+}
+
+// fuzzChroma checks an own lexer against chroma's on any source: every
+// byte gets the class chroma gives it. Run each with go test -fuzz, eg
+// go test -run '^$' -fuzz '^FuzzCChroma$' -fuzztime 60s .
+func fuzzChroma(f *testing.F, name string, seeds ...string) {
+	lexer := codeLexer(name)
+	own := ownLexers[lexer]
+	for _, s := range seeds {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, src string) {
+		if !utf8.ValidString(src) {
+			return
+		}
+		it, err := chroma.Coalesce(lexer).Tokenise(nil, src)
+		if err != nil {
+			return
+		}
+		code := ensureLF(src)
+		want, got := classLine(classesOf(it.Tokens(), len(code))), classLine(classesOf(own(code), len(code)))
+		for k := range len(code) {
+			if want[k] != got[k] && code[k] != '\n' {
+				t.Fatalf("%q\nwant %s\ngot  %s", code, want, got)
+			}
+		}
+	})
+}
+
+func FuzzCChroma(f *testing.F) {
+	fuzzChroma(f, "a.c", "#include <stdio.h>\nstatic int f(void) {\n\treturn x ? y : 0x1FUL + 1.5e3f + L'a' + '\\012';\n}\n", "#if 0\n#if x\n#endif\n#else\n", "  /* c */ #define X \\\n  1\n", "int f(a)\nint a;\n{", "\"\\", "/*", "//\\\n", "'", "x:\n", "a\u200d:", "int f\u200c(x) {")
+}
+
+func FuzzCppChroma(f *testing.F) {
+	fuzzChroma(f, "a.cpp", "#include <vector>\nnamespace n {\ntemplate <class T> struct [[nodiscard]] A : B {\n  enum class E { a };\n  int f() const noexcept { return 0x1'F + 0b1'0 + 0'7 + u8\"x\" + L'a'; }\n};\n}\n", "R\"x{,16}(a)x{,16}\"", "R\"(a)\"", "class\n{", "struct *p;", "a ? b : c;", "std::cout << 1;", "#if 0\nx\n#endif\n", "'", "\"\\", "a‍:")
+}
+
+func FuzzCppTokens(f *testing.F) {
+	fuzzLexer(f, cppTokens, "namespace n { class A { int f() { return 1; } }; }\n", "R\"x{,16}(", "[[", "0x'", "enum class", "\xff")
 }

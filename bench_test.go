@@ -69,7 +69,8 @@ func BenchmarkSearch(b *testing.B) {
 func BenchmarkCodePage(b *testing.B) {
 	pythons, _ := filepath.Glob("/usr/lib/python3*/argparse.py")
 	files := append([]string{"semantic.go", "assets/style.css",
-		"/usr/share/javascript/jquery/jquery.js", "/usr/share/bash-completion/bash_completion"}, pythons...)
+		"/usr/share/javascript/jquery/jquery.js", "/usr/share/bash-completion/bash_completion",
+		"/usr/include/curses.h"}, pythons...)
 	for _, name := range files {
 		b.Run(path.Base(name), func(b *testing.B) {
 			src, err := os.ReadFile(name)
