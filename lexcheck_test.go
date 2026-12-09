@@ -98,6 +98,11 @@ func TestOwnLexersMatchChroma(t *testing.T) {
 func classesOf(toks []chroma.Token, n int) []string {
 	out := make([]string, 0, n)
 	for _, tok := range toks {
+		if tok.Type == chroma.None {
+			// chroma's Ruby lexer emits the delimiter of % a b twice,
+			// the second time as None; the own lexer keeps the text.
+			continue
+		}
 		c := pandocClass(tok.Type)
 		for range len(tok.Value) {
 			out = append(out, c)

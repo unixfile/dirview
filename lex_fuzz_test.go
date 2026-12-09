@@ -148,3 +148,11 @@ func FuzzYAMLChroma(f *testing.F) {
 func FuzzYAMLTokens(f *testing.F) {
 	fuzzLexer(f, yamlTokens, "a: b\n", "|\n ", "'\\", "\"", "\xff")
 }
+
+func FuzzRubyChroma(f *testing.F) {
+	fuzzChroma(f, "a.rb", "#!/usr/bin/env ruby\n# c\nmodule A::B\n  class C < D\n    def self.f(x, *y)\n      @a = \"s #{x + 1} \\n\" + 'q' + %w[a b] + %r{x}i + :sym + ?a\n      return /re#{1}/ if x =~ /a/\n      $stdout.puts <<-EOS\n      0x1f 0b10 07 1_000\n    end\n  end\nend\n__END__\nd\n", "=begin x\n=end\n", "x = % a b ", "%q!a\\!", "a /b", "def <=>(o)", "class << self", "?\\M-a", "defined?(x)", ":\"s#{1}\"", "`ls`", "x.`")
+}
+
+func FuzzRubyTokens(f *testing.F) {
+	fuzzLexer(f, rubyTokens, "def f; end\n", "%(", "#{", "\"", "/", "<<A\n", "\xff")
+}
