@@ -594,3 +594,21 @@ func TestWebPublicMissingPathShowsTheCoin(t *testing.T) {
 		}
 	}
 }
+
+// A browser asks every site for /favicon.ico by itself. On the web
+// address that is no forge's host: it answers 404 at once, looks up no
+// host and starts no read, so it never counts against a public visitor's
+// reads.
+func TestWebFaviconStartsNoRead(t *testing.T) {
+	for _, public := range []bool{false, true} {
+		w := testWeb(t, defaultDisk)
+		w.public, w.srv.public = public, public
+		rec := webGet(w, "/favicon.ico", "Sec-Fetch-Dest", "image")
+		w.mu.Lock()
+		jobs, visitors := len(w.jobs), len(w.visitors)
+		w.mu.Unlock()
+		if rec.Code != http.StatusNotFound || jobs != 0 || visitors != 0 {
+			t.Errorf("public %v: %d, %d jobs, %d visitors\n%s", public, rec.Code, jobs, visitors, rec.Body)
+		}
+	}
+}

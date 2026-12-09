@@ -266,6 +266,13 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 		w.serveRoot(rw, r)
 		return
 	}
+	// A browser asks every site for /favicon.ico by itself. It names no
+	// forge, so it answers at once, without a lookup or a read, which on
+	// a public server would count against the visitor's reads.
+	if p == "/favicon.ico" {
+		w.fail(rw, r, http.StatusNotFound, "No icon is served here")
+		return
+	}
 	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
 	// A URL pasted whole after the address, eg
 	// /https://github.com/junegunn/fzf/blob/master/README.md, goes where
