@@ -140,3 +140,11 @@ func FuzzCSSChroma(f *testing.F) {
 func FuzzCSSTokens(f *testing.F) {
 	fuzzLexer(f, cssTokens, "a { b: c; }\n", "@a{", "a{b:", "url(", "\xff")
 }
+
+func FuzzYAMLChroma(f *testing.F) {
+	fuzzChroma(f, "a.yaml", "---\n# c\nkey: value # c\n\"q k\": 'v'\nlist:\n  - a: 1.5e3\n  - !!str &x *y\n? - z\nblock: |-\n  one\n\n  two\nlast\ndate: 2001-12-14t21:59:43.10 -05:00\nn: -5 0x1f .inf yes\n...\n", "%include  ", "'a\\'", "\"\\\"\\\\\"", "a: \"x\n", "1.5x", "x // y")
+}
+
+func FuzzYAMLTokens(f *testing.F) {
+	fuzzLexer(f, yamlTokens, "a: b\n", "|\n ", "'\\", "\"", "\xff")
+}
