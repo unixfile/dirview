@@ -109,6 +109,20 @@ func (p *pyLex) step(i int, inF bool) int {
 		return i + 1
 	}
 	r, n := runeAt(s, i)
+	// Chroma's space rule is [^\S\n]+, where \s takes Unicode spaces too,
+	// eg a no-break space; the case above takes the ASCII ones.
+	if isSpace(r) {
+		e := i
+		for e < len(s) {
+			r, n := runeAt(s, e)
+			if !isSpace(r) || r == '\n' && !inF {
+				break
+			}
+			e += n
+		}
+		p.emit(chroma.Text, i, e)
+		return e
+	}
 	if !isPyStart(r) {
 		p.emit(chroma.Error, i, i+n)
 		return i + n

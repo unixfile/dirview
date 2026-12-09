@@ -3,6 +3,7 @@ package dirview
 import (
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
@@ -63,12 +64,23 @@ func fuzzChroma(f *testing.F, name string, seeds ...string) {
 		if !utf8.ValidString(src) {
 			return
 		}
+		start := time.Now()
 		it, err := chroma.Coalesce(lexer).Tokenise(nil, src)
 		if err != nil {
 			return
 		}
+		toks := it.Tokens()
+		// Chroma gives each rule's regular expression 250 ms, after
+		// which the rule fails to match and a later one takes the text,
+		// eg a heredoc with a delimiter 2,000 characters long lexes as
+		// plain text. Where chroma ran that long, its answer depends on
+		// the machine's speed, so the input proves nothing.
+		if time.Since(start) > 200*time.Millisecond {
+			return
+		}
 		code := ensureLF(src)
-		want, got := classLine(classesOf(it.Tokens(), len(code))), classLine(classesOf(own(code), len(code)))
+		got := classLine(classesOf(own(code), len(code)))
+		want := classLine(classesOf(toks, len(code)))
 		for k := range len(code) {
 			if want[k] != got[k] && code[k] != '\n' {
 				t.Fatalf("%q\nwant %s\ngot  %s", code, want, got)

@@ -3,6 +3,7 @@ package dirview
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -122,7 +123,7 @@ func (j *jsLex) step(i int, interp bool) int {
 		return -1 - i
 	}
 	switch {
-	case isDigit(c):
+	case isDigit(c) || c >= utf8.RuneSelf && jsFloat(s, i) >= 0:
 		e, t := jsNumber(s, i)
 		j.emit(t, i, e)
 		return e
@@ -219,30 +220,33 @@ func jsName(s string, i int) int {
 	}
 }
 
-// jsNumber follows chroma's number rules in their order.
-func jsNumber(s string, i int) (int, chroma.TokenType) {
-	d := i
-	for d < len(s) && isDigit(s[d]) {
-		d++
+// jsFloat ends chroma's float rule \d+(\.\d*|[eE][+\-]?\d+) at i, or
+// gives -1. Its \d is any Unicode decimal digit, as .NET reads it, so
+// eg ٩. is a float; the integer rules after it take ASCII digits only.
+func jsFloat(s string, i int) int {
+	d := wordEnd(s, i, isUniDigit)
+	if d == i || d == len(s) {
+		return -1
 	}
-	if d < len(s) && s[d] == '.' {
-		e := d + 1
-		for e < len(s) && isDigit(s[e]) {
-			e++
-		}
-		return e, chroma.LiteralNumberFloat
+	if s[d] == '.' {
+		return wordEnd(s, d+1, isUniDigit)
 	}
-	if d < len(s) && (s[d] == 'e' || s[d] == 'E') {
+	if s[d] == 'e' || s[d] == 'E' {
 		e := d + 1
 		if e < len(s) && (s[e] == '+' || s[e] == '-') {
 			e++
 		}
-		if f := e; f < len(s) && isDigit(s[f]) {
-			for f < len(s) && isDigit(s[f]) {
-				f++
-			}
-			return f, chroma.LiteralNumberFloat
+		if f := wordEnd(s, e, isUniDigit); f > e {
+			return f
 		}
+	}
+	return -1
+}
+
+// jsNumber follows chroma's number rules in their order.
+func jsNumber(s string, i int) (int, chroma.TokenType) {
+	if e := jsFloat(s, i); e >= 0 {
+		return e, chroma.LiteralNumberFloat
 	}
 	if s[i] == '0' && i+2 < len(s) {
 		var ok func(byte) bool
