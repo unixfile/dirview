@@ -196,3 +196,11 @@ func FuzzTOMLChroma(f *testing.F) {
 func FuzzTOMLTokens(f *testing.F) {
 	fuzzLexer(f, tomlTokens, "a = 1\n", "\"", "'", "\xff")
 }
+
+func FuzzDockerChroma(f *testing.F) {
+	fuzzChroma(f, "Dockerfile", "# c\nFROM golang:1.22 AS build\nARG X=1 Y=2\nENV PATH=/x \\\n    A=b\nRUN apt-get update && \\\n    apt-get install -y x\n\nCOPY . /src\nWORKDIR /src\nHEALTHCHECK --interval=5m \\\n  CMD curl -f http://x/\nCMD [\"./app\", \"-v\"]\nEXPOSE 8080/tcp\nonbuild run x\n", "FROM x/", "FROM \n", "ENVIRONMENT=x", "VOLUME /data", "RUN a \\\n\n", "ſhell [1]")
+}
+
+func FuzzDockerTokens(f *testing.F) {
+	fuzzLexer(f, dockerTokens, "FROM x\n", "CMD [", "\\\n", "\xff")
+}

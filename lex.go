@@ -30,6 +30,7 @@ var ownLexers = map[chroma.Lexer]func(string) []chroma.Token{
 	lexers.Get("kotlin"):     ktTokens,
 	lexers.Get("nix"):        nixTokens,
 	lexers.Get("toml"):       tomlTokens,
+	lexers.Get("docker"):     dockerTokens,
 }
 
 // ensureLF turns \r\n and a lone \r into \n, as chroma does to every
