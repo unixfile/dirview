@@ -212,3 +212,11 @@ func FuzzDockerChroma(f *testing.F) {
 func FuzzDockerTokens(f *testing.F) {
 	fuzzLexer(f, dockerTokens, "FROM x\n", "CMD [", "\\\n", "\xff")
 }
+
+func FuzzLuaChroma(f *testing.F) {
+	fuzzChroma(f, "a.lua", "#!/usr/bin/lua\n-- c\n--[==[ m ]==]\nlocal M = {}\nfunction M.a.b:c(x, ...)\n  local s = 'a\\n\\x41\\u{48}\\z  b' .. \"q\\\"\" .. [[long]]\n  for i = 0x1F, 1.5e3 do goto done end\n  ::done::\n  return not x and #s ~= 0\nend\nreturn M\n", "function a --c\n.b()", "'\\q'", "1..2", "0x.p1", "function 1a()")
+}
+
+func FuzzLuaTokens(f *testing.F) {
+	fuzzLexer(f, luaTokens, "local x = 1\n", "--[[", "[==[", "'\\", "\xff")
+}
