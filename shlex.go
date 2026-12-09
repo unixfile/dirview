@@ -47,10 +47,6 @@ const (
 	shCurly
 )
 
-func isASCIIWord(c byte) bool {
-	return c == '_' || isDigit(c) || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-}
-
 // wordBoundary reports whether \b holds at i.
 func wordBoundary(s string, i int) bool {
 	before, after := false, false
