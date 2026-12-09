@@ -76,9 +76,9 @@
    page's view links, which the script measures into --search-h and
    --view-h. */
 html { background: var(--page); scrollbar-gutter: stable; scroll-padding-top: calc(var(--search-h, 0px) + var(--view-h, 0px)); }
-/* A doc in column view never scrolls down, so it keeps no space for a
+/* A page in column view never scrolls down, so it keeps no space for a
    scrollbar, and its margins are even at both sides. */
-html.columns:has(> body.doc) { scrollbar-gutter: auto; }
+html.columns:has(> body.cols) { scrollbar-gutter: auto; }
 body {
   max-width: 58ch;
   margin: 2em auto;
@@ -573,11 +573,13 @@ p.conn.fade { animation: conn 3s ease-in forwards; }
    follows the rules above, which set these at 0.8em. */
 details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.own, div.found p.note { font-size: max(0.5em, 11px); }
 
-/* Column view: a doc's text flows down columns one window high, from
+/* Column view: a page's text flows down columns one window high, from
    each column into the next, and the page scrolls sideways, as a
    newspaper reads. The header's columns button turns it on, and the
-   script keeps the choice on the root, as it keeps the colour mode. Only
-   a doc takes it, and only on screen: a print gets the page.
+   script keeps the choice on the root, as it keeps the colour mode. The
+   pages that take it have the class cols: a doc, a listing and a flat
+   code page whose lines fit a column. It holds only on screen: a print
+   gets the page. A listing differs; see the end of this section.
    The body is one window high and does not scroll; main takes the height
    the header, the search row and the foot leave, and scrolls sideways.
    Its width is a whole number of columns, so none shows in part; the
@@ -614,28 +616,37 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    cells included, breaks a word only when it alone is wider than its
    column, so a table keeps its columns' widths. An image or
    graph is at most a column high, as the script measures it into
-   --cols-h. A heading stays with the text it heads. */
+   --cols-h. A heading stays with the text it heads.
+   A code page's columns are its own: each holds 104 cells of code, a
+   number and 99 cells, as the page's one column does, at half the page's
+   scaling. Only a file whose lines all fit takes the view, so none
+   wraps. Its view links head the first column under the header.
+   A listing's columns are as wide as its longest entry, as ls sets them,
+   and its type is the page's. Its header and search row keep their
+   place over the columns, since a column too narrow for them would
+   break them over many lines. The strip spans the window below them,
+   and is no wider than the columns the listing fills. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
-:root.columns body.doc { --measure: 58ch; --colgap: 2em;
-  --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100%, var(--measure)));
-  max-width: none; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
+:root.columns body.cols { --colgap: 2em; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
   display: flex; flex-direction: column; }
+:root.columns body.cols:not(.dir) { --measure: 58ch; max-width: none;
+  --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100%, var(--measure))); }
 /* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
    a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
    column whatever the type, so there it keeps the page's type. */
-@media (width >= 1028px) { :root.columns body.doc { font-size: clamp(16px, 1.5vw, 38px); } }
+@media (width >= 1028px) { :root.columns body.cols:not(.dir) { font-size: clamp(16px, 1.5vw, 38px); } }
 /* The bug button keeps the page's place at the text's bottom right:
    under the last column shown, as on the page under the column. */
-:root.columns body.doc > p.bug { width: var(--strip); max-width: none; margin: 0.5em auto 0; }
-:root.columns body.doc > :is(p.built, header) { visibility: hidden; position: absolute; }
-:root.columns body.doc main > header { margin-bottom: calc(1.7em + var(--search-h, 2em)); break-inside: avoid; }
-:root.columns body.doc main > p.built { margin-top: 0; }
-:root.columns body.doc > div.search { position: fixed; top: calc(var(--head-b, 0px) + 0.5em); left: var(--strip-left, 1em);
+:root.columns body.cols > p.bug { width: var(--strip); max-width: none; margin: 0.5em auto 0; }
+:root.columns body.cols:not(.dir) > :is(p.built, header) { visibility: hidden; position: absolute; }
+:root.columns body.cols main > header { margin-bottom: calc(1.7em + var(--search-h, 2em)); break-inside: avoid; }
+:root.columns body.cols main > p.built { margin-top: 0; }
+:root.columns body.cols:not(.dir) > div.search { position: fixed; top: calc(var(--head-b, 0px) + 0.5em); left: var(--strip-left, 1em);
   width: min(var(--measure), 100vw - 2em); margin: 0; box-sizing: border-box; }
-:root.columns.away body.doc > div.search { top: 0; }
-:root.columns body.doc > main {
+:root.columns.away body.cols:not(.dir) > div.search { top: 0; }
+:root.columns body.cols > main {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
@@ -648,16 +659,27 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
   overflow-y: hidden;
   overflow-wrap: break-word;
 }
-:root.columns body.doc main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
-:root.columns body.doc main :is(img, div.graph, tr) { break-inside: avoid; }
+:root.columns body.cols main :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+:root.columns body.cols main :is(img, div.graph, tr) { break-inside: avoid; }
 /* What the script moves or cuts to hold text together where a column
    ends; see holdText in live.js. */
-:root.columns body.doc main :is(.keep-whole, p.cut-tail) { break-inside: avoid; }
-:root.columns body.doc main p.cut-head { margin-bottom: 0; text-align-last: justify; }
-:root.columns body.doc main p.cut-tail { margin-top: 0; }
-:root.columns body.doc main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
-:root.columns body.doc main div.sourceCode, :root.columns body.doc main pre { overflow: visible; }
-:root.columns body.doc main pre, :root.columns body.doc main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
+:root.columns body.cols main :is(.keep-whole, p.cut-tail) { break-inside: avoid; }
+:root.columns body.cols main p.cut-head { margin-bottom: 0; text-align-last: justify; }
+:root.columns body.cols main p.cut-tail { margin-top: 0; }
+:root.columns body.cols main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
+:root.columns body.cols main div.sourceCode, :root.columns body.cols main pre { overflow: visible; }
+:root.columns body.cols main pre, :root.columns body.cols main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
+/* A code page: the view links and the timeline head the first column. */
+:root.columns body.code.cols main div.view { position: static; }
+:root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
+/* A listing: the page's width and type for the header and search row,
+   and a strip the script fits to the entries, centred under them. The
+   strip's stand-in without the script spans the window's columns. */
+:root.columns body.dir.cols { --measure: 24em;
+  --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
+:root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: calc((100% - var(--strip)) / 2); }
+:root.columns body.dir.cols main ul.listing { margin: 0; }
+:root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 }
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */

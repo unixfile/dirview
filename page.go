@@ -60,9 +60,12 @@ type crumb struct {
 var indexCrumb = crumb{Label: "index", Href: "/"}
 
 type page struct {
-	Title   string
-	Crumbs  []crumb
-	Kind    string
+	Title  string
+	Crumbs []crumb
+	Kind   string
+	// Columns marks a page that column view can lay out: a doc, a
+	// listing, or a flat code page whose lines all fit a column.
+	Columns bool
 	Body    template.HTML
 	Raw     bool
 	PDF     bool          // a link to the page as PDF, beside raw

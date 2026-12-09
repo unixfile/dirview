@@ -1,5 +1,8 @@
 (() => {
 	let url = document.currentScript.dataset.live;
+	// kind is the page's kind, the body's first class, eg doc, code or
+	// dir; a page column view takes has the class cols after it.
+	const kind = (doc = document) => (doc.body && doc.body.classList[0]) || "";
 	// The colour mode is the system's unless the reader chose another in
 	// the header's menu. The choice lives in this browser, per server
 	// address, and goes on the root before the body is read, so no page
@@ -169,14 +172,14 @@
 		return l && l.getAttribute("href");
 	};
 	const update = () => {
-		if (document.body.className !== "doc") return reload();
+		if (kind() !== "doc") return reload();
 		fetch(location.href, { cache: "no-store" })
 			.then((r) => (r.ok ? r.text() : Promise.reject()))
 			.then((html) => {
 				const next = new DOMParser().parseFromString(html, "text/html");
 				const live = next.querySelector("script[data-live]");
 				const main = next.querySelector("main");
-				if (!live || !main || next.body.className !== "doc" || styleOf(next) !== styleOf(document)) return reload();
+				if (!live || !main || kind(next) !== "doc" || styleOf(next) !== styleOf(document)) return reload();
 				unholdText();
 				const shown = new Map();
 				for (const el of document.querySelectorAll("main > *")) {
@@ -248,7 +251,7 @@
 		const b = box();
 		return !!b && b.value.trim() !== "" && !palOn();
 	};
-	const filters = () => ["code", "doc", "log", "commit", "tree"].includes(document.body.className);
+	const filters = () => ["code", "doc", "log", "commit", "tree"].includes(kind());
 	const unfilter = () => {
 		unholdText();
 		for (const el of hidden) el.hidden = false;
@@ -748,12 +751,12 @@
 	// them, which can take longer than the page itself, so they arrive
 	// after it, and again after each update, which replaces the page.
 	const backlinks = () => {
-		if (document.body.className !== "doc") return;
+		if (kind() !== "doc") return;
 		fetch(location.pathname + "?backlinks", { cache: "no-store" })
 			.then((r) => (r.ok ? r.json() : Promise.reject()))
 			.then((res) => {
 				const main = document.querySelector("main");
-				if (!main || document.body.className !== "doc") return;
+				if (!main || kind() !== "doc") return;
 				const old = main.querySelector(":scope > div.backlinks");
 				if (old) old.remove();
 				if (!res.links.length) return;
@@ -840,7 +843,7 @@
 			.slice(0, 5);
 	};
 	const visit = () => {
-		if (!["doc", "code", "dir"].includes(document.body.className)) return;
+		if (!["doc", "code", "dir"].includes(kind())) return;
 		const nav = performance.getEntriesByType("navigation")[0];
 		if (nav && nav.type === "reload") return;
 		const tree = recentTree();
@@ -1090,7 +1093,8 @@
 	// a listing's entries or a search's matches and results, and Enter
 	// opens it, or the first one during a search. Left and Right stay with
 	// the box's caret, except in column view with the box empty, where the
-	// caret has nowhere to go and they move a column. Escape clears the query, and with none goes up to
+	// caret has nowhere to go and they move a column; in a listing with an
+	// entry highlighted they move the highlight to the next column. Escape clears the query, and with none goes up to
 	// the last linked crumb. With nothing to walk, Up, Down and Space
 	// scroll the page as they would outside the box; during a search Space
 	// types. Shift+Tab in the box enters the header at the crumb Escape
@@ -1128,6 +1132,22 @@
 		}
 		const walk = walkable();
 		const i = walk.indexOf(sel);
+		// across moves a listing's highlight to the entry beside it in the
+		// next column, or the column before, as a file manager's columns
+		// do: the one whose top is nearest. Past the last column it goes
+		// to the last entry, before the first to the first.
+		const across = (walk, k) => {
+			const g = grid();
+			const col = colOf(g, sel) + k;
+			const top = sel.getBoundingClientRect().top;
+			let best = null, dist = Infinity;
+			for (const el of walk) {
+				if (colOf(g, el) !== col) continue;
+				const d = Math.abs(el.getBoundingClientRect().top - top);
+				if (d < dist) (best = el), (dist = d);
+			}
+			select(best || walk[k > 0 ? walk.length - 1 : 0]);
+		};
 		switch (e.key) {
 			case "ArrowDown":
 			case "ArrowUp":
@@ -1144,7 +1164,8 @@
 			case "ArrowRight":
 				if (!columnar() || e.shiftKey || (b && b.value !== "")) return;
 				disarm();
-				shift(e.key === "ArrowRight" ? 1 : -1);
+				if (listed() && walk.length && i >= 0) across(walk, e.key === "ArrowRight" ? 1 : -1);
+				else shift(e.key === "ArrowRight" ? 1 : -1);
 				break;
 			case "Enter": {
 				if (inBox && palOn()) {
@@ -1225,25 +1246,46 @@
 	// 2em, stands in without the script. The strip is 1px wider than its
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
+	// A listing's column is as wide as its widest entry, up to the page's
+	// measure, and its strip spans the window rather than the body, which
+	// keeps the page's width for the header. Its strip is then cut to the
+	// columns the entries fill, so a short listing does not sit at the
+	// left of a wide empty strip.
 	const fit = () => {
 		const b = document.body;
 		if (!b) return;
 		if (!columnar()) {
-			b.style.removeProperty("--colgap");
-			b.style.removeProperty("--strip");
+			for (const v of ["--colgap", "--strip", "--measure"]) b.style.removeProperty(v);
 			if (!b.style.length) b.removeAttribute("style");
 			return;
 		}
 		b.style.removeProperty("--colgap");
+		const listing = listed();
+		if (listing) {
+			// Measured in one column, since a list in columns spans them
+			// all; main's columns are off for the measure.
+			const m = strip();
+			m.style.columns = "auto";
+			listing.style.width = "max-content";
+			const widest = listing.getBoundingClientRect().width;
+			for (const el of [m, listing]) {
+				el.style.removeProperty(el === m ? "columns" : "width");
+				if (!el.style.length) el.removeAttribute("style");
+			}
+			b.style.setProperty("--measure", Math.min(Math.ceil(widest) + 1, b.clientWidth) + "px");
+		}
 		const cs = getComputedStyle(b);
-		const w = b.clientWidth;
+		const w = listing ? document.documentElement.clientWidth : b.clientWidth;
 		const em = parseFloat(cs.fontSize);
 		const m = parseFloat(cs.getPropertyValue("--measure"));
 		if (!w || !m) return;
 		const n = Math.max(1, Math.floor((w - 2 * em) / (m + 2 * em)));
 		const gap = Math.max(2 * em, Math.min(8 * em, (w - n * m) / (n + 1)));
+		const span = (k) => Math.min(w - 2 * em, k * m + (k - 1) * gap + 1) + "px";
 		b.style.setProperty("--colgap", gap + "px");
-		b.style.setProperty("--strip", Math.min(w - 2 * em, n * m + (n - 1) * gap + 1) + "px");
+		b.style.setProperty("--strip", span(n));
+		const last = listing && listing.lastElementChild;
+		if (last) b.style.setProperty("--strip", span(Math.min(n, colOf(grid(), last) + 1)));
 	};
 
 	// Column view: a doc's main is a strip of columns one window high that
@@ -1256,12 +1298,18 @@
 	// its column into view. The reader's place survives a toggle, a resize,
 	// the fonts arriving and a live update: the first block that starts in
 	// view keeps its place among the columns shown.
-	const strip = () => document.querySelector("body.doc > main");
+	// The pages that take column view have the class cols: a doc, a
+	// listing, and a flat code page whose lines all fit a column.
+	const strip = () => document.querySelector("body.cols > main");
 	const columnar = () => document.documentElement.classList.contains("columns") && !!strip();
+	// listed is a listing's list of entries in column view, which sets its
+	// columns by the entries' width and keeps its header over them.
+	const listed = () => (columnar() && document.body.classList.contains("dir") && strip().querySelector("ul.listing")) || null;
 	// The masthead is the build stamp and the header. In column view they
 	// head the first column, so they move into main and scroll away with
 	// it; out of it, and while the page prints, they go back above the
-	// search row. The stylesheet hides them until they are in place.
+	// search row. The stylesheet hides them until they are in place. A
+	// listing's columns are too narrow for them, so there they stay.
 	// printing is set from beforeprint to afterprint, since a print gets
 	// the page and not the columns.
 	let masthead = [];
@@ -1272,7 +1320,7 @@
 		if (!masthead.length || !masthead[0].isConnected)
 			masthead = [...document.querySelectorAll("body > p.built, body > header")];
 		if (!masthead.length) return;
-		if (columnar() && !printing) m.prepend(...masthead);
+		if (columnar() && !printing && !listed()) m.prepend(...masthead);
 		else (document.querySelector("body > div.search") || m).before(...masthead);
 	};
 	// away marks the strip moved from its start, where the search row
@@ -1332,10 +1380,17 @@
 	// from the view's first it starts. One column view
 	// counts a block in view once its bottom is below the search row, and
 	// it goes first again.
+	// A listing's blocks are its entries and a code page's its lines, so
+	// the place is kept to the entry or line, not to the list or the code
+	// as a whole; there the first in view is found by halving, since a
+	// code page may have many thousands of lines, all in order.
+	const units = (m) =>
+		document.body.classList.contains("dir") ? [...m.querySelectorAll("ul.listing > li")] : document.body.classList.contains("code") ? [...m.querySelectorAll("pre code > span")] : null;
 	const place = () => {
 		const m = strip();
 		if (!m) return null;
-		const blocks = [...m.children].filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.cut-tail, div.keep-gap") && el.getClientRects().length);
+		const many = units(m);
+		const blocks = (many || [...m.children]).filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.cut-tail, div.keep-gap") && el.getClientRects().length);
 		if (!columnar()) {
 			const row = document.querySelector("div.search");
 			const top = row ? row.getBoundingClientRect().bottom : 0;
@@ -1344,7 +1399,16 @@
 		}
 		const g = grid();
 		const first = firstCol(g);
-		const el = blocks.find((el) => colOf(g, el) >= first);
+		let el = null;
+		if (many) {
+			let lo = 0, hi = blocks.length;
+			while (lo < hi) {
+				const mid = (lo + hi) >> 1;
+				if (colOf(g, blocks[mid]) >= first) hi = mid;
+				else lo = mid + 1;
+			}
+			el = blocks[lo] || null;
+		} else el = blocks.find((el) => colOf(g, el) >= first);
 		return el ? { el, into: colOf(g, el) - first } : null;
 	};
 	const restore = (at) => {
@@ -1399,7 +1463,10 @@
 		const m = strip();
 		if (!m) return;
 		const lines = [...document.querySelectorAll("body > p.unfound, body > div.found, main > p.unfound, main > div.found")];
-		if (columnar()) m.append(...lines);
+		// A listing's search hides main and shows its results in its
+		// place, as a list that scrolls down.
+		if (m.hidden) m.before(...lines);
+		else if (columnar()) m.append(...lines);
 		else m.after(...lines);
 	};
 	// In column view the script holds text together where a column ends,
@@ -1508,7 +1575,7 @@
 	};
 	function holdText() {
 		unholdText();
-		if (!columnar() || searching() || printing) return;
+		if (!columnar() || searching() || printing || !document.body.classList.contains("doc")) return;
 		const m = strip();
 		const cs = getComputedStyle(m);
 		const mr = m.getBoundingClientRect();
@@ -1612,7 +1679,8 @@
 		if (!columnar() || !location.hash || location.hash.startsWith("#:~:")) return;
 		let el = null;
 		try {
-			el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+			const r = rangeOf(location.hash);
+			el = document.getElementById(r ? "L" + r[0] : decodeURIComponent(location.hash.slice(1)));
 		} catch {}
 		if (el && inColumns(el)) bring(el, true, false);
 		kept = place();
@@ -1806,7 +1874,8 @@
 		if (!r) return;
 		showRange();
 		const line = document.getElementById("L" + r[0]);
-		if (line) line.scrollIntoView({ block: "start" });
+		if (line && inColumns(line)) bring(line, true, false);
+		else if (line) line.scrollIntoView({ block: "start" });
 	});
 
 	// The copy button copies the page's text: what lies under the search
@@ -1851,7 +1920,7 @@
 		return source;
 	};
 	const approach = (e) => {
-		if (document.body.className === "doc" && e.target.closest && e.target.closest("button.copy")) {
+		if (kind() === "doc" && e.target.closest && e.target.closest("button.copy")) {
 			source = null;
 			docSource().catch(() => {});
 		}
@@ -1898,7 +1967,7 @@
 		if (!btn) return;
 		const lines = rangeText();
 		if (lines !== null) return clip(btn, lines);
-		if (document.body.className === "doc") return clip(btn, docSource());
+		if (kind() === "doc") return clip(btn, docSource());
 		clip(btn, pageText());
 	});
 
@@ -2056,7 +2125,7 @@
 	// that asks first; its read link keeps the link's fragment, eg the
 	// lines it marks.
 	document.addEventListener("DOMContentLoaded", () => {
-		if (document.body.className !== "confirm" || !location.hash) return;
+		if (kind() !== "confirm" || !location.hash) return;
 		const a = document.querySelector("main a");
 		if (a) a.href = a.href.split("#")[0] + location.hash;
 	});

@@ -456,6 +456,7 @@ def long_doc(server, name):
             parts += [" ".join(words[(n + p + i) % len(words)] for i in range(90)) + ".", ""]
     (tree / "README.md").write_text("\n".join(parts))
     (tree / "main.go").write_text("package main\n")
+    (tree / "wide.go").write_text("package main\n\nvar s = \"" + "x" * 90 + "\"\n")
     return server.origin.replace(".2:", ".1:") + "/tree/" + name + "/"
 
 
@@ -489,7 +490,8 @@ COLUMNS = """(() => {
 # column view on, two columns fill a window 1920 px wide, the rest of the
 # doc lies to the right, and the page itself no longer scrolls down. The
 # header stands over the leftmost column, at its left edge and width. The
-# choice outlives a reload, and a code page has no button.
+# choice outlives a reload, and a code page with a line over 99 columns
+# has no button and keeps one column.
 def test_a_doc_reads_in_columns_on_request(servers, wide):
     url = long_doc(servers("default"), "cols-on")
     wide.goto(url + "README.md", wait_until="load")
@@ -517,8 +519,74 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     assert abs(spread["bugRight"]) <= 2 and 0 <= spread["bugBottom"] < 40, spread
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
-    wide.goto(url + "main.go", wait_until="load")
+    wide.goto(url + "wide.go", wait_until="load")
     assert wide.evaluate("""!document.querySelector("span.menus button.columns")""")
+    assert wide.evaluate("""getComputedStyle(document.querySelector("main")).columnWidth""") == "auto"
+
+
+# A listing reads in columns as ls sets them: each as wide as its widest
+# entry, its header and search row over them at the page's place, and the
+# strip below them across the window. Down walks the entries down a
+# column into the next; Right and Left move the highlight to the entry
+# beside it in the next column or the one before.
+def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-ls"
+    tree.mkdir()
+    for n in range(200):
+        (tree / f"file-{n:03}.txt").write_text("x\n")
+    (tree / "a-rather-longer-name-than-the-rest.txt").write_text("x\n")
+    url = server.origin.replace(".2:", ".1:") + "/tree/cols-ls/"
+    wide.goto(url, wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate("""(() => {
+        const m = document.querySelector("main");
+        const cs = getComputedStyle(m);
+        const h = document.querySelector("header").getBoundingClientRect();
+        const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
+        return { inMain: !!document.querySelector("main > header"), headerBottom: h.bottom, mainTop: m.getBoundingClientRect().top,
+            width: parseFloat(cs.columnWidth), widest: Math.max(...names), strip: m.clientWidth, window: innerWidth,
+            pageScrolls: document.scrollingElement.scrollHeight > innerHeight };
+    })()""")
+    assert not got["inMain"] and got["headerBottom"] < got["mainTop"], got
+    assert got["widest"] <= got["width"] < got["widest"] + 40, got
+    assert got["strip"] > got["window"] / 2 and not got["pageScrolls"], got
+    wide.click("input.search")
+    at = lambda: wide.evaluate("""(() => { const r = document.querySelector("a.sel").getBoundingClientRect(); return [r.left, r.top, document.querySelector("a.sel").textContent]; })()""")
+    for _ in range(4):
+        wide.keyboard.press("ArrowDown")
+    left, top, name = at()
+    wide.keyboard.press("ArrowRight")
+    left2, top2, name2 = at()
+    assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=4) and name2 != name
+    wide.keyboard.press("ArrowLeft")
+    assert at()[2] == name
+
+
+# A code page whose lines all fit 99 columns reads in columns as a doc
+# does: the header heads the first column, two columns fill a window 1920
+# px wide, and a line's address puts its column first.
+def test_a_code_page_that_fits_reads_in_columns(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-code"
+    tree.mkdir()
+    (tree / "long.go").write_text("package main\n\n" + "".join(f"// line {n} of a file long enough for several columns\n" for n in range(600)))
+    url = server.origin.replace(".2:", ".1:") + "/tree/cols-code/"
+    wide.goto(url + "long.go", wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate(COLUMNS)
+    assert got["on"] and got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
+    assert wide.evaluate("""!!document.querySelector("main > header")""")
+    wide.goto(url + "long.go#L400", wait_until="load")
+    wide.wait_for_timeout(300)
+    # A line's number hangs left of its column, so the line's column is
+    # counted from the middle of the step.
+    col = wide.evaluate("""(() => {
+        const m = document.querySelector("main"), r = document.getElementById("L400").getBoundingClientRect();
+        const step = parseFloat(getComputedStyle(m).columnWidth) + parseFloat(getComputedStyle(m).columnGap);
+        return [Math.floor((r.left - m.getBoundingClientRect().left + step / 2) / step), m.scrollLeft];
+    })()""")
+    assert col[0] == 0 and col[1] > 0, col
 
 
 # Column view moves by whole columns: Down a column, Space a window of

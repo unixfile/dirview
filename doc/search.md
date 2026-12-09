@@ -29,7 +29,7 @@ Escape clears the query and brings the page back. Escape on an empty query goes 
 
 Up and Down move a highlight through a listing's entries, or through a search's matches and results, and Enter opens it. A match opens at its place in the whole page. The highlight survives a reload.
 
-Left and Right move the cursor in the box. With nothing to walk, Up, Down and Space scroll the page. In a doc's [column view](pages.md#column-view) they move it sideways, a column or a window of columns at a time, and while the box is empty Left and Right move it a column.
+Left and Right move the cursor in the box. With nothing to walk, Up, Down and Space scroll the page. In [column view](pages.md#column-view) they move it sideways, a column or a window of columns at a time, and while the box is empty Left and Right move it a column. In a listing in column view, Up and Down walk the entries down each column into the next, and with an entry highlighted Left and Right move the highlight a column.
 
 Shift+Tab in the box enters the header at the crumb Escape goes to, and Tab goes on from there to raw on a doc and Delete lock. Escape on a focused link or button returns to the box.
 
@@ -61,7 +61,7 @@ The search row, box and buttons alike, sticks to the top of the window as the pa
 
 The box, its buttons, the tools above it, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
 
-They show while the page sits at its top, since the gaps they leave there look odd. In a doc's column view the top is the left end, and a scroll to the left counts as a scroll up. Once the first line scrolls under the search row, they show only:
+They show while the page sits at its top, since the gaps they leave there look odd. In column view the top is the left end, and a scroll to the left counts as a scroll up. Once the first line scrolls under the search row, they show only:
 
 - while the query holds a character
 - while keyboard focus sits on one of them or a crumb

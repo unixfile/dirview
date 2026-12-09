@@ -150,7 +150,7 @@ func (t *tree) serveMarkdown(w http.ResponseWriter, r *http.Request, name string
 		return
 	}
 	body = template.HTML(t.logLine(r.Context(), name, b)) + body
-	t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "doc", Body: body, Raw: true, PDF: t.pdfOffered()})
+	t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "doc", Columns: true, Body: body, Raw: true, PDF: t.pdfOffered()})
 }
 
 // webBase is where t's docs send a link to a forge: the web address, the
@@ -258,7 +258,37 @@ func (t *tree) serveCode(w http.ResponseWriter, r *http.Request, name string, in
 	}
 	body.WriteString(code)
 	body.WriteString(`</div>`)
-	t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "code", Body: template.HTML(body.String())})
+	t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "code", Columns: !scoped && fitsColumn(b), Body: template.HTML(body.String())})
+}
+
+// codeColumn is how many cells of code a code page's line holds beside
+// its number; a longer line scrolls sideways on the page.
+const codeColumn = 99
+
+// fitsColumn reports whether every line of src fits a code page's
+// column, a tab reaching the next multiple of eight as the browser sets
+// it. Column view takes only such a file, since a line that scrolls
+// cannot break across columns, and one that wraps reads badly as code.
+// A rune counts one cell.
+func fitsColumn(src []byte) bool {
+	cell := 0
+	for _, r := range string(src) {
+		switch r {
+		case '\n':
+			cell = 0
+			continue
+		case '\r':
+			continue
+		case '\t':
+			cell += 8 - cell%8
+		default:
+			cell++
+		}
+		if cell > codeColumn {
+			return false
+		}
+	}
+	return true
 }
 
 // serveFold sends the rows of the syntax tree of src's fold n, which a
@@ -460,9 +490,10 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	body.WriteString("</ul>\n")
 	t.render(w, r, http.StatusOK, page{
-		Title:  t.title(name),
-		Crumbs: t.crumbs(name),
-		Kind:   "dir",
-		Body:   template.HTML(body.String()),
+		Title:   t.title(name),
+		Crumbs:  t.crumbs(name),
+		Kind:    "dir",
+		Columns: true,
+		Body:    template.HTML(body.String()),
 	})
 }
