@@ -172,3 +172,11 @@ func FuzzCSChroma(f *testing.F) {
 func FuzzCSTokens(f *testing.F) {
 	fuzzLexer(f, csTokens, "class A {}\n", "@\"", "$@\"", "'", "\xff")
 }
+
+func FuzzKotlinChroma(f *testing.F) {
+	fuzzChroma(f, "a.kt", "package a.b\nimport x.y.*\n@Suppress(\"x\")\ndata class C<in T : Any>(val a: Int = 0x1F_FFuL) : D() {\n    companion object { const val X = 1.5e3f }\n    fun <T> `f g`(x: T?): String = \"s $a ${b} \\n\\u0041\" + \"\"\"raw $c \"\" \"\"\" + 'c' + '\\u0041'\n    // c\n    /* m */\n}\n", "Foo.bar", "my_var", "x !in y", "\"\\q", "\"\"\"a\"\"", "fun <int>")
+}
+
+func FuzzKotlinTokens(f *testing.F) {
+	fuzzLexer(f, ktTokens, "fun f() {}\n", "\"\"\"", "`", "'\\u", "\xff")
+}
