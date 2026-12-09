@@ -525,8 +525,8 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
 
 
 # A listing reads in columns as ls sets them: each as wide as its widest
-# entry, its header and search row over them at the page's place, and the
-# strip below them across the window. Down walks the entries down a
+# entry, its header and search row over the first column at its left
+# edge, as a doc's header is, and the strip below them across the window. Down walks the entries down a
 # column into the next; Right and Left move the highlight to the entry
 # beside it in the next column or the one before.
 def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
@@ -545,10 +545,12 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
         const h = document.querySelector("header").getBoundingClientRect();
         const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
         return { inMain: !!document.querySelector("main > header"), headerBottom: h.bottom, mainTop: m.getBoundingClientRect().top,
+            headerLeft: h.left, searchLeft: document.querySelector("div.search").getBoundingClientRect().left, mainLeft: m.getBoundingClientRect().left,
             width: parseFloat(cs.columnWidth), widest: Math.max(...names), strip: m.clientWidth, window: innerWidth,
             pageScrolls: document.scrollingElement.scrollHeight > innerHeight };
     })()""")
     assert not got["inMain"] and got["headerBottom"] < got["mainTop"], got
+    assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["searchLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING), got
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
     assert got["strip"] > got["window"] / 2 and not got["pageScrolls"], got
     wide.click("input.search")

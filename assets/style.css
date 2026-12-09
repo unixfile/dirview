@@ -622,10 +622,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    scaling. Only a file whose lines all fit takes the view, so none
    wraps. Its view links head the first column under the header.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   and its type is the page's. Its header and search row keep their
-   place over the columns, since a column too narrow for them would
-   break them over many lines. The strip spans the window below them,
-   and is no wider than the columns the listing fills. */
+   and its type is the page's. Its header and search row stand over the
+   first column, at its left edge, as a doc's header does, but keep the
+   page's width and stay when the strip moves, since a column one name
+   wide would break them over many lines. The strip spans the window
+   below them, and is no wider than the columns the listing fills. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
@@ -677,11 +678,18 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
 /* A listing: the page's width and type for the header and search row,
-   and a strip the script fits to the entries, centred under them. The
-   strip's stand-in without the script spans the window's columns. */
-:root.columns body.dir.cols { --measure: 24em;
+   which start at the first column's left edge, and a strip the script
+   fits to the entries. A strip wider than the page is centred on it; a
+   narrower one starts at the page's left edge, under the header, which
+   would otherwise run off the window's right. --lead is how far left of
+   the page both start. The strip's stand-in without the script spans
+   the window's columns. A margin on each side moves a row without
+   changing the width the body stretches it to. */
+:root.columns body.dir.cols { --measure: 24em; --lead: min(0px, (100% - var(--strip)) / 2);
   --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
-:root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: calc((100% - var(--strip)) / 2); }
+:root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
+:root.columns body.dir.cols > :is(header, div.search) {
+  margin-inline: var(--lead) calc(-1 * var(--lead)); }
 :root.columns body.dir.cols main ul.listing { margin: 0; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 }
