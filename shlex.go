@@ -201,10 +201,8 @@ func (l *shLex) assignment(i int) int {
 		return i
 	}
 	e := wordEnd(s, i, isWord)
-	k := e
-	for k < len(s) && (s[k] == ' ' || s[k] == '\t' || s[k] == '\n' || s[k] == '\r' || s[k] == '\f' || s[k] == '\v') {
-		k++
-	}
+	// chroma's \s* here takes Unicode spaces too, eg a no-break space.
+	k := wordEnd(s, e, isSpace)
 	op := k
 	if op < len(s) && s[op] == '+' {
 		op++
