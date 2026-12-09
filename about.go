@@ -56,15 +56,6 @@ func (a about) restartCmd() string {
 	return progName + " --restart"
 }
 
-// status is the index header's account of the server's age. The build
-// time is on every page, above the header.
-func (a about) status() string {
-	if a.started.IsZero() {
-		return ""
-	}
-	return "up since " + clock(a.started)
-}
-
 // built is when the running binary was written, read once at start, so
 // each page can say which build served it. debugOn, set by --debug,
 // puts it above the header, and on the index, each server's build and

@@ -236,19 +236,3 @@ func (s *server) serveSharedIndex(w http.ResponseWriter, r *http.Request, status
 	render(w, r, status, page{Title: progName, Crumbs: []crumb{{Label: "index"}}, Kind: "index",
 		Body: template.HTML(body.String()), Shared: true})
 }
-
-// otherTrees reads the registries of every other address, sorted by URL.
-func (s *server) otherTrees() []servedTree {
-	if !s.about.ep.IsValid() {
-		return nil
-	}
-	eps, _ := endpoints()
-	var out []servedTree
-	for _, ep := range eps {
-		if ep != s.about.ep {
-			out = append(out, peekTrees(ep)...)
-		}
-	}
-	slices.SortFunc(out, func(a, b servedTree) int { return strings.Compare(a.url, b.url) })
-	return out
-}
