@@ -24,6 +24,8 @@ drvu runs no code a tree supplies. It reads files and runs git with every option
 
 ## Other users
 
-The addresses keep users out of each other's way, not out of each other's trees. Loopback is open to every local account, so on a machine shared with other users, they can reach your server.
+Loopback is open to every local account, so your default address and the web address beside it answer only the account that runs their server. The kernel names each connection's owner in `/proc/net/tcp`; another account, or a connection whose owner cannot be told, gets 403.
+
+Every other address keeps users out of each other's way, not out of each other's trees: a share, which is meant for others, and an address you name with `-a` other than the default one. On a machine shared with other users, they can reach a server there.
 
 Serve nothing there you would not show them.

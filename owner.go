@@ -8,20 +8,25 @@ import (
 	"os"
 )
 
-// The reader's web address answers only the account that runs it. Every
-// account on the machine reaches loopback, and the address serves
-// private repos read with the user's gh login, so a connection from
-// another account, or one whose account cannot be told, gets 403. The
-// kernel names each socket's owner in /proc/net/tcp; the client's socket
-// there is the one whose local end is the connection's remote end.
+// The reader's default address and its web address answer only the
+// account that runs their server. Every account on the machine reaches
+// loopback, the default address serves the user's home trees and the
+// web address serves private repos read with the user's gh login, so a
+// connection from another account, or one whose account cannot be told,
+// gets 403. A share is meant for others and stays open. The kernel names
+// each socket's owner in /proc/net/tcp; the client's socket there is the
+// one whose local end is the connection's remote end.
 
 type peerKey struct{}
 
 // peerUID records in the connection's context which account opened c,
 // or -1 when /proc cannot say.
 func peerUID(ctx context.Context, c net.Conn) context.Context {
-	return context.WithValue(ctx, peerKey{}, connUID(c))
+	return context.WithValue(ctx, peerKey{}, connOwner(c))
 }
+
+// connOwner is connUID; a test stands in another account.
+var connOwner = connUID
 
 // connUID is the account that owns the far end of c, a connection on
 // this machine, or -1.

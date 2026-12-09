@@ -100,7 +100,7 @@ Every git call against a forge runs without your git config and without prompts 
 
 When github.com asks for a login, `drvu` asks `gh auth token` for gh's login and reads the repo again with it, into `~/.cache/drvu-private/`, or `$XDG_CACHE_HOME/drvu-private/`. git gets the login through its environment, never its arguments, and sends it to github.com alone. It opens every repo the gh account can read. Without gh, or with gh logged out, the reading page says which. A share and `drvu-public` never read private repos, and `drvu-public` contains none of this code.
 
-Loopback is open to every account on the machine, so the web address answers only the account that runs its server. The kernel names each connection's owner in `/proc/net/tcp`; another account, or a connection whose owner cannot be told, gets 403.
+Loopback is open to every account on the machine, so the web address, like the default address, answers only the account that runs its server. The kernel names each connection's owner in `/proc/net/tcp`; another account, or a connection whose owner cannot be told, gets 403. [Safety](safety.md#other-users) says which addresses stay open.
 
 Elsewhere git still may not fetch at all. git 2.44 and later honour `GIT_NO_LAZY_FETCH`; before it, `protocol.allow=never` alone holds that line.
 

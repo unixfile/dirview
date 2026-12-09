@@ -375,6 +375,12 @@ func serve(c config, rep *reporter, ln net.Listener, reg *registry, dir, home, o
 	defer h.srv.live.close()
 	h.httpd = &http.Server{Handler: h.srv.handler(), ReadHeaderTimeout: 10 * time.Second, ConnState: h.track,
 		ErrorLog: log.New(logWriter{}, "", 0)}
+	// The default address serves the user's home trees on loopback, which
+	// every account reaches, so like the web address it answers the
+	// user's account alone. A share and any other address stay open.
+	if onDefault {
+		h.httpd.Handler, h.httpd.ConnContext = ownerOnly(h.httpd.Handler), peerUID
+	}
 
 	if t == nil && h.web == nil {
 		code := rep.fail(syscall.EADDRNOTAVAIL, "cannot serve online repos on "+webEP.String()+", so a server with no tree has nothing to serve; the log says why")

@@ -422,3 +422,48 @@ func TestKillServerStopsTheDefaultServer(t *testing.T) {
 		t.Fatal("Kill server left the server on the default address")
 	}
 }
+
+// The default address and the web address beside it refuse another
+// account, since every account reaches loopback. Any other address, eg
+// one for a share, answers it.
+func TestDefaultAddressRefusesOtherAccounts(t *testing.T) {
+	other := testEndpoint(t)
+	ep := defaultTestEndpoint(t)
+	web, _ := webEndpoint(ep, os.Getuid())
+	foreign := os.Getuid() + 1
+	connOwner = func(net.Conn) int { return foreign }
+	t.Cleanup(func() { connOwner = connUID })
+
+	lines, served := start(t, config{ep: ep})
+	if !strings.HasPrefix(lines[0], "note serves no tree") {
+		t.Fatalf("start: %q", lines)
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+	lines, otherServed := start(t, config{dir: dir, ep: other})
+	if !strings.HasPrefix(lines[0], "url ") {
+		t.Fatalf("start on %s: %q", other, lines)
+	}
+
+	if code := status(t, "http://"+ep.String()+"/"); code != http.StatusForbidden {
+		t.Errorf("default address: status %d", code)
+	}
+	if code := status(t, "http://"+web.String()+"/"); code != http.StatusForbidden {
+		t.Errorf("web address: status %d", code)
+	}
+	if code := status(t, "http://"+other.String()+dir+"/a.txt?raw"); code != http.StatusOK {
+		t.Errorf("%s: status %d", other, code)
+	}
+
+	if code := kill(config{ep: ep, addr: ep.String()}); code != 0 {
+		t.Errorf("kill exit %d", code)
+	}
+	os.Remove(filepath.Join(dir, lockName(other)))
+	for _, done := range []chan int{served, otherServed} {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a server did not stop")
+		}
+	}
+}
