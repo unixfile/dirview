@@ -116,3 +116,11 @@ func FuzzPyChroma(f *testing.F) {
 func FuzzShChroma(f *testing.F) {
 	fuzzChroma(f, "a.sh", "#!/bin/sh\nset -eu\nx=${1:-$(pwd)}\ncat <<'EOF' >\"$x\"\nbody $y\nEOF\ncase $x in a|b) echo \"$((1+2))\" ;; esac\n", "$(", "${", "<<-EOF\n\tx\n\tEOF\n", "$'\\x'", "a=(1 2)")
 }
+
+func FuzzRustChroma(f *testing.F) {
+	fuzzChroma(f, "a.rs", "#![allow(x)]\n/// doc\nfn main() -> Result<(), Box<dyn Error>> {\n    let x: &'a mut u8 = 1.5e3f32 as _;\n    println!(\"{} {{}}\", r#\"raw\"#, b'\\x80', '\\u{1F600}');\n    'outer: loop { break 'outer; }\n}\n", "1.2.3", "0..=10", "MAX_VALUE", "/** d */", "/* a /* b */ c */", "$x $( $)", "\"\\", "'", "#!/usr/bin/env rust\n")
+}
+
+func FuzzRustTokens(f *testing.F) {
+	fuzzLexer(f, rustTokens, "fn f() {}\n", "r#\"", "/*", "format!(\"{", "b'", "\xff")
+}
