@@ -45,7 +45,7 @@ Kill server and Delete lock take a second Enter. Files and directories are not c
 
 ## Leet mode
 
-`leet` above the box's right end, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, copy and share, a code page's views, a listing's commands, the version line and the bug button. Each stays in the command list. `noob`, in the same place, or `:noob`, brings them back. The browser keeps the choice for every page of the server, as it keeps the colour mode. A page without a box shows in full.
+`leet` above the box's right end, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, copy and share, a code page's views, a listing's commands, the version line and the bug button. Each stays in the command list. `noob`, in the same place, or `:noob`, brings them back. The browser keeps the choice for every page of the server, as it keeps the colour mode. The build stamp of `--debug` stays, since it is not part of the page. A page without a box shows in full.
 
 ## Copy buttons
 

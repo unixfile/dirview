@@ -968,7 +968,7 @@ def test_the_palette_turns_columns_on(servers, wide):
 
 
 # Column view moves the header into main; leet mode hides it there too,
-# crumbs and Delete lock with it.
+# crumbs and Delete lock with it. The build stamp of --debug stays.
 def test_leet_mode_hides_the_header_in_column_view(servers, wide):
     url = long_doc(servers("default"), "cols-leet")
     wide.goto(url + "README.md", wait_until="load")
@@ -976,8 +976,20 @@ def test_leet_mode_hides_the_header_in_column_view(servers, wide):
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
     got = wide.evaluate(
-        """[...document.querySelectorAll("header, header nav a, header form button, p.built")]
+        """[...document.querySelectorAll("header, header nav a, header form button")]
             .map((el) => [el.localName, !!el.closest("main"), el.offsetParent !== null])"""
     )
     assert got and all(not shown for _, _, shown in got), got
     assert any(inside for _, inside, _ in got), got
+    # The test servers run without --debug, so the stamp is put in place
+    # as column view would place it.
+    shown = wide.evaluate(
+        """(() => {
+            const p = document.createElement("p");
+            p.className = "built";
+            p.textContent = "built";
+            document.querySelector("main").prepend(p);
+            return p.offsetParent !== null;
+        })()"""
+    )
+    assert shown
