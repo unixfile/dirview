@@ -29,6 +29,12 @@
 	// leet. The stylesheet hides the frame; the palette still reaches it.
 	const modeKey = "mode";
 	const leet = () => document.documentElement.classList.contains("leet");
+	// atFoot tells whether the search row stands at the window's foot, as
+	// leet mode puts it outside column view; the stylesheet says so.
+	const atFoot = () => {
+		const row = document.querySelector("div.search");
+		return !!row && getComputedStyle(row).getPropertyValue("--foot").trim() === "1";
+	};
 	const setLeet = (on) => {
 		document.documentElement.classList.toggle("leet", on);
 		dispatchEvent(new Event("resize"));
@@ -36,9 +42,15 @@
 	try {
 		document.documentElement.classList.toggle("leet", localStorage.getItem(modeKey) === "leet");
 	} catch {}
+	// After a switch the stop button may come up under the pointer, so it
+	// takes no click for a second.
+	let switchTimer = null;
 	const toggleMode = () => {
 		const on = !leet();
 		setLeet(on);
+		document.documentElement.classList.add("switched");
+		clearTimeout(switchTimer);
+		switchTimer = setTimeout(() => document.documentElement.classList.remove("switched"), 1000);
 		try {
 			if (on) localStorage.setItem(modeKey, "leet");
 			else localStorage.removeItem(modeKey);
@@ -718,7 +730,8 @@
 	// The controls fade while none is needed: the box, copy and share, raw,
 	// the stop button and a code page's views. They show while the page's
 	// first line sits below the search row, since faded controls there
-	// leave gaps in the header. They show while the query has a character,
+	// leave gaps in the header; with the row at the window's foot, while
+	// the page sits at its top. They show while the query has a character,
 	// while keyboard focus is on one of them or a crumb, and after the page
 	// scrolls up, by wheel, finger or key. A mouse that moves does not show
 	// them, so a page read with the mouse on it stays text only. Shown, they fade only 2 s after the last of these
@@ -731,6 +744,7 @@
 	// the left counts as a scroll up.
 	const atTop = () => {
 		if (columnar()) return strip().scrollLeft < 1;
+		if (atFoot()) return scrollY < 1;
 		const m = document.querySelector("main");
 		const row = document.querySelector("div.search");
 		return !m || m.getBoundingClientRect().top >= (row ? row.getBoundingClientRect().bottom : 0);
@@ -1084,8 +1098,14 @@
 			li.textContent = "no command matches";
 			rows.push(li);
 		}
+		// At the window's foot the list grows up from the box, so the best
+		// match sits next to it and Up walks away from it.
+		const foot = atFoot();
+		if (foot) rows.reverse();
+		const best = foot ? rows[rows.length - 1] : rows[0];
 		ul.replaceChildren(...rows);
-		select(cmdOf.has(rows[0]) ? rows[0] : null);
+		if (foot) ul.scrollTop = ul.scrollHeight;
+		select(cmdOf.has(best) ? best : null);
 	};
 	const hidePalette = () => {
 		const ul = document.querySelector("ul.palette");
@@ -1259,6 +1279,11 @@
 		const view = document.querySelector("div.view");
 		const root = document.documentElement.style;
 		root.setProperty("--search-h", (row ? row.offsetHeight : 0) + "px");
+		// Leet mode's search row stands at the window's foot, fixed, so it
+		// takes the body's column from here.
+		const bs = getComputedStyle(document.body), br = document.body.getBoundingClientRect();
+		root.setProperty("--col-l", br.left + parseFloat(bs.paddingLeft) + "px");
+		root.setProperty("--col-w", br.width - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight) + "px");
 		root.setProperty("--view-h", (view ? view.offsetHeight : 0) + "px");
 		// A column's height caps an image's in column view; the search
 		// row there stands at main's left edge, under the header's foot.

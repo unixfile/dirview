@@ -414,6 +414,53 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     assert page.inner_text("button.switch") == "leet"
 
 
+# In leet mode the box stands at the window's foot, with noob under it,
+# and the palette grows up from it: the best match sits next to the box
+# and Up walks away from it. The box shows while the page is at its top.
+def test_leet_mode_puts_the_box_at_the_foot(servers, page):
+    url = hist_repo(servers("default"), "foot")
+    page.goto(url + "a.md", wait_until="load")
+    page.evaluate("""localStorage.setItem("mode", "leet")""")
+    page.reload(wait_until="load")
+    got = page.evaluate(
+        """(() => {
+            const box = document.querySelector("input.search").getBoundingClientRect();
+            const noob = document.querySelector("button.switch").getBoundingClientRect();
+            return { foot: innerHeight - box.bottom, under: noob.top >= box.bottom };
+        })()"""
+    )
+    assert 0 <= got["foot"] < 120 and got["under"], got
+    page.click("input.search")
+    page.keyboard.type(":")
+    got = page.evaluate(
+        """(() => {
+            const rows = [...document.querySelectorAll("ul.palette li")];
+            const box = document.querySelector("input.search").getBoundingClientRect();
+            const last = rows[rows.length - 1];
+            return { sel: last.classList.contains("sel"), first: rows[0].querySelector(".name").textContent,
+                gap: box.top - last.getBoundingClientRect().bottom };
+        })()"""
+    )
+    assert got["sel"] and got["first"] != "versions" and 0 <= got["gap"] < 20, got
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(2500)
+    assert page.evaluate("""!document.documentElement.classList.contains("calm")""")
+
+
+# After a switch of mode the stop button may come up under the pointer,
+# so it takes no click for a second.
+def test_a_switch_disarms_the_stop_button_for_a_second(servers, page):
+    url = hist_repo(servers("default"), "disarm")
+    page.goto(url + "a.md", wait_until="load")
+    page.evaluate("""localStorage.setItem("mode", "leet")""")
+    page.reload(wait_until="load")
+    page.click("button.switch")
+    take = """getComputedStyle(document.querySelector("header form")).pointerEvents"""
+    assert page.evaluate(take) == "none"
+    page.wait_for_timeout(1200)
+    assert page.evaluate(take) != "none"
+
+
 # Buttons outside the palette are drawn as the menus are: mono text at
 # the menus' size, with no border. The box keeps its border.
 def test_buttons_are_drawn_like_the_menus(servers, page):
