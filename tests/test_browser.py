@@ -968,7 +968,8 @@ def test_the_palette_turns_columns_on(servers, wide):
 
 
 # Column view moves the header into main; leet mode hides it there too,
-# crumbs and Delete lock with it. The build stamp of --debug stays.
+# crumbs and Delete lock with it. The build stamp of --debug and the bug
+# button stay.
 def test_leet_mode_hides_the_header_in_column_view(servers, wide):
     url = long_doc(servers("default"), "cols-leet")
     wide.goto(url + "README.md", wait_until="load")
@@ -993,3 +994,13 @@ def test_leet_mode_hides_the_header_in_column_view(servers, wide):
         })()"""
     )
     assert shown
+    # They run with --no-bug too, so the bug button is put in place.
+    assert wide.evaluate(
+        """(() => {
+            const p = document.createElement("p");
+            p.className = "bug";
+            p.innerHTML = '<button class="bug">bug</button>';
+            document.body.append(p);
+            return p.firstChild.offsetParent !== null;
+        })()"""
+    )
