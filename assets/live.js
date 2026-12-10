@@ -1933,7 +1933,7 @@
 	// range in the address copy alone, and a doc copies its Markdown, from
 	// ?raw. It copies through the clipboard API where the origin is
 	// secure, else through a selection, which works on any origin. Its
-	// glyph says how it went: a tick or a cross, then the copy glyph again.
+	// word says how it went, copied or failed, then copy again.
 	const pageText = () => {
 		const main = document.querySelector("main");
 		if (!main) return "";
@@ -1976,15 +1976,15 @@
 	};
 	document.addEventListener("pointerover", approach);
 	document.addEventListener("focusin", approach);
-	// clip writes text to the clipboard for the button btn, whose glyph
+	// clip writes text to the clipboard for the button btn, whose word
 	// then says how it went and comes back after a moment.
 	const clip = (btn, text) => {
-		const glyph = btn.textContent, title = btn.title;
+		const word = btn.textContent, title = btn.title;
 		const done = (ok) => {
-			btn.textContent = ok ? "✓" : "✗";
+			btn.textContent = ok ? "copied" : "failed";
 			btn.title = ok ? "copied" : "copy failed";
 			setTimeout(() => {
-				btn.textContent = glyph;
+				btn.textContent = word;
 				btn.title = title;
 			}, 1500);
 			hold();

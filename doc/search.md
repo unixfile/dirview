@@ -45,13 +45,13 @@ Kill server and Delete lock take a second Enter. Files and directories are not c
 
 ## Leet mode
 
-`leet` beside the box, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, copy and share, a code page's views, a listing's commands, the version line and the bug button. Each stays in the command list. `noob` at the box's right end, or `:noob`, brings them back. The browser keeps the choice for every page of the server, as it keeps the colour mode. A page without a box shows in full.
+`leet` above the box's right end, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, copy and share, a code page's views, a listing's commands, the version line and the bug button. Each stays in the command list. `noob`, in the same place, or `:noob`, brings them back. The browser keeps the choice for every page of the server, as it keeps the colour mode. A page without a box shows in full.
 
 ## Copy buttons
 
-Beside the box, ⧉ copies the page's text: what lies below the box, without drvu's own lines and links or line numbers. A code page copies as its file and a listing as its names. A doc copies its Markdown, and lines a range marks, eg `#L3-L26`, copy alone. What a search hides stays out.
+In the row above the box, copy copies the page's text: what lies below the box, without drvu's own lines and links or line numbers. A code page copies as its file and a listing as its names. A doc copies its Markdown, and lines a range marks, eg `#L3-L26`, copy alone. What a search hides stays out.
 
-Beside it, ⤴ copies a link to what is selected:
+Beside it, share copies a link to what is selected:
 
 - selected or marked lines on a code page, pinned to the commit when the file is clean, eg `@261024.22/server.go#L10-L12`
 - other selected text, as a link that scrolls to it and marks it, `#:~:text=`
@@ -61,9 +61,9 @@ The link carries the page's own address, so a share's link opens on other machin
 
 ## When controls show
 
-The search row, box and buttons alike, sticks to the top of the window as the page scrolls. All three stay at hand while reading, and a jump to a line stops below the row and a code page's views.
+The search row, the box and the tools above it alike, sticks to the top of the window as the page scrolls. They stay at hand while reading, and a jump to a line stops below the row and a code page's views.
 
-The box, its buttons, the tools above it, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
+The box, the tools above it, the stop button and a code page's views fade while nothing needs them, and keep their space. The search row then lets the text scroll through it. The crumbs, the header's status and the bug button stay.
 
 They show while the page sits at its top, since the gaps they leave there look odd. In column view the top is the left end, and a scroll to the left counts as a scroll up. Once the first line scrolls under the search row, they show only:
 

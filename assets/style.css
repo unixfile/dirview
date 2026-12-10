@@ -158,11 +158,11 @@ header nav > *, .seg { display: inline-block; max-width: 100%; overflow-wrap: an
 header > span, span.menus { display: inline-flex; gap: 1em; align-items: baseline; flex: none; }
 header > span { margin-left: auto; }
 header > span.menus + span { margin-left: 0; }
-/* The tools, the page's views, its pdf, column view and the colour
-   mode, have a line of their own right above the search box, at its
-   right end, and belong to the search row: they stay at hand as it
-   follows the page down, and fade with it. A page with no search box
-   keeps them in its header. */
+/* The tools, the page's views, its pdf, column view, copy, share, the
+   colour mode and leet, have a line of their own right above the search
+   box, at its right end, and belong to the search row: they stay at
+   hand as it follows the page down, and fade with it. A page with no
+   search box keeps the menus in its header. */
 div.search { flex-wrap: wrap; row-gap: 0.3em; }
 div.search > span.menus { flex: 1 0 100%; justify-content: flex-end; }
 header form { display: inline; }
@@ -212,7 +212,7 @@ span.menus button.columns:hover { color: var(--text); }
 /* Buttons are drawn as the pdf and colour menus are: small mono text in
    the muted colour, no border, the text colour on hover. Kill server
    keeps the danger colour. The frame around the content stays small. */
-header button, table.locks button, span.tools button {
+header button, table.locks button, span.menus > button {
   all: unset;
   font-family: "Iosevka", "Iosevka web", monospace;
   font-variant-ligatures: none;
@@ -221,8 +221,8 @@ header button, table.locks button, span.tools button {
   cursor: pointer;
   white-space: nowrap;
 }
-header button:hover, table.locks button:hover, span.tools button:hover { color: var(--text); }
-header button:focus-visible, table.locks button:focus-visible, span.tools button:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+header button:hover, table.locks button:hover, span.menus > button:hover { color: var(--text); }
+header button:focus-visible, table.locks button:focus-visible, span.menus > button:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 /* The bug button is flat, as on printed paper: one border, square
    corners, no bevel. */
 p.bug button.bug {
@@ -465,9 +465,8 @@ table.locks form { display: inline; }
    and fades to none in 3 s, so the eye finds where the change landed. */
 main > .changed { animation: changed 3s ease-in; }
 @keyframes changed { from { background-color: var(--target); } to { background-color: transparent; } }
-/* The search box has a row of its own under the header and leaves the
-   row's right end to copy, share and the switch between leet and noob.
-   The box is flat, as on printed paper: one border in the text's colour,
+/* The search box has a row of its own under the header and spans it,
+   under the tools. The box is flat, as on printed paper: one border in the text's colour,
    square corners, the page's colour inside. The box holds the keyboard
    on every page, so focus changes nothing. */
 div.search {
@@ -511,16 +510,15 @@ input.search {
   padding: 0.15em 0.4em;
 }
 input.search:focus { outline: none; }
-span.tools { display: flex; gap: 1em; flex: none; align-items: center; }
 /* The switch names the mode it leads to. */
 button.switch > span.noob, :root.leet button.switch > span.leet { display: none; }
 :root.leet button.switch > span.noob { display: inline; }
-/* Leet mode keeps the content and the box, with noob at its right end.
+/* Leet mode keeps the content and the box, with noob above its right end.
    The rest of the frame is hidden and reached through the palette. The
    timeline line shows while the palette has it open. A page with no box
    stays as in noob mode. */
 :root.leet body:has(> div.search) > :is(p.built, header, p.bug),
-:root.leet div.search > span.menus, :root.leet span.tools > :is(button.copy, button.share),
+:root.leet div.search > span.menus > :not(button.switch),
 :root.leet body:has(> div.search) :is(div.view, a.now, main li.cmds, main li.flags, details.latest:not([open])) { display: none; }
 :root.leet div.search { margin-top: 0; }
 /* Controls not needed fade out and keep their space, so the header holds
@@ -529,12 +527,12 @@ button.switch > span.noob, :root.leet button.switch > span.leet { display: none;
    control takes no pointer, so nothing presses it unseen. The box keeps
    the keyboard. The sticky rows turn clear too, so text scrolls through
    them unhidden. */
-input.search, span.tools, span.menus > *, header form, div.view > * { transition: opacity 0.3s; }
+input.search, span.menus > *, header form, div.view > * { transition: opacity 0.3s; }
 div.search, div.view { transition: background-color 0.3s; }
-html.calm :is(input.search, span.tools, span.menus > *, header form, div.view > *) { opacity: 0; pointer-events: none; }
+html.calm :is(input.search, span.menus > *, header form, div.view > *) { opacity: 0; pointer-events: none; }
 html.calm :is(div.search, div.view) { background-color: transparent; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  input.search, span.tools, span.menus > *, header form, div.view > *, div.search, div.view { transition: none; }
+  input.search, span.menus > *, header form, div.view > *, div.search, div.view { transition: none; }
 }
 /* While the copy button reads the page's text, the program's own lines and links
    leave the layout, so only the page's content is copied: a listing's

@@ -378,11 +378,11 @@ def test_the_palette_opens_the_versions(servers, page):
 
 
 LEET_SHOWN = """[...document.querySelectorAll(
-    "header, div.search > span.menus, button.copy, button.share, button.switch, details.latest, input.search, main")]
+    "header, details.theme, button.copy, button.share, button.switch, details.latest, input.search, main")]
     .map((el) => [el.matches("main, input.search, header") ? el.localName : el.className, el.offsetParent !== null || el.localName === "main"])"""
 
 
-# Leet mode keeps the content and the box, with noob at its right end;
+# Leet mode keeps the content and the box, with noob above its right end;
 # the rest of the frame hides and stays in the palette. The mode holds
 # across a reload, and noob brings the frame back.
 def test_leet_mode_shows_only_the_palette(servers, page):
@@ -395,7 +395,7 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     page.keyboard.press("Enter")
     page.reload(wait_until="load")
     got = dict(page.evaluate(LEET_SHOWN))
-    assert got == {"header": False, "menus": False, "copy": False, "share": False, "switch": True,
+    assert got == {"header": False, "theme": False, "copy": False, "share": False, "switch": True,
         "own latest": False, "input": True, "main": True}, got
     assert page.inner_text("button.switch") == "noob"
     page.click("input.search")
