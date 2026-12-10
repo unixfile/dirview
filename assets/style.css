@@ -126,7 +126,9 @@ p.own.alert + * { margin-top: 0; }
 /* Page chrome, code, tables, listings */
 /* raw and the stop button keep one place, top right: long crumbs wrap in
    their own column. Only a phone, too narrow for both, drops the buttons
-   to a line of their own, still at the right. */
+   to a line of their own, still at the right. No rule ends the header:
+   it and the search row are one frame, and the version line's rule or
+   the box marks where the content starts. */
 header {
   display: flex;
   justify-content: space-between;
@@ -135,11 +137,12 @@ header {
   text-align: left;
   hyphens: none;
   font-size: 0.8em;
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 0.6em;
   margin-bottom: 1.5em;
 }
 header nav { flex: 1 1 auto; min-width: 0; }
+/* The crumbs and the status are as small as the menus and buttons, so
+   the frame around the content stays small. */
+header nav, header .age { font-size: max(0.625em, 11px); }
 /* The build stamp sits above the header, small and faint, so a glance
    tells which build served the page. */
 p.built { font-size: 0.45em; color: var(--faint); margin: -1.6em 0 0.6em; text-align: left; }
