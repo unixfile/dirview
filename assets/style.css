@@ -206,9 +206,23 @@ span.menus > a:hover { color: var(--text); }
 span.menus button.columns { all: unset; cursor: pointer; white-space: nowrap; color: var(--muted); font-size: max(0.625em, 11px); }
 span.menus button.columns:hover { color: var(--text); }
 :root.columns span.menus button.columns { color: var(--page); background: var(--text); margin: 0 -0.4em; padding: 0 0.4em; }
-/* Buttons are flat, as on printed paper: one border in the text's
-   colour, square corners, no bevel. */
-header button, table.locks button, p.bug button.bug {
+/* Buttons are drawn as the pdf and colour menus are: small mono text in
+   the muted colour, no border, the text colour on hover. Kill server
+   keeps the danger colour. The frame around the content stays small. */
+header button, table.locks button, span.tools button {
+  all: unset;
+  font-family: "Iosevka", "Iosevka web", monospace;
+  font-variant-ligatures: none;
+  font-size: max(0.625em, 11px);
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+header button:hover, table.locks button:hover, span.tools button:hover { color: var(--text); }
+header button:focus-visible, table.locks button:focus-visible, span.tools button:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+/* The bug button is flat, as on printed paper: one border, square
+   corners, no bevel. */
+p.bug button.bug {
   font: inherit;
   color: inherit;
   background: var(--page);
@@ -409,7 +423,7 @@ p.reading::after { content: "..."; display: inline-block; vertical-align: bottom
 ul.listing .desc { color: var(--muted); font-size: 0.8em; margin-left: 1em; }
 header .age { color: var(--muted); }
 /* Kill server reaches every tree, so it alone wears the danger colour. */
-header button.kill { background: var(--danger); border-color: var(--danger); color: var(--page); }
+header button.kill { color: var(--danger); }
 p.own { font-size: 0.8em; text-align: left; hyphens: none; }
 p.own code { font-size: inherit; }
 h2.own { font-size: 0.8em; font-weight: normal; color: var(--muted); margin-top: 2.5em; }
@@ -449,10 +463,10 @@ table.locks form { display: inline; }
 main > .changed { animation: changed 3s ease-in; }
 @keyframes changed { from { background-color: var(--target); } to { background-color: transparent; } }
 /* The search box has a row of its own under the header and leaves the
-   row's right end to the button that copies the page's text and the one
-   that copies a link. All three are flat, as on printed paper: one
-   border in the text's colour, square corners, the page's colour inside.
-   The box holds the keyboard on every page, so focus changes nothing. */
+   row's right end to copy, share and the switch between leet and noob.
+   The box is flat, as on printed paper: one border in the text's colour,
+   square corners, the page's colour inside. The box holds the keyboard
+   on every page, so focus changes nothing. */
 div.search {
   display: flex;
   gap: 1em;
@@ -483,12 +497,10 @@ ul.palette > li.armed span.what { color: var(--text); }
 ul.palette > li.none { color: var(--muted); cursor: default; }
 /* While the palette is open, its row rises over every other layer. */
 div.search:has(> ul.palette) { z-index: 5; }
-input.search, button.copy, button.share {
+input.search {
   font: inherit;
   border: 1px solid var(--text);
   border-radius: 0;
-}
-input.search {
   flex: 1 1 auto;
   min-width: 0;
   color: inherit;
@@ -496,16 +508,18 @@ input.search {
   padding: 0.15em 0.4em;
 }
 input.search:focus { outline: none; }
-span.tools { display: flex; gap: 1em; flex: none; }
-button.copy, button.share {
-  flex: none;
-  color: inherit;
-  background: var(--page);
-  padding: 0.15em 0.7em;
-  cursor: pointer;
-  white-space: nowrap;
-}
-button.copy:focus-visible, button.share:focus-visible { outline: none; }
+span.tools { display: flex; gap: 1em; flex: none; align-items: center; }
+/* The switch names the mode it leads to. */
+button.switch > span.noob, :root.leet button.switch > span.leet { display: none; }
+:root.leet button.switch > span.noob { display: inline; }
+/* Leet mode keeps the content and the box, with noob at its right end.
+   The rest of the frame is hidden and reached through the palette. The
+   timeline line shows while the palette has it open. A page with no box
+   stays as in noob mode. */
+:root.leet body:has(> div.search) > :is(p.built, header, p.bug),
+:root.leet div.search > span.menus, :root.leet span.tools > :is(button.copy, button.share),
+:root.leet body:has(> div.search) :is(div.view, a.now, main li.cmds, main li.flags, details.latest:not([open])) { display: none; }
+:root.leet div.search { margin-top: 0; }
 /* Controls not needed fade out and keep their space, so the header holds
    still: the box, copy and share, raw, the stop button and a code page's
    views. The script marks the page calm; without it they stay. A faded

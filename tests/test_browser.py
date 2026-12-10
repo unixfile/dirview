@@ -377,6 +377,61 @@ def test_the_palette_opens_the_versions(servers, page):
     assert page.evaluate("""[document.querySelector("details.latest").open, !!document.querySelector("ul.palette")]""") == [True, False]
 
 
+LEET_SHOWN = """[...document.querySelectorAll(
+    "header, div.search > span.menus, button.copy, button.share, button.switch, details.latest, input.search, main")]
+    .map((el) => [el.matches("main, input.search, header") ? el.localName : el.className, el.offsetParent !== null || el.localName === "main"])"""
+
+
+# Leet mode keeps the content and the box, with noob at its right end;
+# the rest of the frame hides and stays in the palette. The mode holds
+# across a reload, and noob brings the frame back.
+def test_leet_mode_shows_only_the_palette(servers, page):
+    url = hist_repo(servers("default"), "leet")
+    page.goto(url + "a.md", wait_until="load")
+    assert dict(page.evaluate(LEET_SHOWN))["header"] is True
+    page.click("input.search")
+    page.keyboard.type(":leet")
+    assert palette(page)["sel"] == "leet", palette(page)
+    page.keyboard.press("Enter")
+    page.reload(wait_until="load")
+    got = dict(page.evaluate(LEET_SHOWN))
+    assert got == {"header": False, "menus": False, "copy": False, "share": False, "switch": True,
+        "own latest": False, "input": True, "main": True}, got
+    assert page.inner_text("button.switch") == "noob"
+    page.click("input.search")
+    page.keyboard.type(":")
+    names = [n for n, _ in palette(page)["rows"]]
+    for want in ["noob", "up", "versions", "dark", "copy", "share", "delete lock"]:
+        assert want in names, names
+    assert "leet" not in names, names
+    page.keyboard.type("ver")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("details.latest[open] ol.versions")
+    assert page.evaluate("""document.querySelector("details.latest").offsetParent !== null""")
+    page.keyboard.press("Escape")
+    page.click("button.switch")
+    assert dict(page.evaluate(LEET_SHOWN))["header"] is True
+    assert page.inner_text("button.switch") == "leet"
+
+
+# Buttons outside the palette are drawn as the menus are: mono text at
+# the menus' size, with no border. The box keeps its border.
+def test_buttons_are_drawn_like_the_menus(servers, page):
+    url = hist_repo(servers("default"), "buttons")
+    page.goto(url, wait_until="load")
+    got = page.evaluate(
+        """(() => {
+            const st = (sel) => getComputedStyle(document.querySelector(sel));
+            const menu = st("details.theme > summary");
+            return ["button.copy", "button.share", "button.switch", "header form button"].map((sel) => {
+                const b = st(sel);
+                return [sel, b.fontSize === menu.fontSize, b.fontFamily.includes("Iosevka"), b.borderTopStyle];
+            }).concat([["input.search", st("input.search").borderTopStyle]]);
+        })()"""
+    )
+    assert got == [[sel, True, True, "none"] for sel in ["button.copy", "button.share", "button.switch", "header form button"]] + [["input.search", "solid"]], got
+
+
 # The menu of versions drops over a code page's view links: each row is
 # what a click on it reaches, the second included, which the sticky row
 # of links once covered.

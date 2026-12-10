@@ -24,16 +24,38 @@
 	try {
 		document.documentElement.classList.toggle("columns", localStorage.getItem(colsKey) === "on");
 	} catch {}
+	// Leet mode shows only the content and the box; noob, the default,
+	// shows the rest. It is kept the same way, on the root as the class
+	// leet. The stylesheet hides the frame; the palette still reaches it.
+	const modeKey = "mode";
+	const leet = () => document.documentElement.classList.contains("leet");
+	const setLeet = (on) => {
+		document.documentElement.classList.toggle("leet", on);
+		dispatchEvent(new Event("resize"));
+	};
+	try {
+		document.documentElement.classList.toggle("leet", localStorage.getItem(modeKey) === "leet");
+	} catch {}
+	const toggleMode = () => {
+		const on = !leet();
+		setLeet(on);
+		try {
+			if (on) localStorage.setItem(modeKey, "leet");
+			else localStorage.removeItem(modeKey);
+		} catch {}
+	};
 	// Another tab of this server follows the choice.
 	addEventListener("storage", (e) => {
 		if (e.key === themeKey) theme(e.newValue);
 		if (e.key === colsKey) setColumns(e.newValue === "on");
+		if (e.key === modeKey) setLeet(e.newValue === "leet");
 	});
 	document.addEventListener("click", (e) => {
 		// A click outside an open menu of the header closes it, and so
 		// does a page chosen in the pdf menu.
 		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .pdf)[open]"))
 			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .pdf)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
+		if (e.target.closest && e.target.closest("button.switch")) return toggleMode();
 		const b = e.target.closest && e.target.closest("details.theme button");
 		if (!b) return;
 		// The menu closes on a choice, and its line names the new mode.
@@ -955,10 +977,12 @@
 	// and sorts or a code page's views, then those every page has. What
 	// follows the colon filters the list, by the start of a command's
 	// name, then anywhere in it, then by its letters in order, so -t finds
-	// ls -lt, then in what it does. Each command is a
-	// link or button on the page, which the palette clicks, so it offers
-	// nothing the page lacks. A command that stops or deletes something
-	// asks for a second Enter. Files stay out: search finds those.
+	// ls -lt, then in what it does. The palette is the page's commands;
+	// menus, buttons and links are shortcuts to some of them. Most
+	// commands click their shortcut, which stays in the page in leet mode,
+	// hidden; a command with run needs none. A command that stops or
+	// deletes something asks for a second Enter. Files stay out: search
+	// finds those.
 	const sortWhat = { "": "details by name", r: "details by name, reversed", S: "details, largest first", rS: "details, smallest first",
 		t: "details, newest first", rt: "details, oldest first" };
 	const viewWhat = { flat: "the code", scopes: "the code with its scopes", tree: "the syntax tree", raw: "the file as it is on disk",
@@ -972,6 +996,12 @@
 			if (!el || names.has(name)) return;
 			names.add(name);
 			out.push({ name, what, el, danger: !!danger, href });
+		};
+		// A command of the palette's own runs run.
+		const own = (name, what, run) => {
+			if (names.has(name)) return;
+			names.add(name);
+			out.push({ name, what, run, danger: false });
 		};
 		const text = (el) => el.textContent.trim();
 		for (const a of document.querySelectorAll("main li.cmds a")) add(text(a), a.matches(".history") ? "history" : text(a) === "ls" ? "names" : "details", a);
@@ -996,6 +1026,8 @@
 		if (crumbs.length && crumbs[0].getAttribute("href") === "/") add("index", "the served trees", crumbs[0]);
 		for (const b of document.querySelectorAll("details.theme button")) add(b.dataset.theme, b.title, b);
 		for (const a of document.querySelectorAll("details.pdf a")) add("pdf " + text(a), "save this page as PDF, " + a.title, a);
+		if (leet()) own("noob", "show the page's frame again", toggleMode);
+		else own("leet", "show only the content and the box", toggleMode);
 		add("copy", "copy the page's text", document.querySelector("button.copy"));
 		add("share", "copy a link to what is selected, or to the page", document.querySelector("button.share"));
 		const bug = document.querySelector("button.bug");
@@ -1073,7 +1105,8 @@
 			return;
 		}
 		clearSearch();
-		if (c.href) location.href = c.href;
+		if (c.run) c.run();
+		else if (c.href) location.href = c.href;
 		else c.el.click();
 	};
 	// The pointer runs a row too. Pressing it keeps focus in the box.
