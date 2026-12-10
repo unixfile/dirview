@@ -965,3 +965,19 @@ def test_the_palette_turns_columns_on(servers, wide):
     assert palette(wide)["sel"] == "columns", palette(wide)
     wide.keyboard.press("Enter")
     assert wide.evaluate(COLUMNS)["on"]
+
+
+# Column view moves the header into main; leet mode hides it there too,
+# crumbs and Delete lock with it.
+def test_leet_mode_hides_the_header_in_column_view(servers, wide):
+    url = long_doc(servers("default"), "cols-leet")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.evaluate("""localStorage.setItem("columns", "on"); localStorage.setItem("mode", "leet")""")
+    wide.reload(wait_until="load")
+    assert wide.evaluate(COLUMNS)["on"]
+    got = wide.evaluate(
+        """[...document.querySelectorAll("header, header nav a, header form button, p.built")]
+            .map((el) => [el.localName, !!el.closest("main"), el.offsetParent !== null])"""
+    )
+    assert got and all(not shown for _, _, shown in got), got
+    assert any(inside for _, inside, _ in got), got

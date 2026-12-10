@@ -516,10 +516,10 @@ button.switch > span.noob, :root.leet button.switch > span.leet { display: none;
 /* Leet mode keeps the content and the box, with noob above its right end.
    The rest of the frame is hidden and reached through the palette. The
    timeline line shows while the palette has it open. A page with no box
-   stays as in noob mode. */
-:root.leet body:has(> div.search) > :is(p.built, header, p.bug),
+   stays as in noob mode. Column view moves the build stamp and the
+   header into main, so they hide wherever they stand. */
 :root.leet div.search > span.menus > :not(button.switch),
-:root.leet body:has(> div.search) :is(div.view, a.now, main li.cmds, main li.flags, details.latest:not([open])) { display: none; }
+:root.leet body:has(div.search) :is(p.built, header, p.bug, div.view, a.now, main li.cmds, main li.flags, details.latest:not([open])) { display: none; }
 :root.leet div.search { margin-top: 0; }
 /* Controls not needed fade out and keep their space, so the header holds
    still: the box, copy and share, raw, the stop button and a code page's
