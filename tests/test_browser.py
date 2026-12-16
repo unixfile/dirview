@@ -787,9 +787,9 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
 
 
-# A listing of short names takes columns 16em of the header's type wide;
-# neither its names nor its views row set the width. Its header and tools
-# keep the width they have in one column.
+# A listing of short names takes columns as narrow as its names; the
+# views row does not set the width. Its header and tools keep the width
+# they have in one column.
 def test_a_listing_s_columns_fit_its_names(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-short"
@@ -807,7 +807,7 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
             em: parseFloat(getComputedStyle(row).fontSize), headerLeft: document.querySelector("header").getBoundingClientRect().left,
             mainLeft: document.querySelector("main").getBoundingClientRect().left, toolsFit: tools.scrollWidth <= tools.clientWidth };
     })()""")
-    assert got["widest"] < got["width"] and got["width"] == pytest.approx(16 * got["em"], abs=2), got
+    assert got["widest"] <= got["width"] < got["widest"] + 4, got
     assert got["header"] == pytest.approx(one, abs=ROUNDING) and got["search"] == pytest.approx(one, abs=ROUNDING), (got, one)
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["toolsFit"], got
 

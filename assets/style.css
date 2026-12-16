@@ -655,8 +655,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    scaling. Only a file whose lines all fit takes the view, so none
    wraps. Its view links head the first column under the header.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   but no narrower than 16em of the header's type, and its type is the
-   page's. Its head heads the first column, as a doc's does, at the
+   and its type is the page's. Its head heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
    search hides the columns it stands above its results. The strip
    spans the window, and is no wider than the columns the listing

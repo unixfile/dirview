@@ -1293,7 +1293,7 @@
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
 	// A listing's column is as wide as its widest entry, up to the page's
-	// measure, and no narrower than 16em of the header's type.
+	// measure.
 	// Its strip spans the window rather than the body, whose width is the
 	// page's. Its head, the masthead, the timeline line, the views row and
 	// the search row, keeps the page's width, measured into --page-w, as in
@@ -1329,9 +1329,7 @@
 			m.style.columns = "auto";
 			listing.style.width = "max-content";
 			for (const li of rows) li.style.display = "none";
-			const head = document.querySelector("header");
-			const floor = head ? 16 * parseFloat(getComputedStyle(head).fontSize) : 0;
-			const widest = Math.max(listing.getBoundingClientRect().width, floor);
+			const widest = listing.getBoundingClientRect().width;
 			for (const el of [m, listing, ...rows]) {
 				el.style.removeProperty(el === m ? "columns" : el === listing ? "width" : "display");
 				if (!el.style.length) el.removeAttribute("style");
