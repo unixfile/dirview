@@ -888,7 +888,9 @@ def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):
 # line, its type smaller so two fit, down to the code's 11px floor; in a
 # window too narrow for two at that floor it keeps one column, as without
 # the view, and takes two again once the window is wide enough. Its head
-# keeps the width a page whose lines fit 99 columns gives it.
+# keeps the width a page whose lines fit 99 columns gives it. A short
+# file that shows whole at the code's own size keeps that size, as bug
+# 23 found it did not.
 def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-longest"
@@ -896,6 +898,7 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     (tree / "long.go").write_text("".join(f"// {n:04} " + "x" * 131 + "\n" for n in range(600)))
     (tree / "longer.go").write_text("".join(f"// {n:04} " + "x" * 191 + "\n" for n in range(600)))
     (tree / "fit.go").write_text("".join(f"// {n:04} " + "x" * 91 + "\n" for n in range(600)))
+    (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 191 + "\n" for n in range(29)))
     url = server.origin.replace(".2:", ".1:") + "/tree/cols-longest/"
     state = """(() => {
         const l = document.getElementById("L1"), pre = document.querySelector("div.code pre");
@@ -913,6 +916,10 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") > long_head[0] + 20, long_head
     wide.goto(url + "fit.go", wait_until="load")
     assert wide.evaluate(head) == pytest.approx(long_head, abs=ROUNDING), long_head
+    own = wide.evaluate(state)["size"]
+    wide.goto(url + "short.go", wait_until="load")
+    got = wide.evaluate(state)
+    assert got["cols"] and got["rows"] == 1 and got["size"] == pytest.approx(own, abs=0.01), (own, got)
     wide.goto(url + "long.go", wait_until="load")
     wide.set_viewport_size({"width": 1280, "height": 1200})
     wide.wait_for_timeout(300)

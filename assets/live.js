@@ -31,7 +31,8 @@
 	// 11px floor. In a window too narrow for two columns at that floor it
 	// keeps one column as without the view, so it has the class cols only
 	// while two fit: one column of it would be the page itself at a
-	// smaller type. A page of 104 cells keeps the view in any window, one
+	// smaller type. A file that shows whole at the code's own size keeps
+	// that size. A page of 104 cells keeps the view in any window, one
 	// column wide where two do not fit, since its type need not shrink.
 	// sizeCode sets both and reports whether the class changed.
 	const wideCode = () => !!document.body && Number(document.body.dataset.cells) > 104;
@@ -45,7 +46,13 @@
 		const m = b.querySelector(":scope > main");
 		if (m && document.documentElement.classList.contains("columns")) {
 			const cells = Number(b.dataset.cells), em = parseFloat(getComputedStyle(b).fontSize);
-			const px = (2 * parseFloat(getComputedStyle(m).columnWidth)) / cells;
+			for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
+			const cw = parseFloat(getComputedStyle(m).columnWidth);
+			const px = (2 * cw) / cells;
+			// A file whose code shows whole at its own size, in the columns
+			// the window holds, keeps that size: smaller type would gain no
+			// column it needs.
+			if (cw <= b.clientWidth - 4 * em && m.scrollWidth <= m.clientWidth + 1) return !was;
 			// Two columns and three gaps of 2em, between them and at each
 			// side, as fit counts them, less a pixel for rounding.
 			const most = (b.clientWidth - 6 * em - 1) / cells;
