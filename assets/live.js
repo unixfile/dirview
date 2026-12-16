@@ -1308,8 +1308,8 @@
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
 	// A listing's column is as wide as its widest entry, up to the page's
-	// measure, and its strip spans the window rather than the body, which
-	// keeps the page's width for the header. Its strip is then cut to the
+	// measure, and its strip spans the window rather than the body, whose
+	// width is the page's. Its strip is then cut to the
 	// columns the entries fill, so a short listing does not sit at the
 	// left of a wide empty strip.
 	const fit = () => {
@@ -1376,7 +1376,8 @@
 	// head the first column, so they move into main and scroll away with
 	// it; out of it, and while the page prints, they go back above the
 	// search row. The stylesheet hides them until they are in place. A
-	// listing's columns are too narrow for them, so there they stay.
+	// listing's stay above its columns, at the first column's width or
+	// wider, since a column a short name wide is too narrow for them.
 	// printing is set from beforeprint to afterprint, since a print gets
 	// the page and not the columns.
 	let masthead = [];

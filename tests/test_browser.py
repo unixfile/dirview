@@ -632,7 +632,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
 
 # A listing reads in columns as ls sets them: each as wide as its widest
 # entry, its header and search row over the first column at its left
-# edge, as a doc's header is, and the strip below them across the window. Down walks the entries down a
+# edge and width, as a doc's header is, and the strip below them across the window. Down walks the entries down a
 # column into the next; Right and Left move the highlight to the entry
 # beside it in the next column or the one before.
 def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
@@ -652,12 +652,14 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
         const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
         return { inMain: !!document.querySelector("main > header"), headerBottom: h.bottom, mainTop: m.getBoundingClientRect().top,
             headerLeft: h.left, searchLeft: document.querySelector("div.search").getBoundingClientRect().left, mainLeft: m.getBoundingClientRect().left,
+            headerWidth: h.width, searchWidth: document.querySelector("div.search").getBoundingClientRect().width,
             width: parseFloat(cs.columnWidth), widest: Math.max(...names), strip: m.clientWidth, window: innerWidth,
             pageScrolls: document.scrollingElement.scrollHeight > innerHeight };
     })()""")
     assert not got["inMain"] and got["headerBottom"] < got["mainTop"], got
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["searchLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING), got
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
+    assert got["headerWidth"] == pytest.approx(got["width"], abs=ROUNDING) and got["searchWidth"] == pytest.approx(got["width"], abs=ROUNDING), got
     assert got["strip"] > got["window"] / 2 and not got["pageScrolls"], got
     wide.click("input.search")
     at = lambda: wide.evaluate("""(() => { const r = document.querySelector("a.sel").getBoundingClientRect(); return [r.left, r.top, document.querySelector("a.sel").textContent]; })()""")
@@ -682,7 +684,9 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
 
 
 # A listing of short names takes columns as wide as its names, not as its
-# commands row, which wraps in its column.
+# commands row, which wraps in its column. Its header and search row keep
+# a width of their own, 16em of their type, so the tools stay on one line,
+# and start at the first column's left edge.
 def test_a_listing_s_columns_fit_its_names(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-short"
@@ -693,9 +697,15 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
     wide.click("span.menus button.columns")
     got = wide.evaluate("""(() => {
         const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
-        return { width: parseFloat(getComputedStyle(document.querySelector("main")).columnWidth), widest: Math.max(...names) };
+        const row = document.querySelector("div.search"), tools = row.querySelector("span.menus");
+        return { width: parseFloat(getComputedStyle(document.querySelector("main")).columnWidth), widest: Math.max(...names),
+            header: document.querySelector("header").getBoundingClientRect().width, search: row.getBoundingClientRect().width,
+            em: parseFloat(getComputedStyle(row).fontSize), headerLeft: document.querySelector("header").getBoundingClientRect().left,
+            mainLeft: document.querySelector("main").getBoundingClientRect().left, toolsFit: tools.scrollWidth <= tools.clientWidth };
     })()""")
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
+    assert got["header"] == pytest.approx(16 * got["em"], abs=ROUNDING) and got["search"] == pytest.approx(16 * got["em"], abs=ROUNDING), got
+    assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["toolsFit"], got
 
 
 # A code page whose lines all fit 99 columns reads in columns as a doc
