@@ -658,7 +658,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    code size at half the page's scaling, or smaller so that two columns
    fit, down to the code's 11px floor. In a window too narrow for two
    columns at that floor the script takes the class cols away, and the
-   page keeps one column as without the view. Its view links head the first column under the header.
+   page keeps one column as without the view. Its view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
    A listing's columns are as wide as its longest entry, as ls sets them,
    and its type is the page's. Its head heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
@@ -668,6 +668,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    narrower than the head. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --head-w { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
 :root.columns body.cols { --colgap: 2em; height: 100dvh; box-sizing: border-box; margin: 0 auto; padding-top: 2em; padding-bottom: 0.5em;
   display: flex; flex-direction: column; }
@@ -716,6 +717,12 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    head the first column. */
 :root.columns body.code.cols { --measure: calc(var(--code-px, max(58ch / 52, 11px)) * var(--cells, 104) / 2); }
 :root.columns body.code.cols div.code pre { font-size: var(--code-px, max(calc(58ch / 52), 11px)); }
+/* Its head, the build stamp, the header, the search row, the timeline
+   line and the view links, is 58ch of the body's type, a doc's column,
+   whatever the code's column, so every page's head has one width. */
+:root.columns body.code.cols { --head-w: 58ch; }
+:root.columns body.code.cols main > :is(p.built, header, details.latest), :root.columns body.code.cols main div.view { width: var(--head-w); box-sizing: border-box; }
+:root.columns body.code.cols:not(:has(> main[hidden])) > div.search { width: min(var(--head-w), 100vw - 2em); }
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
 /* A listing: the page's type, and a strip the script fits to the
