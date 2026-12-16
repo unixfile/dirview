@@ -508,6 +508,26 @@ def test_leet_mode_hides_an_empty_box(servers, wide):
     assert wide.evaluate(LEET_BOX)["box"] == "1"
 
 
+# In leet mode an empty box's row also gives up its height, so the page
+# leaves no room for a frame it does not show, as bug 24 found it did.
+# A key brings the row back above the content, and the row's height
+# still keeps a jump below it.
+def test_leet_mode_leaves_no_room_for_an_empty_box(servers, wide):
+    url = hist_repo(servers("default"), "leet-room")
+    wide.goto(url + "a.md", wait_until="load")
+    shown = wide.evaluate("""document.querySelector("main").getBoundingClientRect().top""")
+    wide.evaluate("""localStorage.setItem("mode", "leet")""")
+    wide.reload(wait_until="load")
+    room = """(() => ({ main: document.querySelector("main").getBoundingClientRect().top,
+        box: document.querySelector("input.search").getBoundingClientRect().bottom,
+        bar: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--search-h")) }))()"""
+    got = wide.evaluate(room)
+    assert got["main"] < shown - 80 and got["bar"] > 40, (shown, got)
+    wide.keyboard.type("x")
+    got = wide.evaluate(room)
+    assert got["box"] <= got["main"], got
+
+
 # A touch screen has no keys to bring a hidden box back, so in leet mode
 # it keeps the empty box and noob shown.
 def test_leet_mode_keeps_the_box_on_a_touch_screen(servers, browser):

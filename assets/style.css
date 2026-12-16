@@ -553,6 +553,14 @@ html.calm :is(div.search, div.view) { background-color: transparent; pointer-eve
 @media not all and (pointer: coarse) {
   :root.leet div.search:has(> input.search:placeholder-shown) :is(input.search, button.switch) { opacity: 0; pointer-events: none; }
   :root.leet div.search:has(> input.search:placeholder-shown) { background-color: transparent; pointer-events: none; }
+  /* The hidden row also gives up its height, so the content starts where
+     the row stood and a jump stops at the window's top; a key puts the
+     row back. The script measures the row whole, with the class measure,
+     for when it is back. Column view keeps its own place for the box. */
+  :root.leet:not(.columns) div.search:not(.measure):has(> input.search:placeholder-shown),
+  :root.leet body:not(.cols) > div.search:not(.measure):has(> input.search:placeholder-shown) { height: 0; margin-block: 0; padding-block: 0; }
+  :root.leet:not(.columns):has(div.search > input.search:placeholder-shown),
+  :root.leet:has(> body:not(.cols) > div.search > input.search:placeholder-shown) { scroll-padding-top: var(--view-h, 0px); }
 }
 /* While the copy button reads the page's text, the program's own lines and links
    leave the layout, so only the page's content is copied: a listing's

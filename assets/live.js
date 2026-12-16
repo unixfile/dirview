@@ -1321,7 +1321,11 @@
 		const row = document.querySelector("div.search");
 		const view = document.querySelector("div.view");
 		const root = document.documentElement.style;
+		// An empty box in leet mode gives up its row's height; the row is
+		// measured whole, for when a key brings it back.
+		if (row) row.classList.add("measure");
 		root.setProperty("--search-h", (row ? row.offsetHeight : 0) + "px");
+		if (row) row.classList.remove("measure");
 		root.setProperty("--view-h", (view ? view.offsetHeight : 0) + "px");
 		// A column's height caps an image's in column view; the search
 		// row there stands at main's left edge, under the header's foot.
