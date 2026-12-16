@@ -25,7 +25,7 @@ func TestVersion(t *testing.T) {
 	}
 	at := "/@" + star + "/"
 
-	if body := get(h, at+"a/b.go").Body.String(); strings.Contains(body, "package b") || !strings.Contains(body, "<a class=\"own now\" href=\"/a/b.go\">current</a>\n<a class=\"own now\" href=\"/a/b.go?commit="+first+"\">commit</a>\n<details class=\"own latest\" data-timeline=\"/a/b.go?timeline\" data-here=\""+at+"a/b.go\">") ||
+	if body := get(h, at+"a/b.go").Body.String(); strings.Contains(body, "package b") || strings.Contains(body, ">current</a>") || !strings.Contains(body, "\n<a class=\"own now\" href=\"/a/b.go?commit="+first+"\">commit</a>\n<details class=\"own latest\" data-timeline=\"/a/b.go?timeline\" data-here=\""+at+"a/b.go\">") ||
 		!strings.Contains(body, ">"+star+"</span> · <span class=\"subject\"") {
 		t.Errorf("a/b.go as first committed:\n%s", body)
 	}
@@ -130,7 +130,7 @@ func TestVersionOnTheName(t *testing.T) {
 	star := stardatesIn(context.Background(), dir).byHash[first]
 	at := "/notes@" + star + "/"
 	rec := get(h, at+"a/b.go")
-	if body := rec.Body.String(); rec.Code != 200 || !strings.Contains(body, `<a class="own now" href="/notes/a/b.go">current</a>`) || !strings.Contains(body, `data-here="`+at+`a/b.go"`) {
+	if body := rec.Body.String(); rec.Code != 200 || !strings.Contains(body, `data-timeline="/notes/a/b.go?timeline"`) || strings.Contains(body, `>current</a>`) || !strings.Contains(body, `data-here="`+at+`a/b.go"`) {
 		t.Errorf("version on the name: %d\n%s", rec.Code, body)
 	}
 	if rec := get(h, at); rec.Code != 200 || !strings.Contains(rec.Body.String(), `<a href="a/">a/</a>`) {

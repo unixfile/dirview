@@ -375,14 +375,14 @@ ul.decls span.what { color: var(--muted); display: inline-block; min-width: 9ch;
 details.latest { position: relative; margin-bottom: 2em; border-bottom: 1px solid var(--rule); padding-bottom: 0.6em; color: var(--muted); }
 /* The top line keeps the browser's disclosure marker, ▸ closed and ▾
    open, so a line that says only current still shows that it opens.
-   It stays one line beside a version's commit and current: a long
+   It stays one line beside a version's commit link: a long
    subject ends in an ellipsis and shows whole on hover. Its own box
    keeps it clear of those links, and it is not justified. */
 details.latest > summary { cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 details.latest a, details.latest span.subject, details.latest span.state { color: var(--text); }
 details.latest > summary:hover span.state { text-decoration: underline; text-decoration-color: var(--rule); }
-/* On a version, the link to the page as it is sits at the top line's
-   right end, outside the line's one target. */
+/* On a version, the link to the commit sits at the top line's right
+   end, outside the line's one target. */
 a.now { float: right; position: relative; z-index: 1; margin-left: 1em; font-size: max(0.5em, 11px); }
 details.latest > summary:hover span.subject { text-decoration: underline; text-decoration-color: var(--rule); }
 /* The layers, from the page up: a code page's view links 1, this menu 2,

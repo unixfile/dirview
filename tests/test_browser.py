@@ -1193,8 +1193,8 @@ def test_leet_mode_hides_the_header_in_column_view(servers, wide):
     )
 
 
-# A version's top line stays one line beside its commit and current
-# links, however long the subject and narrow the window: not justified,
+# A version's top line stays one line beside its commit link, and no
+# link leads to current outside the menu, however long the subject and narrow the window: not justified,
 # and the subject cut with an ellipsis, so no gap opens after the marker.
 def test_a_version_s_top_line_stays_one_line(browser, tmp_path):
     server = harness.start("default", tmp_path)
@@ -1212,14 +1212,15 @@ def test_a_version_s_top_line_stays_one_line(browser, tmp_path):
         got = page.evaluate("""(() => {
             const s = document.querySelector("details.latest > summary");
             const links = [...document.querySelectorAll("a.now")].map((a) => a.getBoundingClientRect());
+            const words = [...document.querySelectorAll("a.now")].map((a) => a.textContent);
             const r = s.getBoundingClientRect();
             return { align: getComputedStyle(s).textAlign, height: r.height, line: parseFloat(getComputedStyle(s).lineHeight) || r.height,
                 right: r.right, linksLeft: Math.min(...links.map((l) => l.left)), linksTop: Math.min(...links.map((l) => l.top)), top: r.top,
-                cut: s.scrollWidth > s.clientWidth };
+                cut: s.scrollWidth > s.clientWidth, words };
         })()""")
         page.close()
     finally:
         server.stop()
-    assert got["align"] == "left" and got["cut"], got
+    assert got["align"] == "left" and got["cut"] and got["words"] == ["commit"], got
     assert got["height"] < 2 * got["line"], got
     assert got["right"] <= got["linksLeft"] + ROUNDING and abs(got["linksTop"] - got["top"]) < got["height"], got

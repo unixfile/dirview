@@ -50,7 +50,7 @@ func (t *tree) logLine(ctx context.Context, name string, b []byte) string {
 	if t.pageChanged(ctx, name, b) {
 		state = "changed"
 	}
-	return topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "", "")
+	return topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "")
 }
 
 // dirLine is the line at the top of a listing in a repo, or "" when no
@@ -77,7 +77,7 @@ func (t *tree) dirLine(ctx context.Context, name string) string {
 	case changed:
 		state = "changed"
 	}
-	line := topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "", "")
+	line := topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "")
 	if err != nil {
 		line = strings.Replace(line, `<span class="state"`, `<span class="state" data-state="?state"`, 1)
 	}
@@ -110,12 +110,12 @@ func (t *tree) serveState(w http.ResponseWriter, r *http.Request, name string) {
 // base?timeline. On the page as it is, the line says only state, current
 // or changed, since where the reader is matters more than which commit;
 // the commit, by star, its stardate or hash, and subject, is on hover.
-// On a version, the line names the commit by star and subject, and now
-// and show, links outside the line, lead to the page as it is and to the
-// commit's page, which names its full hash. here, when not "", is the URL
+// On a version, the line names the commit by star and subject, and show,
+// a link outside the line, leads to the commit's page, which names its
+// full hash; the menu's first row leads to the page as it is. here, when not "", is the URL
 // of the version shown, which the menu marks. Without the script the
 // menu holds a link to the history.
-func topLine(c *commit, star, state, base, here, now, show string) string {
+func topLine(c *commit, star, state, base, here, show string) string {
 	esc := template.HTMLEscapeString
 	what := star + " · " + subjectOf(c)
 	// The stardate leads, as it does in histories and the version menu.
@@ -127,14 +127,11 @@ func topLine(c *commit, star, state, base, here, now, show string) string {
 	if here != "" {
 		here = " data-here=\"" + esc(here) + "\""
 	}
-	// The links to the page as it is and to the commit float right,
-	// before the line, so they stay out of the line's one target.
+	// The link to the commit floats right, before the line, so it stays
+	// out of the line's one target.
 	out := ""
-	if now != "" {
-		out = fmt.Sprintf("<a class=\"own now\" href=\"%s\">current</a>\n", esc(now))
-	}
 	if show != "" {
-		out += fmt.Sprintf("<a class=\"own now\" href=\"%s\">commit</a>\n", esc(show))
+		out = fmt.Sprintf("<a class=\"own now\" href=\"%s\">commit</a>\n", esc(show))
 	}
 	// The whole line opens the timeline. It starts with version, the
 	// palette's name for it in the singular, in the muted colour; the name timeline
