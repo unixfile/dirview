@@ -415,6 +415,19 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     assert page.inner_text("button.switch") == "leet"
 
 
+# Leet mode keeps a listing's first row, ls, ls -l and <(git log), since
+# it names the view on screen; the sorts of ls -l hide.
+def test_leet_mode_keeps_a_listing_s_views(servers, page):
+    url = hist_repo(servers("default"), "leet-views")
+    page.goto(url + "?details", wait_until="load")
+    page.evaluate("""localStorage.setItem("mode", "leet")""")
+    page.reload(wait_until="load")
+    got = page.evaluate(
+        """["li.cmds", "li.cmds > a.history", "li.flags"].map((s) => document.querySelector("ul.listing " + s).offsetParent !== null)"""
+    )
+    assert got == [True, True, False], got
+
+
 # In leet mode the box stands at the window's foot, with noob under it,
 # and the palette grows up from it: the best match sits next to the box
 # and Up walks away from it. The box shows while the page is at its top.
