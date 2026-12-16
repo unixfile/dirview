@@ -739,6 +739,12 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
             assert top >= tops["headBottom"] - ROUNDING, tops
         else:
             assert top == pytest.approx(tops["mainTop"], abs=4), tops
+    # The gaps let the pointer through to the head's links over them.
+    hits = wide.evaluate("""[...document.querySelectorAll("header a, header form button, li.cmds > *")].map((a) => {
+        const r = a.getBoundingClientRect();
+        return [a.textContent, a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))];
+    })""")
+    assert hits and all(hit for _, hit in hits), hits
     got = wide.evaluate("""(() => {
         const m = document.querySelector("main");
         const cs = getComputedStyle(m);

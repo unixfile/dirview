@@ -729,6 +729,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.dir.cols main ul.listing > li.cmds { width: var(--page-w, 100%); box-sizing: border-box; }
 :root.columns body.dir.cols main > details.latest { break-inside: avoid; break-after: avoid; }
 :root.columns body.dir.cols:not(:has(> main[hidden])) > div.search { width: min(var(--page-w, 100%), 100vw - 2em); }
+/* A gap lies over the head's part in its column, so the pointer passes
+   through it to the head's links. */
+:root.columns body.dir.cols main ul.listing > li.head-gap { pointer-events: none; }
 }
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */
