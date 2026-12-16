@@ -56,7 +56,7 @@ func TestDetailsView(t *testing.T) {
 	h := s.handler()
 	body := get(h, "/a/?details").Body.String()
 	for _, want := range []string{
-		`<li class="cmds"><a href="./">ls</a> <span>ls -l</span></li>`,
+		`<li class="cmds"><a href="./">ls</a> <span data-sorts="St">ls -l</span></li>`,
 		`<li><span class="lead num size"></span> <span class="lead num age"></span> <a href="../?details">../</a></li>`,
 		`<li><span class="lead num size">23</span> <span class="lead num age" title="` + exact(old) + `">3d</span> <a href="b.go">b.go</a></li>`,
 	} {
@@ -123,7 +123,7 @@ func TestDetailsSort(t *testing.T) {
 		"?details=xyz": {"ls -l", `<a href="?details=S">-S</a>`, `<a href="?details=t">-t</a>`, `<a class="on" href="?details=r">-</a>`, []string{"d/", "big", "mid", "small"}, "d/?details"},
 	} {
 		body := get(h, "/s/"+q).Body.String()
-		for _, w := range []string{"<span>" + want.cmd + "</span>", `<a href="./">ls</a>`,
+		for _, w := range []string{`<span data-sorts="St">` + want.cmd + "</span>", `<a href="./">ls</a>`,
 			`<li class="flags"><span class="lead num size">` + want.size + `</span> <span class="lead num age">` + want.age + `</span> <span>` + want.name + `</span></li>`,
 			`<a href="` + want.dirHref + `">d/</a>`} {
 			if !strings.Contains(body, w) {
@@ -155,7 +155,7 @@ func TestDetailsSortOfAVersion(t *testing.T) {
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, `<li class="flags"><span class="lead num size"><a href="?details=S">-S</a></span> <span class="lead num age"></span> <span><a class="on" href="?details=r">-</a></span></li>`) ||
-		!strings.Contains(body, "<span>ls -l</span>") {
+		!strings.Contains(body, `<span data-sorts="S">ls -l</span>`) {
 		t.Errorf("version details sorted by time (%d):\n%s", rec.Code, body)
 	}
 }

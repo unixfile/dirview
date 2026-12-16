@@ -360,6 +360,20 @@ def test_the_palette_sorts_from_the_names_view(servers, page):
     assert page.url == url + "?details=t", page.url
 
 
+# Either view of a listing offers every sort, each also reversed, but not
+# the view on screen.
+def test_the_palette_offers_every_sort_from_either_view(servers, page):
+    url = hist_repo(servers("default"), "every-sort")
+    sorts = ["ls -lS", "ls -lrS", "ls -lt", "ls -lrt", "ls -lr"]
+    for query, want in [("", ["ls -l", *sorts]), ("?details", ["ls", *sorts]), ("?details=t", ["ls", "ls -l", "ls -lS", "ls -lrS", "ls -lrt", "ls -lr"])]:
+        page.goto(url + query, wait_until="load")
+        page.click("input.search")
+        page.keyboard.type(":")
+        names = [n for n, _ in palette(page)["rows"] if n.startswith("ls")]
+        assert sorted(names) == sorted(want), (query, names)
+        page.keyboard.press("Escape")
+
+
 # A colour mode runs in place, and a command that stops something asks
 # for a second Enter first.
 def test_the_palette_sets_colours_and_asks_before_stopping(servers, page):
@@ -428,7 +442,7 @@ def test_leet_mode_shows_only_the_palette(servers, page):
 
 
 # Leet mode keeps a listing's views row, ls and ls -l, since it names the
-# view on screen; the sorts of ls -l hide.
+# view on screen, and the sorts of ls -l, which head its columns.
 def test_leet_mode_keeps_a_listing_s_views(servers, page):
     url = hist_repo(servers("default"), "leet-views")
     page.goto(url + "?details", wait_until="load")
@@ -437,7 +451,7 @@ def test_leet_mode_keeps_a_listing_s_views(servers, page):
     got = page.evaluate(
         """["li.cmds", "li.flags"].map((s) => document.querySelector("ul.listing " + s).offsetParent !== null)"""
     )
-    assert got == [True, False], got
+    assert got == [True, True], got
 
 
 # In leet mode the box stands at the window's top, as in noob mode, with

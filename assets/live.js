@@ -1019,9 +1019,17 @@
 			const f = new URL(a.href).searchParams.get("details") || "";
 			add("ls -l" + f, sortWhat[f] || "details", a);
 		}
-		// From the names view, the details link names the sorts it offers.
-		const ls = document.querySelector("main li.cmds a[data-sorts]");
-		if (ls) for (const k of ls.dataset.sorts) for (const f of [k, "r" + k]) add("ls -l" + f, sortWhat[f], ls, false, "?details=" + f);
+		// The details view names the sorts it offers, so either view lists
+		// every one, by name and each key, each also reversed, but not the
+		// view on screen.
+		const ls = document.querySelector("main li.cmds [data-sorts]");
+		if (ls)
+			for (const k of ["", ...ls.dataset.sorts])
+				for (const f of [k, "r" + k]) {
+					const name = "ls -l" + f;
+					if (!ls.matches("a") && name === text(ls)) continue;
+					add(name, sortWhat[f], ls, false, f ? "?details=" + f : "?details");
+				}
 		for (const a of document.querySelectorAll("div.view a, a.now")) {
 			const n = text(a);
 			add(n, viewWhat[n] || (n.startsWith("as ") ? "this file " + n : n), a);

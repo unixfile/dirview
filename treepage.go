@@ -477,12 +477,13 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 		}
 		return "<a href=\"" + href + "\">" + template.HTMLEscapeString(label) + "</a>"
 	}
-	// The details link names the sorts that view offers, so the palette
-	// lists them from the names view too: -S and -t, or -S alone on a
-	// version, which has no ages.
-	detailsLink := cmd(detailsCmd(flags, details), "?details", details)
+	// The details view names the sorts it offers, so the palette lists
+	// every one from either view: -S and -t, or -S alone on a version,
+	// which has no ages.
+	sorts := " data-sorts=\"" + sortsOffered(t.at != nil) + "\""
+	detailsLink := "<span" + sorts + ">" + template.HTMLEscapeString(detailsCmd(flags, details)) + "</span>"
 	if !details {
-		detailsLink = "<a href=\"?details\" data-sorts=\"" + sortsOffered(t.at != nil) + "\">" + template.HTMLEscapeString(detailsLabel) + "</a>"
+		detailsLink = "<a href=\"?details\"" + sorts + ">" + template.HTMLEscapeString(detailsLabel) + "</a>"
 	}
 	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink + "</li>\n")
 	if details {
