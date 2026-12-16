@@ -550,15 +550,15 @@ html.calm :is(div.search, div.view) { background-color: transparent; pointer-eve
 @media (prefers-reduced-motion: reduce) {
   input.search, span.menus > *, header form, div.view > *, div.search, div.view { transition: none; }
 }
-/* In leet mode an empty box hides as a calm page's does, and its row
-   turns clear and lets the pointer through, so the text under it shows
-   and takes clicks. noob stays. A key brings the box back, since the box
-   holds the keyboard, and Escape, which empties it, hides it again. A
-   touch screen has no keys to bring it back, so there it stays. */
+/* In leet mode an empty box hides with noob, as a calm page's controls
+   do, and its row turns clear and lets the pointer through, so the text
+   under it shows and takes clicks. A key brings both back, since the box
+   holds the keyboard, and Escape, which empties the box, hides them
+   again; :noob leaves the mode. A touch screen has no keys to bring them
+   back, so there they stay. */
 @media not all and (pointer: coarse) {
-  :root.leet div.search > input.search:placeholder-shown { opacity: 0; pointer-events: none; }
+  :root.leet div.search:has(> input.search:placeholder-shown) :is(input.search, button.switch) { opacity: 0; pointer-events: none; }
   :root.leet div.search:has(> input.search:placeholder-shown) { background-color: transparent; pointer-events: none; }
-  :root.leet:not(.calm) div.search:has(> input.search:placeholder-shown) button.switch { pointer-events: auto; }
 }
 /* While the copy button reads the page's text, the program's own lines and links
    leave the layout, so only the page's content is copied: a listing's

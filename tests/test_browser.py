@@ -409,7 +409,8 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     page.wait_for_selector("details.latest[open] ol.versions")
     assert page.evaluate("""document.querySelector("details.latest").offsetParent !== null""")
     page.keyboard.press("Escape")
-    page.click("button.switch")
+    page.keyboard.type(":noob")
+    page.keyboard.press("Enter")
     assert dict(page.evaluate(LEET_SHOWN))["header"] is True
     assert page.inner_text("button.switch") == "leet"
 
@@ -455,10 +456,10 @@ LEET_BOX = """(() => {
 })()"""
 
 
-# In leet mode an empty box hides and its row lets the text and the
-# pointer through; noob stays and takes a click. A key brings the box
-# back with what it typed, and Escape, which empties it, hides it again.
-# Noob mode shows the empty box.
+# In leet mode an empty box hides with noob, and its row lets the text
+# and the pointer through. A key brings both back with what it typed,
+# and Escape, which empties the box, hides them again. Noob mode shows
+# the empty box.
 def test_leet_mode_hides_an_empty_box(servers, wide):
     url = hist_repo(servers("default"), "leet-empty")
     wide.goto(url + "a.md", wait_until="load")
@@ -466,19 +467,21 @@ def test_leet_mode_hides_an_empty_box(servers, wide):
     wide.reload(wait_until="load")
     got = wide.evaluate(LEET_BOX)
     assert got["box"] == "0" and got["boxPointer"] == "none" and got["row"] == "rgba(0, 0, 0, 0)" and got["rowPointer"] == "none", got
-    assert got["noob"] == "1" and got["noobPointer"] != "none", got
+    assert got["noob"] == "0" and got["noobPointer"] == "none", got
     wide.keyboard.type("x")
     got = wide.evaluate(LEET_BOX)
     assert got["box"] == "1" and got["value"] == "x" and got["row"] != "rgba(0, 0, 0, 0)", got
+    assert got["noob"] == "1" and got["noobPointer"] != "none", got
     wide.keyboard.press("Escape")
     got = wide.evaluate(LEET_BOX)
-    assert got["box"] == "0" and got["value"] == "", got
+    assert got["box"] == "0" and got["noob"] == "0" and got["value"] == "", got
+    wide.keyboard.type("x")
     wide.click("button.switch")
     assert wide.evaluate(LEET_BOX)["box"] == "1"
 
 
 # A touch screen has no keys to bring a hidden box back, so in leet mode
-# it keeps the empty box shown.
+# it keeps the empty box and noob shown.
 def test_leet_mode_keeps_the_box_on_a_touch_screen(servers, browser):
     page = browser.new_page(viewport={"width": 420, "height": 800}, has_touch=True, is_mobile=True, reduced_motion="reduce")
     try:
@@ -488,7 +491,8 @@ def test_leet_mode_keeps_the_box_on_a_touch_screen(servers, browser):
             pytest.skip("this browser does not emulate a coarse pointer")
         page.evaluate("""localStorage.setItem("mode", "leet")""")
         page.reload(wait_until="load")
-        assert page.evaluate(LEET_BOX)["box"] == "1"
+        got = page.evaluate(LEET_BOX)
+        assert got["box"] == "1" and got["noob"] == "1", got
     finally:
         page.close()
 
@@ -500,6 +504,8 @@ def test_a_switch_disarms_the_stop_button_for_a_second(servers, page):
     page.goto(url + "a.md", wait_until="load")
     page.evaluate("""localStorage.setItem("mode", "leet")""")
     page.reload(wait_until="load")
+    # noob hides with the empty box; a key brings it back.
+    page.keyboard.type("x")
     page.click("button.switch")
     take = """getComputedStyle(document.querySelector("header form")).pointerEvents"""
     assert page.evaluate(take) == "none"
