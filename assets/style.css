@@ -685,7 +685,8 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 /* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
    a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
    column whatever the type, so there it keeps the page's type. So does a
-   page the script finds whole in one column at that type, own-type. */
+   page the script finds would fill only one column at the view's type,
+   own-type. */
 @media (width >= 1028px) { :root.columns body.cols:not(.dir):not(.own-type) { font-size: clamp(16px, 1.5vw, 38px); } }
 /* The bug button keeps the page's place at the text's bottom right:
    under the last column shown, as on the page under the column. */

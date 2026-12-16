@@ -31,9 +31,10 @@
 	// 11px floor. In a window too narrow for two columns at that floor it
 	// keeps one column as without the view, so it has the class cols only
 	// while two fit: one column of it would be the page itself at a
-	// smaller type. A file that shows whole at the code's own size keeps
-	// that size. A page of 104 cells keeps the view in any window, one
-	// column wide where two do not fit, since its type need not shrink.
+	// smaller type. At the page's own type, the class own-type, it keeps
+	// that type and has the class cols while one column fits the window.
+	// A page of 104 cells keeps the view in any window, one column wide
+	// where two do not fit, since its type need not shrink.
 	// sizeCode sets both and reports whether the class changed.
 	const wideCode = () => !!document.body && Number(document.body.dataset.cells) > 104;
 	const sizeCode = () => {
@@ -48,34 +49,38 @@
 			const cells = Number(b.dataset.cells), em = parseFloat(getComputedStyle(b).fontSize);
 			for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
 			const cw = parseFloat(getComputedStyle(m).columnWidth);
-			const px = (2 * cw) / cells;
-			// A file whose code shows whole at its own size, in the columns
-			// the window holds, keeps that size: smaller type would gain no
-			// column it needs.
-			if (cw <= b.clientWidth - 4 * em && m.scrollWidth <= m.clientWidth + 1) return !was;
-			// Two columns and three gaps of 2em, between them and at each
-			// side, as fit counts them, less a pixel for rounding.
-			const most = (b.clientWidth - 6 * em - 1) / cells;
-			fits = most >= 11;
-			if (fits && most < px) b.style.setProperty("--code-px", most + "px");
+			if (b.classList.contains("own-type")) fits = cw <= b.clientWidth - 4 * em;
+			// A file whose code shows whole at the view's type, in the
+			// columns the window holds, keeps that type: smaller type would
+			// gain no column it needs.
+			else if (cw > b.clientWidth - 4 * em || m.scrollWidth > m.clientWidth + 1) {
+				// Two columns and three gaps of 2em, between them and at
+				// each side, as fit counts them, less a pixel for rounding.
+				const px = (2 * cw) / cells, most = (b.clientWidth - 6 * em - 1) / cells;
+				fits = most >= 11;
+				if (fits && most < px) b.style.setProperty("--code-px", most + "px");
+			}
 		}
 		b.classList.toggle("cols", fits);
 		return was !== fits;
 	};
-	// In column view a doc or code page that shows whole in one column at
-	// the page's own type keeps that type, the class own-type; one that
-	// needs more columns takes the view's smaller type, so more fit. It is
-	// measured with the masthead in main, as the first column holds it,
-	// the text let go and a strip one column wide; every caller holds the
-	// text again after. sizeType sets the class, then sizes the code, and
-	// reports whether the class cols changed.
+	// In column view a page keeps its own type, the class own-type, unless
+	// the view's smaller type gains it a column it fills: a page that
+	// fills only one column at the view's type keeps its own. This holds
+	// a page that shows whole in one column at its own type too, since at
+	// a smaller type it fills no more. Any other takes the view's type, so
+	// more columns fit. It is measured at the view's type with the
+	// masthead in main, as the first column holds it, the text let go and
+	// a strip one column wide; every caller holds the text again after.
+	// sizeType sets the class, then sizes the code, and reports whether
+	// the class cols changed.
 	const sizeType = () => {
 		const b = document.body;
 		if (!b) return false;
 		const was = b.classList.contains("cols");
 		let own = false, mounted = false;
+		b.classList.remove("own-type");
 		if (document.documentElement.classList.contains("columns") && !b.classList.contains("dir")) {
-			b.classList.add("own-type");
 			if (wideCode()) {
 				b.style.removeProperty("--code-px");
 				b.classList.add("cols");
@@ -85,6 +90,9 @@
 				mounted = true;
 				unholdText();
 				mount();
+				sizeCode();
+			}
+			if (m && b.classList.contains("cols")) {
 				for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
 				b.style.setProperty("--strip", "calc(var(--measure) + 1px)");
 				const em = parseFloat(getComputedStyle(b).fontSize), cw = parseFloat(getComputedStyle(m).columnWidth);
@@ -93,7 +101,8 @@
 			}
 		}
 		b.classList.toggle("own-type", own);
-		sizeCode();
+		// Measured, the code is sized at the view's type already.
+		if (own || !mounted) sizeCode();
 		if (mounted) mount();
 		return was !== b.classList.contains("cols");
 	};

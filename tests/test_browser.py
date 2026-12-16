@@ -909,8 +909,8 @@ def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):
 # window too narrow for two at that floor it keeps one column, as without
 # the view, and takes two again once the window is wide enough. Its head
 # keeps the width a page whose lines fit 99 columns gives it. A short
-# file that shows whole at the code's own size keeps that size, as bug
-# 23 found it did not.
+# file that fills one column at the view's type reads as without the
+# view, at its own size, which bugs 23 and 7 found it did not.
 def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-longest"
@@ -936,10 +936,10 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") > long_head[0] + 20, long_head
     wide.goto(url + "fit.go", wait_until="load")
     assert wide.evaluate(head) == pytest.approx(long_head, abs=ROUNDING), long_head
-    own = wide.evaluate(state)["size"]
+    view = wide.evaluate(state)["size"]
     wide.goto(url + "short.go", wait_until="load")
     got = wide.evaluate(state)
-    assert got["cols"] and got["rows"] == 1 and got["size"] == pytest.approx(own, abs=0.01), (own, got)
+    assert not got["cols"] and got["size"] > view + 1, (view, got)
     wide.goto(url + "long.go", wait_until="load")
     wide.set_viewport_size({"width": 1280, "height": 1200})
     wide.wait_for_timeout(300)
@@ -987,6 +987,35 @@ def test_a_page_whole_in_one_column_keeps_its_type(servers, wide):
     wide.set_viewport_size({"width": 1584, "height": 2000})
     wide.wait_for_timeout(300)
     assert wide.evaluate(size) == pytest.approx(own["short.go"], abs=0.01)
+
+
+# In column view a page that fills only one column at the view's smaller
+# type keeps its own type, so a wider window never sets it smaller. Bug 7
+# found a code file of 32 lines and 140 cells at 11px in a window 1040 px
+# wide, 12.6px at 1528 px and its own 21px from 1680 px, where without
+# the view it reads at 17px to 21px.
+def test_a_page_that_fills_one_column_never_shrinks_as_the_window_widens(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-grow"
+    tree.mkdir()
+    (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 132 + "\n" for n in range(32)))
+    url = server.origin.replace(".2:", ".1:") + "/tree/cols-grow/short.go"
+    size = """parseFloat(getComputedStyle(document.querySelector("div.code pre")).fontSize)"""
+    widths = range(1000, 2001, 100)
+    wide.goto(url, wait_until="load")
+    own = {}
+    for w in widths:
+        wide.set_viewport_size({"width": w, "height": 1200})
+        wide.wait_for_timeout(200)
+        own[w] = wide.evaluate(size)
+    wide.click("span.menus button.columns")
+    assert wide.evaluate(COLUMNS)["on"]
+    got = {}
+    for w in widths:
+        wide.set_viewport_size({"width": w, "height": 1200})
+        wide.wait_for_timeout(200)
+        got[w] = wide.evaluate(size)
+    assert all(got[w] == pytest.approx(own[w], abs=0.01) for w in widths), (own, got)
 
 
 # Column view moves by whole columns: Down a column, Space a window of
