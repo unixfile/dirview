@@ -62,11 +62,46 @@
 		b.classList.toggle("cols", fits);
 		return was !== fits;
 	};
-	document.addEventListener("DOMContentLoaded", sizeCode);
+	// In column view a doc or code page that shows whole in one column at
+	// the page's own type keeps that type, the class own-type; one that
+	// needs more columns takes the view's smaller type, so more fit. It is
+	// measured with the masthead in main, as the first column holds it,
+	// the text let go and a strip one column wide; every caller holds the
+	// text again after. sizeType sets the class, then sizes the code, and
+	// reports whether the class cols changed.
+	const sizeType = () => {
+		const b = document.body;
+		if (!b) return false;
+		const was = b.classList.contains("cols");
+		let own = false, mounted = false;
+		if (document.documentElement.classList.contains("columns") && !b.classList.contains("dir")) {
+			b.classList.add("own-type");
+			if (wideCode()) {
+				b.style.removeProperty("--code-px");
+				b.classList.add("cols");
+			}
+			const m = b.classList.contains("cols") && b.querySelector(":scope > main");
+			if (m) {
+				mounted = true;
+				unholdText();
+				mount();
+				for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
+				b.style.setProperty("--strip", "calc(var(--measure) + 1px)");
+				const em = parseFloat(getComputedStyle(b).fontSize), cw = parseFloat(getComputedStyle(m).columnWidth);
+				own = cw <= b.clientWidth - 4 * em && m.scrollWidth <= m.clientWidth + 1;
+				b.style.removeProperty("--strip");
+			}
+		}
+		b.classList.toggle("own-type", own);
+		sizeCode();
+		if (mounted) mount();
+		return was !== b.classList.contains("cols");
+	};
+	document.addEventListener("DOMContentLoaded", sizeType);
 	addEventListener("resize", () => {
-		if (!wideCode()) return;
+		if (!wideCode() && !document.documentElement.classList.contains("columns")) return;
 		const at = place();
-		if (sizeCode()) setColumns(document.documentElement.classList.contains("columns"), at);
+		if (sizeType()) setColumns(document.documentElement.classList.contains("columns"), at);
 	});
 	// Leet mode shows only the content and the box; noob, the default,
 	// shows the rest. It is kept the same way, on the root as the class
@@ -269,7 +304,7 @@
 				const held = document.activeElement === box();
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
-				sizeCode();
+				sizeType();
 				mount();
 				fit();
 				holdText();
@@ -1590,7 +1625,7 @@
 	// at is the place to keep, taken before a resize changed the layout.
 	const setColumns = (on, at = place()) => {
 		document.documentElement.classList.toggle("columns", on);
-		sizeCode();
+		sizeType();
 		mount();
 		aim = null;
 		lastX = 0;
@@ -1848,6 +1883,8 @@
 	// the fonts arrive and when a doc updates in place.
 	const keepPlace = () => {
 		if (!columnar()) return;
+		// The fonts arriving change the text's size, so the type is weighed again.
+		if (sizeType()) return setColumns(true, kept);
 		measureBars();
 		holdText();
 		restore(kept);

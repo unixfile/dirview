@@ -954,6 +954,41 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     assert not got["cols"] and not got["shown"], got
 
 
+# A doc or code page that shows whole in one column at the page's own
+# type keeps that type in column view; one that needs more columns takes
+# the view's smaller type, also once a resize leaves it too little room.
+# Bug 25 found a code file of 57 lines and 121 cells set at 13px in a
+# window 1584 px wide, where it shows whole at its own 21px.
+def test_a_page_whole_in_one_column_keeps_its_type(servers, wide):
+    server = servers("default")
+    url = long_doc(server, "cols-own")
+    tree = server.home / "tree" / "cols-own"
+    (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 111 + "\n" for n in range(57)))
+    (tree / "SHORT.md").write_text("# Short\n\nA doc of one paragraph.\n")
+    size = """(() => parseFloat(getComputedStyle(document.querySelector("div.code pre") || document.body).fontSize))()"""
+    wide.set_viewport_size({"width": 1584, "height": 2000})
+    own = {}
+    for name in ("short.go", "SHORT.md", "README.md"):
+        wide.goto(url + name, wait_until="load")
+        own[name] = wide.evaluate(size)
+    wide.click("span.menus button.columns")
+    assert wide.evaluate(COLUMNS)["on"]
+    got = {}
+    for name in ("short.go", "SHORT.md", "README.md"):
+        wide.goto(url + name, wait_until="load")
+        got[name] = wide.evaluate(size)
+    assert got["short.go"] == pytest.approx(own["short.go"], abs=0.01), (own, got)
+    assert got["SHORT.md"] == pytest.approx(own["SHORT.md"], abs=0.01), (own, got)
+    assert got["README.md"] < own["README.md"] - 1, (own, got)
+    wide.goto(url + "short.go", wait_until="load")
+    wide.set_viewport_size({"width": 1584, "height": 800})
+    wide.wait_for_timeout(300)
+    assert wide.evaluate(size) < own["short.go"] - 1
+    wide.set_viewport_size({"width": 1584, "height": 2000})
+    wide.wait_for_timeout(300)
+    assert wide.evaluate(size) == pytest.approx(own["short.go"], abs=0.01)
+
+
 # Column view moves by whole columns: Down a column, Space a window of
 # them, Shift+Space and PageUp back, a turn of the wheel a column, End to
 # the last.

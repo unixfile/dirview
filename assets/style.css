@@ -684,8 +684,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
   --strip: max(round(down, 100% + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100%, var(--measure))); }
 /* Two columns of 58ch at 16px, their gap, the body's padding at 3vw and
    a scrollbar fill 1028px with STIX Two Text. A narrower window shows one
-   column whatever the type, so there it keeps the page's type. */
-@media (width >= 1028px) { :root.columns body.cols:not(.dir) { font-size: clamp(16px, 1.5vw, 38px); } }
+   column whatever the type, so there it keeps the page's type. So does a
+   page the script finds whole in one column at that type, own-type. */
+@media (width >= 1028px) { :root.columns body.cols:not(.dir):not(.own-type) { font-size: clamp(16px, 1.5vw, 38px); } }
 /* The bug button keeps the page's place at the text's bottom right:
    under the last column shown, as on the page under the column. */
 :root.columns body.cols > p.bug { width: var(--strip); max-width: none; margin: 0.5em auto 0; }
