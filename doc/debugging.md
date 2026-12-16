@@ -2,7 +2,7 @@
 
 ## Bug reports
 
-A small, faint `drvu bug` button sits at the foot of every page. It reports a bug in drvu and the server, not in the tree you are reading.
+A small, faint `report bug` button sits at the foot of every page. It reports a bug in drvu and the server, not in the tree you are reading.
 
 A click files a numbered bug with the page attached, and the button says which, eg `bug 7 filed`. Text selected on the page goes in as the note. A field then opens beside the button for a comment: Enter adds it. Escape or clicking away closes it, and when no text was selected either, the report says nothing but the page, so it is withdrawn: its files go and the button says so. Its number is not given again.
 

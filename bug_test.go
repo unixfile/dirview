@@ -38,7 +38,7 @@ func TestBugReport(t *testing.T) {
 	}
 	s, _, _ := serveTree(t)
 	h := s.handler()
-	if !strings.Contains(get(h, "/").Body.String(), `<p class="bug"><button class="bug" data-post="`+ownPath+`bug"`) || !strings.Contains(get(h, "/").Body.String(), ">"+progName+" bug</button>") {
+	if !strings.Contains(get(h, "/").Body.String(), `<p class="bug"><button class="bug" data-post="`+ownPath+`bug"`) || !strings.Contains(get(h, "/").Body.String(), ">report bug</button>") {
 		t.Errorf("no bug button at the foot")
 	}
 	if rec := postBug(h, form, "cross-site"); rec.Code != http.StatusForbidden {
