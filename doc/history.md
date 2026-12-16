@@ -24,7 +24,7 @@ A commit on no main line, eg on another branch, shows its short hash.
 
 ## Where the reader is
 
-A doc, code page or listing with commits opens with a line that starts with `versions:`, the command list's name for the menu it opens, and says where the reader is: current when the page matches its last commit, changed when it has edits since; for a listing, anywhere below it. Hover names the commit by stardate and subject.
+A doc, code page or listing with commits opens with a line that starts with `version:` and says where the reader is: current when the page matches its last commit, changed when it has edits since; for a listing, anywhere below it. Hover names the commit by stardate and subject. `:versions` in the command list opens the same menu.
 
 For a file, drvu compares git's id for it with the one HEAD keeps, which takes microseconds, and asks `git status` only when they differ. A directory has no such shortcut, and `git status` over a large tree takes far longer than a page may, eg 110 to 190 ms at the root of node's repo. So a listing waits 3 ms for it; past that its line says … and the page asks `?state` for the word once it shows.
 
