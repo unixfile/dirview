@@ -398,7 +398,7 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     assert got == {"header": False, "theme": False, "copy": False, "share": False, "switch": True,
         "own latest": False, "input": True, "main": True}, got
     assert page.inner_text("button.switch") == "noob"
-    page.click("input.search")
+    # An empty box is hidden in leet mode; the keys reach it anyway.
     page.keyboard.type(":")
     names = [n for n, _ in palette(page)["rows"]]
     for want in ["noob", "up", "versions", "dark", "copy", "share", "delete lock"]:
@@ -430,7 +430,6 @@ def test_leet_mode_puts_the_box_at_the_foot(servers, page):
         })()"""
     )
     assert 0 <= got["foot"] < 120 and got["under"], got
-    page.click("input.search")
     page.keyboard.type(":")
     got = page.evaluate(
         """(() => {
@@ -445,6 +444,53 @@ def test_leet_mode_puts_the_box_at_the_foot(servers, page):
     page.keyboard.press("Escape")
     page.wait_for_timeout(2500)
     assert page.evaluate("""!document.documentElement.classList.contains("calm")""")
+
+
+LEET_BOX = """(() => {
+    const box = document.querySelector("input.search"), row = document.querySelector("div.search");
+    const noob = document.querySelector("button.switch");
+    return { box: getComputedStyle(box).opacity, boxPointer: getComputedStyle(box).pointerEvents,
+        row: getComputedStyle(row).backgroundColor, rowPointer: getComputedStyle(row).pointerEvents,
+        noob: getComputedStyle(noob).opacity, noobPointer: getComputedStyle(noob).pointerEvents, value: box.value };
+})()"""
+
+
+# In leet mode an empty box hides and its row lets the text and the
+# pointer through; noob stays and takes a click. A key brings the box
+# back with what it typed, and Escape, which empties it, hides it again.
+# Noob mode shows the empty box.
+def test_leet_mode_hides_an_empty_box(servers, wide):
+    url = hist_repo(servers("default"), "leet-empty")
+    wide.goto(url + "a.md", wait_until="load")
+    wide.evaluate("""localStorage.setItem("mode", "leet")""")
+    wide.reload(wait_until="load")
+    got = wide.evaluate(LEET_BOX)
+    assert got["box"] == "0" and got["boxPointer"] == "none" and got["row"] == "rgba(0, 0, 0, 0)" and got["rowPointer"] == "none", got
+    assert got["noob"] == "1" and got["noobPointer"] != "none", got
+    wide.keyboard.type("x")
+    got = wide.evaluate(LEET_BOX)
+    assert got["box"] == "1" and got["value"] == "x" and got["row"] != "rgba(0, 0, 0, 0)", got
+    wide.keyboard.press("Escape")
+    got = wide.evaluate(LEET_BOX)
+    assert got["box"] == "0" and got["value"] == "", got
+    wide.click("button.switch")
+    assert wide.evaluate(LEET_BOX)["box"] == "1"
+
+
+# A touch screen has no keys to bring a hidden box back, so in leet mode
+# it keeps the empty box shown.
+def test_leet_mode_keeps_the_box_on_a_touch_screen(servers, browser):
+    page = browser.new_page(viewport={"width": 420, "height": 800}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+    try:
+        url = hist_repo(servers("default"), "leet-touch")
+        page.goto(url + "a.md", wait_until="load")
+        if not page.evaluate("""matchMedia("(pointer: coarse)").matches"""):
+            pytest.skip("this browser does not emulate a coarse pointer")
+        page.evaluate("""localStorage.setItem("mode", "leet")""")
+        page.reload(wait_until="load")
+        assert page.evaluate(LEET_BOX)["box"] == "1"
+    finally:
+        page.close()
 
 
 # After a switch of mode the stop button may come up under the pointer,
