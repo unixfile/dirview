@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -76,17 +77,9 @@ func TestAlerts(t *testing.T) {
 	}
 }
 
-// Go is lexed by the standard library's scanner: every byte comes back,
-// and tokens get the classes chroma's Go lexer gives them.
+// Go's tokens get the classes chroma's Go lexer gives them.
 func TestGoTokens(t *testing.T) {
 	src := "package a\r\n\n//go:embed x\n/* block\n */\nfunc F(s string) int { return len(s) + 0x1F + 0o7 }\nvar r = `raw\nstring` // c\n"
-	var text strings.Builder
-	for _, tok := range goTokens(src) {
-		text.WriteString(tok.Value)
-	}
-	if text.String() != src {
-		t.Fatalf("text not preserved:\n%q\n%q", text.String(), src)
-	}
 	var b strings.Builder
 	highlight(&b, codeLexer("a.go"), src, false, false)
 	for _, want := range []string{`<span class="pp">//go:embed x</span>`, `<span class="kw">func</span> <span class="fu">F</span>`,
@@ -95,6 +88,37 @@ func TestGoTokens(t *testing.T) {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("no %s in %s", want, b.String())
 		}
+	}
+}
+
+// A line too long to lex comes out as plain text, quickly, and the lines
+// around it keep their colours. 16 KB of { in a Makefile took chroma 18 s.
+func TestALongLineLexesAsText(t *testing.T) {
+	long := strings.Repeat("{", 16000) + "\n"
+	src := "# before\n" + long + "# after\n"
+	start := time.Now()
+	toks := tokenise(codeLexer("Makefile"), src)
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("16 KB of { took %v", d)
+	}
+	var text, comments int
+	for _, tok := range toks {
+		switch {
+		case tok.Value == long && tok.Type == chroma.Text:
+			text++
+		case tok.Type.InCategory(chroma.Comment):
+			comments++
+		}
+	}
+	if text != 1 || comments != 2 {
+		t.Errorf("got %d plain long lines and %d comments, want 1 and 2: %v", text, comments, toks[:min(len(toks), 6)])
+	}
+	var b strings.Builder
+	for _, tok := range toks {
+		b.WriteString(tok.Value)
+	}
+	if b.String() != src {
+		t.Errorf("tokens do not give back the source")
 	}
 }
 

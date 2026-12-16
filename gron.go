@@ -329,3 +329,5 @@ var gronReserved = map[string]bool{
 	"try": true, "typeof": true, "var": true, "void": true, "while": true,
 	"with": true, "yield": true,
 }
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }

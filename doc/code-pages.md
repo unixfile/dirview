@@ -4,13 +4,13 @@ Code pages are highlighted by chroma, by the language the file name gives, in fe
 
 ## Highlighting speed
 
-Go is lexed by Go's own scanner from the standard library instead, about 150 times faster, with the same colours. A Go page of 1,400 lines takes 2 ms.
+[hueview](https://github.com/unixfile/hueview), a highlighter split out of drvu, lexes 23 languages in chroma's place. Its lexers follow chroma's rules and give every byte the class chroma gives it. Go goes through the standard library's scanner, about 150 times faster than chroma, with the same colours. A Go page of 1,400 lines takes 2 ms.
 
-Python, JavaScript, TypeScript, shell, C, C++, JSON, Rust, Java, CSS, YAML, Ruby, PHP, C#, Kotlin, Nix, Lua, HTML, SQL, TOML, Dockerfile and Makefile have lexers of drvu's own. They follow chroma's rules and give every byte the class chroma gives it. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 2 ms, and jquery.js, 10,907 lines, in about 10 ms instead of 400. curses.h, 2,115 lines, renders in 2 ms, and a JSON lock file of 50,000 lines takes 16 ms instead of 440.
+The other 22 are Python, JavaScript, TypeScript, shell, C, C++, JSON, Rust, Java, CSS, YAML, Ruby, PHP, C#, Kotlin, Nix, Lua, HTML, SQL, TOML, Dockerfile and Makefile. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 2 ms, and jquery.js, 10,907 lines, in about 10 ms instead of 400. curses.h, 2,115 lines, renders in 2 ms, and a JSON lock file of 50,000 lines takes 16 ms instead of 440.
 
 Lexing time in µs a line:
 
-| Language | drvu | chroma |
+| Language | hueview | chroma |
 |---|---|---|
 | C | 0.9 | 37 |
 | TypeScript | 0.9 | 21 |
@@ -31,7 +31,7 @@ Lexing time in µs a line:
 
 Other languages go through chroma, at 10 to 100 µs a line.
 
-A line over 10,000 bytes shows as plain text, and lexing starts again on the line after it. Every lexer, chroma's and drvu's own, can take time in the square of a line's length on some input: 16 KB of `{` in a Makefile took chroma 18 s, and the 1 MB a code page allows would take hours. No line written by hand is that long; a minified bundle's may be, and it shows without colour.
+A line over 10,000 bytes shows as plain text, and lexing starts again on the line after it. Every lexer, chroma's and hueview's, can take time in the square of a line's length on some input: 16 KB of `{` in a Makefile took chroma 18 s, and the 1 MB a code page allows would take hours. No line written by hand is that long; a minified bundle's may be, and it shows without colour.
 
 The server keeps each coloured page by its content's hash, within 16 MB, so a later view takes a few milliseconds.
 

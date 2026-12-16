@@ -4,7 +4,7 @@ Two kinds of test, split by what a rewrite in another language would keep.
 
 ## Go tests
 
-They check internals: parsers, edit distance, path math, the lexers against chroma. They also drive the handler in process, which is fast and covers most behavior. A rewrite deletes them.
+They check internals: parsers, edit distance, path math. They also drive the handler in process, which is fast and covers most behavior. A rewrite deletes them.
 
 Write new Go tests as tables, with the cases in `testdata/` where they fit. Purpose: a later move to black-box form then reuses the data.
 
@@ -42,7 +42,7 @@ Run `go test -race` when a change touches locks, restart, serve or the watcher.
 
 ## Fuzzing
 
-`lex_fuzz_test.go` fuzzes the program's own lexers: each must keep every byte of the source and never panic. Each lexer but Go's has a second target, eg `FuzzCChroma`, which checks every byte's class against chroma's on any input. Go's is left out, since `go/scanner` differs from chroma on purpose, eg on `0o` octals. A `Chroma` target skips an input that chroma took over 200 ms to lex, since chroma gives each rule 250 ms and then lets a later rule take the text, so its answer there depends on the machine's speed. `gron_fuzz_test.go` checks that the gron view accepts a document exactly when `encoding/json` does. `markdown_fuzz_test.go` renders any bytes as a page, as typst markup and as link targets, without a panic. `make test` runs the seeds and the inputs that once failed, kept in `testdata/fuzz/`. A minute's run fits a session, eg `go test -run '^$' -fuzz '^FuzzShTokens$' -fuzztime 60s .`; longer runs are heavy runs.
+The lexers' fuzz targets and their comparison with chroma are hueview's, in its repo. `gron_fuzz_test.go` checks that the gron view accepts a document exactly when `encoding/json` does. `markdown_fuzz_test.go` renders any bytes as a page, as typst markup and as link targets, without a panic. `make test` runs the seeds and the inputs that once failed, kept in `testdata/fuzz/`. A minute's run fits a session, eg `go test -run '^$' -fuzz '^FuzzGron$' -fuzztime 60s .`; longer runs are heavy runs.
 
 ## Heavy runs
 

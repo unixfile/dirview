@@ -35,6 +35,12 @@ License: Expat
 Comment: regexp2, chroma's regular expression engine, statically linked
  into the binary. Parts are ported from Microsoft's dotnet/corefx.
 
+Files: github.com/unixfile/hueview/*
+Copyright: 2026 unixfile
+License: Expat
+Comment: hueview, the fast lexers that type tokens as chroma's do,
+ statically linked into the binary.
+
 Files: github.com/unixfile/kv/*
 Copyright: 2026 unixfile
 License: Expat

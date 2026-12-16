@@ -13,6 +13,7 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/unixfile/hueview"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -354,13 +355,12 @@ var (
 	fenceLexers = map[string]chroma.Lexer{}
 )
 
-// tokenise lexes Go with the standard library's scanner, the languages
-// in ownLexers with the program's own lexers, and everything else with
-// chroma.
+// tokenise lexes code with hueview, which has fast lexers of its own for
+// about 20 languages and goes to chroma for the rest.
 //
 // A line longer than maxLexLine bytes comes out as plain text, and the
 // lexer starts again on the line after it. Every lexer here, chroma's and
-// the own ones alike, can take time in the square of a line's length on
+// hueview's alike, can take time in the square of a line's length on
 // some input, eg 16 KB of { in a Makefile takes seconds, and the 1 MB a
 // code page allows would take hours. No line a person writes is that long.
 func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
@@ -375,7 +375,7 @@ func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
 		}
 		if e-i > maxLexLine {
 			if start < i {
-				toks = append(toks, lexAll(lexer, code[start:i])...)
+				toks = append(toks, hueview.Tokens(lexer, code[start:i])...)
 			}
 			toks = append(toks, chroma.Token{Type: chroma.Text, Value: code[i:e]})
 			start = e
@@ -383,32 +383,16 @@ func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
 		i = e
 	}
 	if start == 0 {
-		return lexAll(lexer, code)
+		return hueview.Tokens(lexer, code)
 	}
 	if start < len(code) {
-		toks = append(toks, lexAll(lexer, code[start:])...)
+		toks = append(toks, hueview.Tokens(lexer, code[start:])...)
 	}
 	return toks
 }
 
 // maxLexLine is the longest line tokenise lexes.
 const maxLexLine = 10000
-
-// lexAll lexes code with no bound on its lines.
-func lexAll(lexer chroma.Lexer, code string) []chroma.Token {
-	if lexer == lexers.Go {
-		return goTokens(code)
-	}
-	if own := ownLexers[lexer]; own != nil {
-		l := own(ensureLF(code))
-		return l.tokens()
-	}
-	it, err := chroma.Coalesce(lexer).Tokenise(nil, code)
-	if err != nil {
-		return []chroma.Token{{Type: chroma.Text, Value: code}}
-	}
-	return it.Tokens()
-}
 
 // warmLexers compiles the lexers for common files in the background, so
 // the first code page a server shows does not wait for chroma to build its
@@ -519,7 +503,7 @@ func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
 }
 
 // writeFlatCode lexes code as tokenise does and writes it as writeFlat
-// writes the tokens. An own lexer's spans go to the page as they are, so
+// writes the tokens. hueview's spans go to the page as they are, so
 // no tokens are made: their strings were most of what the garbage
 // collector scanned on a code page.
 func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered bool) {
@@ -549,17 +533,17 @@ func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered
 	f.end()
 }
 
-// lex writes code as lexAll lexes it.
+// lex writes code as hueview.Tokens lexes it.
 func (f *flatWriter) lex(lexer chroma.Lexer, code string) {
-	if own := ownLexers[lexer]; own != nil && lexer != lexers.Go {
-		l := own(ensureLF(code))
-		for _, sp := range l.spans {
-			f.token(pandocClass(sp.t), l.src[sp.from:sp.to])
+	src, spans, ok := hueview.Spans(lexer, code)
+	if !ok {
+		for _, tok := range hueview.Tokens(lexer, code) {
+			f.token(pandocClass(tok.Type), tok.Value)
 		}
 		return
 	}
-	for _, tok := range lexAll(lexer, code) {
-		f.token(pandocClass(tok.Type), tok.Value)
+	for _, sp := range spans {
+		f.token(pandocClass(sp.Type), src[sp.Start:sp.End])
 	}
 }
 
