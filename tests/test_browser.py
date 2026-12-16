@@ -99,8 +99,8 @@ def test_details_names_line_up(origin, page):
 
 
 # A listing opens as a code page does: the timeline line, whose menu ends
-# with the history, then the views in the code page's views type, at the
-# row's left end with the first view's text in line with the names. A public server offers no history for a seeded repo,
+# with the history, then the views in the listing's type, at the row's
+# left end with the first view's text in line with the names. A public server offers no history for a seeded repo,
 # since its forge does not resolve, so this reads a repo in the default
 # server's tree.
 def test_a_listing_opens_as_a_code_page_does(servers, page):
@@ -112,8 +112,6 @@ def test_a_listing_opens_as_a_code_page_does(servers, page):
     harness.git(repo, "add", ".")
     harness.git(repo, "commit", "-q", "-m", "first")
     origin = server.origin.replace(".2:", ".1:")
-    page.goto(origin + "/tree/hist/a.go", wait_until="load")
-    code = page.evaluate("""getComputedStyle(document.querySelector("div.view")).fontSize""")
     page.goto(origin + "/tree/hist/", wait_until="load")
     got = page.evaluate(
         """(() => {
@@ -122,10 +120,10 @@ def test_a_listing_opens_as_a_code_page_does(servers, page):
             const pad = parseFloat(getComputedStyle(first).paddingLeft);
             return { before: !!line && line.getBoundingClientRect().bottom <= row.getBoundingClientRect().top,
                 start: first.getBoundingClientRect().left + pad - name.getBoundingClientRect().left,
-                size: getComputedStyle(row).fontSize, history: !!row.querySelector("a.history") };
+                size: getComputedStyle(row).fontSize, names: getComputedStyle(name).fontSize, history: !!row.querySelector("a.history") };
         })()"""
     )
-    assert got["before"] and not got["history"] and got["size"] == code, (got, code)
+    assert got["before"] and not got["history"] and got["size"] == got["names"], got
     assert abs(got["start"]) <= ROUNDING, got
     page.click("details.latest > summary")
     page.wait_for_selector("details.latest ol.versions li.log a")
