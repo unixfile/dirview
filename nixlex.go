@@ -10,7 +10,7 @@ import (
 // chroma's lexers/embedded/nix.xml; this follows them state by state,
 // quirks included: 1.5 is the integer 1 and the float .5, a - between
 // names is an error unless spaces surround it, and == is two operators.
-func nixTokens(code string) []chroma.Token {
+func nixSpans(code string) lex {
 	l := newLex(code)
 	x := &l
 	s := code
@@ -126,7 +126,7 @@ func nixTokens(code string) []chroma.Token {
 		}
 		i += n
 	}
-	return x.tokens()
+	return *x
 }
 
 type nixState uint8

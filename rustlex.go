@@ -11,7 +11,7 @@ import (
 // quirks included: the word after a colon or an arrow is a class, mut
 // among them, a number's suffix is a keyword, and 1.2.3 is the float 1.2
 // and then the float 3.
-func rustTokens(code string) []chroma.Token {
+func rustSpans(code string) lex {
 	src := code
 	if !strings.HasSuffix(src, "\n") {
 		src += "\n"
@@ -19,7 +19,7 @@ func rustTokens(code string) []chroma.Token {
 	r := &rustLex{lex: newLex(src)}
 	r.run(src, len(code))
 	r.clip(len(code))
-	return r.tokens()
+	return r.lex
 }
 
 type rustLex struct{ lex }

@@ -13,7 +13,7 @@ import (
 // but not underscores, a line that starts with [ is an attribute up to
 // the next ], and in a type parameter list "int" is the keyword "in" and
 // the class "t".
-func ktTokens(code string) []chroma.Token {
+func ktSpans(code string) lex {
 	l := newLex(code)
 	k := &l
 	s := code
@@ -103,7 +103,7 @@ func ktTokens(code string) []chroma.Token {
 		}
 		i += n
 	}
-	return k.tokens()
+	return *k
 }
 
 type ktState uint8

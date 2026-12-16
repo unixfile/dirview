@@ -10,7 +10,7 @@ import (
 // live in chroma's lexers/embedded/bash.xml; this follows them, quirks
 // included: a keyword needs a word boundary on both sides, a builtin only
 // a space, ) or ` after it, and a number only a space or the line's end.
-func shTokens(code string) []chroma.Token {
+func shSpans(code string) lex {
 	l := &shLex{lex: newLex(code)}
 	i := 0
 	if strings.HasPrefix(code, "#!") {
@@ -22,7 +22,7 @@ func shTokens(code string) []chroma.Token {
 	for i < len(code) {
 		i = l.step(i, 0)
 	}
-	return l.tokens()
+	return l.lex
 }
 
 type shLex struct{ lex }

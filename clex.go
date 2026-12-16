@@ -13,7 +13,7 @@ import (
 // after a line with trailing blanks is an error, and the groups of a
 // function's head are lexed again on their own, so a rule that looks
 // around sees only the group.
-func cTokens(code string) []chroma.Token {
+func cSpans(code string) lex {
 	src := code
 	if !strings.HasSuffix(src, "\n") {
 		// The lexer sets ensure_nl: rules see a final newline that
@@ -23,7 +23,7 @@ func cTokens(code string) []chroma.Token {
 	c := &cLex{lex: newLex(src)}
 	c.run(src, 0, len(code))
 	c.clip(len(code))
-	return c.tokens()
+	return c.lex
 }
 
 // cLex lexes C, or C++ where cpp is set: chroma's two lexers share

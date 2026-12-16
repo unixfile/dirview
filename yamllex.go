@@ -13,7 +13,7 @@ import (
 // line runs on to the next quote in the file, a number needs a word
 // boundary before it, so the minus of -5 is text, and a plain value takes
 // the rest of its line unless " #" comes later in it.
-func yamlTokens(code string) []chroma.Token {
+func yamlSpans(code string) lex {
 	l := newLex(code)
 	y := &l
 	s := code
@@ -24,7 +24,7 @@ func yamlTokens(code string) []chroma.Token {
 		}
 		i = e
 	}
-	return y.tokens()
+	return *y
 }
 
 var yamlConstants = []string{"false", "False", "FALSE", "true", "True", "TRUE", "null", "Off", "off", "yes", "Yes",

@@ -79,7 +79,7 @@ func fuzzChroma(f *testing.F, name string, seeds ...string) {
 			return
 		}
 		code := ensureLF(src)
-		got := classLine(classesOf(own(code), len(code)))
+		got := classLine(classesOf(tokensOf(own)(code), len(code)))
 		want := classLine(classesOf(toks, len(code)))
 		for k := range len(code) {
 			if want[k] != got[k] && code[k] != '\n' {

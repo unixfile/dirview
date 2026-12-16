@@ -11,7 +11,7 @@ import (
 // state by state, quirks included: a line that starts with [ is an
 // attribute up to the next ], blank lines before it included, a string
 // ends at a newline, and three single quotes make a character.
-func csTokens(code string) []chroma.Token {
+func csSpans(code string) lex {
 	l := newLex(code)
 	c := &l
 	s := code + "\n"
@@ -62,7 +62,7 @@ func csTokens(code string) []chroma.Token {
 		i += n
 	}
 	c.clip(len(code))
-	return c.tokens()
+	return *c
 }
 
 type csState uint8

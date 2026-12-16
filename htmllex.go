@@ -13,7 +13,7 @@ import (
 // included: <scriptx opens a script element whose tag holds an attribute
 // x, and a script element with no closing tag is errors to the end of
 // its line.
-func htmlTokens(code string) []chroma.Token {
+func htmlSpans(code string) lex {
 	l := newLex(code)
 	h := &htmlLex{lex: l, closeFrom: -1}
 	s := code
@@ -92,7 +92,7 @@ func htmlTokens(code string) []chroma.Token {
 		}
 		i = e
 	}
-	return h.tokens()
+	return h.lex
 }
 
 type htmlState uint8

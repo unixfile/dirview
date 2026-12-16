@@ -14,7 +14,7 @@ import (
 // starts a regex unless a space follows it, and x <= y lexes as < and =.
 // One divergence: chroma emits the closing delimiter of % a b again, as
 // a token of type None; this lexer keeps the text as it is.
-func rubyTokens(code string) []chroma.Token {
+func rubySpans(code string) lex {
 	r := &rubyLex{lex: newLex(code), s: code}
 	r.stack = []rbFrame{{kind: rbRoot}}
 	for i := 0; i < len(code); {
@@ -30,7 +30,7 @@ func rubyTokens(code string) []chroma.Token {
 		}
 		i += n
 	}
-	return r.tokens()
+	return r.lex
 }
 
 type rubyLex struct {

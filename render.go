@@ -400,7 +400,8 @@ func lexAll(lexer chroma.Lexer, code string) []chroma.Token {
 		return goTokens(code)
 	}
 	if own := ownLexers[lexer]; own != nil {
-		return own(ensureLF(code))
+		l := own(ensureLF(code))
+		return l.tokens()
 	}
 	it, err := chroma.Coalesce(lexer).Tokenise(nil, code)
 	if err != nil {
@@ -433,16 +434,15 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 		defer func() { io.WriteString(w, b.String()) }()
 	}
 	lang := langName(lexer)
-	tokens := tokenise(lexer, code)
 	if !(numbered && scoped) {
 		rows := strings.Count(code, "\n") + 1
-		b.Grow(pageSize(code, len(tokens)+rows, rows, 0, numbered))
+		b.Grow(pageSize(code, len(code)/5+rows, rows, 0, numbered))
 		writeHead(b, lang, numbered, false)
-		writeFlat(b, tokens, numbered)
+		writeFlatCode(b, lexer, code, numbered)
 		b.WriteString("</code></pre></div>")
 		return
 	}
-	lines := splitLines(tokens)
+	lines := splitLines(tokenise(lexer, code))
 	// A final newline ends the last line; it does not start another.
 	if len(lines) > 0 && blank(lines[len(lines)-1]) {
 		lines = lines[:len(lines)-1]
@@ -513,35 +513,87 @@ func writeLineHead(b *strings.Builder, i int) {
 func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
 	f := flatWriter{b: b, numbered: numbered}
 	for _, tok := range tokens {
-		v := tok.Value
-		if v == "" {
+		f.token(pandocClass(tok.Type), tok.Value)
+	}
+	f.end()
+}
+
+// writeFlatCode lexes code as tokenise does and writes it as writeFlat
+// writes the tokens. An own lexer's spans go to the page as they are, so
+// no tokens are made: their strings were most of what the garbage
+// collector scanned on a code page.
+func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered bool) {
+	f := flatWriter{b: b, numbered: numbered}
+	start := 0
+	for i := 0; i < len(code); {
+		e := strings.IndexByte(code[i:], '\n') + 1
+		if e == 0 {
+			e = len(code)
+		} else {
+			e += i
+		}
+		if e-i > maxLexLine {
+			if start < i {
+				f.lex(lexer, code[start:i])
+			}
+			f.token(pandocClass(chroma.Text), code[i:e])
+			start = e
+		}
+		i = e
+	}
+	if start == 0 {
+		f.lex(lexer, code)
+	} else if start < len(code) {
+		f.lex(lexer, code[start:])
+	}
+	f.end()
+}
+
+// lex writes code as lexAll lexes it.
+func (f *flatWriter) lex(lexer chroma.Lexer, code string) {
+	if own := ownLexers[lexer]; own != nil && lexer != lexers.Go {
+		l := own(ensureLF(code))
+		for _, sp := range l.spans {
+			f.token(pandocClass(sp.t), l.src[sp.from:sp.to])
+		}
+		return
+	}
+	for _, tok := range lexAll(lexer, code) {
+		f.token(pandocClass(tok.Type), tok.Value)
+	}
+}
+
+// token writes one token's text in class c, opening and closing lines at
+// its newlines. One pass over its bytes finds both newlines and the
+// bytes escapeHTML escapes.
+func (f *flatWriter) token(c, v string) {
+	last := 0
+	for i := 0; i < len(v); i++ {
+		e := flatBytes[v[i]]
+		if e == 0 {
 			continue
 		}
-		c := pandocClass(tok.Type)
-		last := 0
-		for i := 0; i < len(v); i++ {
-			e := flatBytes[v[i]]
-			if e == 0 {
-				continue
-			}
-			f.open()
-			if i > last || e != flatNewline {
-				f.class(c)
-				b.WriteString(v[last:i])
-			}
-			if e == flatNewline {
-				f.close()
-			} else {
-				b.WriteString(htmlEscapes[e])
-			}
-			last = i + 1
-		}
-		if last < len(v) {
-			f.open()
+		f.open()
+		if i > last || e != flatNewline {
 			f.class(c)
-			b.WriteString(v[last:])
+			f.b.WriteString(v[last:i])
 		}
+		if e == flatNewline {
+			f.close()
+		} else {
+			f.b.WriteString(htmlEscapes[e])
+		}
+		last = i + 1
 	}
+	if last < len(v) {
+		f.open()
+		f.class(c)
+		f.b.WriteString(v[last:])
+	}
+}
+
+// end closes the last line if text after the last newline opened one.
+func (f *flatWriter) end() {
 	if f.opened {
 		f.close()
 	}

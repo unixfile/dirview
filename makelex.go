@@ -14,7 +14,7 @@ import (
 // included: a line that is neither a rule nor an assignment is an error
 // rune by rune, and only the backslashed lines of a value go to the
 // shell lexer.
-func makeTokens(code string) []chroma.Token {
+func makeSpans(code string) lex {
 	l := newLex(code)
 	m := &l
 	s := code + "\n"
@@ -108,7 +108,7 @@ func makeTokens(code string) []chroma.Token {
 		i += n
 	}
 	m.clip(len(code))
-	return m.tokens()
+	return *m
 }
 
 type mkState uint8

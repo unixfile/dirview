@@ -13,7 +13,7 @@ import (
 // the shell and JSON lexers as chroma hands them to its Bash and JSON
 // lexers. Quirks included: no rule takes a newline, so each one is an
 // error, and ENV, ARG and LABEL match at the start of any longer word.
-func dockerTokens(code string) []chroma.Token {
+func dockerSpans(code string) lex {
 	l := newLex(code)
 	d := &l
 	s := code
@@ -26,7 +26,7 @@ func dockerTokens(code string) []chroma.Token {
 		}
 		i = e
 	}
-	return d.tokens()
+	return *d
 }
 
 // shell lexes s, which sits at base in the source, with the shell lexer.

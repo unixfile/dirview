@@ -12,7 +12,7 @@ import (
 // an @ is always an operator, a float needs an exponent, true, false and
 // null match at the start of any word, and a backslash does not escape a
 // quote.
-func mysqlTokens(code string) []chroma.Token {
+func mysqlSpans(code string) lex {
 	l := newLex(code)
 	m := &l
 	s := code
@@ -63,7 +63,7 @@ func mysqlTokens(code string) []chroma.Token {
 		}
 		i = e
 	}
-	return m.tokens()
+	return *m
 }
 
 // mysqlLetter is [a-z] under IgnoreCase.

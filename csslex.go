@@ -12,7 +12,7 @@ import (
 // fits, so no-repeat may split at its hyphen, an @ inside a rule is an
 // error unless it starts a line, and a unit stays open after it, so 10px
 // is a number and a unit.
-func cssTokens(code string) []chroma.Token {
+func cssSpans(code string) lex {
 	c := &cssLex{lex: newLex(code)}
 	s := code
 	stack := []cssState{cssRoot}
@@ -71,7 +71,7 @@ func cssTokens(code string) []chroma.Token {
 		}
 		i += n
 	}
-	return c.tokens()
+	return c.lex
 }
 
 type cssLex struct{ lex }

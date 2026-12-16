@@ -13,7 +13,7 @@ import (
 // follows them, quirks included: a slash after an operator, a keyword or
 // an opening bracket starts a regular expression, and one that does not
 // close marks the rest of its line as an error.
-func jsTokens(code string) []chroma.Token {
+func jsSpans(code string) lex {
 	src := code
 	if !strings.HasSuffix(src, "\n") {
 		// The lexer sets ensure_nl: rules see a final newline that
@@ -25,10 +25,13 @@ func jsTokens(code string) []chroma.Token {
 
 // jsNested lexes code as chroma's JavaScript lexer does when another
 // lexer hands it a part of its text: without the added newline.
-func jsNested(code string) []chroma.Token { return jsRun(code, code) }
+func jsNested(code string) []chroma.Token {
+	l := jsRun(code, code)
+	return l.tokens()
+}
 
 // jsRun lexes code, which src holds with an optional added newline.
-func jsRun(code, src string) []chroma.Token {
+func jsRun(code, src string) lex {
 	j := &jsLex{lex: newLex(src)}
 	i := 0
 	if strings.HasPrefix(src, "#!") {
@@ -41,7 +44,7 @@ func jsRun(code, src string) []chroma.Token {
 		i = j.step(i, false)
 	}
 	j.clip(len(code))
-	return j.tokens()
+	return j.lex
 }
 
 type jsLex struct {

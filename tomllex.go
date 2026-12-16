@@ -10,7 +10,7 @@ import (
 // chroma's lexers/embedded/toml.xml, one state of them; this follows them
 // in order, quirks included: a date needs a time and a zone, and a date
 // without them is three integers, the last two signed.
-func tomlTokens(code string) []chroma.Token {
+func tomlSpans(code string) lex {
 	l := newLex(code)
 	t := &l
 	s := code
@@ -23,7 +23,7 @@ func tomlTokens(code string) []chroma.Token {
 		t.emit(tt, i, e)
 		i = e
 	}
-	return t.tokens()
+	return *t
 }
 
 func tomlStep(s string, i int) (chroma.TokenType, int) {

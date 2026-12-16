@@ -10,7 +10,7 @@ import (
 // chroma's lexers/embedded/json.xml; this follows them, quirks included:
 // a value where a key belongs is an error, a comment needs a newline to
 // end it, and a number may run on in any script's digits.
-func jsonTokens(code string) []chroma.Token {
+func jsonSpans(code string) lex {
 	j := &jsonLex{lex: newLex(code)}
 	s := code
 	stack := []jsonState{jsonRoot}
@@ -67,7 +67,7 @@ func jsonTokens(code string) []chroma.Token {
 			break
 		}
 	}
-	return j.tokens()
+	return j.lex
 }
 
 type jsonLex struct{ lex }

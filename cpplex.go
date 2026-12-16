@@ -12,7 +12,7 @@ import (
 // name after class or struct is a class even in a template's brackets,
 // and a raw string is lexed as an ordinary one, since the rule's {,16}
 // reads as literal text in chroma's regex engine.
-func cppTokens(code string) []chroma.Token {
+func cppSpans(code string) lex {
 	src := code
 	if !strings.HasSuffix(src, "\n") {
 		src += "\n"
@@ -20,7 +20,7 @@ func cppTokens(code string) []chroma.Token {
 	c := &cLex{lex: newLex(src), cpp: true}
 	c.run(src, 0, len(code))
 	c.clip(len(code))
-	return c.tokens()
+	return c.lex
 }
 
 var (

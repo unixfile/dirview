@@ -51,7 +51,7 @@ func TestOwnLexersMatchChroma(t *testing.T) {
 			if err != nil {
 				return nil
 			}
-			mine := own(code)
+			mine := tokensOf(own)(code)
 			var text strings.Builder
 			for _, tok := range mine {
 				text.WriteString(tok.Value)
@@ -170,7 +170,7 @@ func TestOwnLexersSamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, got := classLine(classesOf(it.Tokens(), len(c.src))), classLine(classesOf(ownLexers[l](c.src), len(c.src)))
+		want, got := classLine(classesOf(it.Tokens(), len(c.src))), classLine(classesOf(tokensOf(ownLexers[l])(c.src), len(c.src)))
 		if want != got {
 			t.Errorf("%s:\nwant %s\ngot  %s", c.name, want, got)
 		}

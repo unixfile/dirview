@@ -13,10 +13,10 @@ import (
 // are lexed again on their own. Chroma's regex engine reads [^\W\d] as
 // \w, so a digit starts a name: 0 and 1.5 are names, and the number rules
 // never match.
-func javaTokens(code string) []chroma.Token {
+func javaSpans(code string) lex {
 	j := &javaLex{lex: newLex(code)}
 	j.run(code, 0, len(code))
-	return j.tokens()
+	return j.lex
 }
 
 type javaLex struct{ lex }

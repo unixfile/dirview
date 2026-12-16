@@ -14,11 +14,11 @@ import (
 // lexer starts in PHP, so <?php is an operator and a name, ?> pops the
 // root state and makes the rest of the text an error, and true, false
 // and null are keywords.
-func phpTokens(code string) []chroma.Token {
+func phpSpans(code string) lex {
 	p := &phpLex{lex: newLex(code)}
 	p.run(code+"\n", 0, len(code))
 	p.clip(len(code))
-	return p.tokens()
+	return p.lex
 }
 
 type phpLex struct{ lex }

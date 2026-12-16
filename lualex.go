@@ -11,7 +11,7 @@ import (
 // quirks included: a.b is one name, a digit may start a function's
 // name, and the class names of function a.b:c are found by a lookahead
 // that reads a --[[ comment as a line comment.
-func luaTokens(code string) []chroma.Token {
+func luaSpans(code string) lex {
 	l := newLex(code)
 	x := &l
 	s := code
@@ -102,7 +102,7 @@ func luaTokens(code string) []chroma.Token {
 		}
 		i += n
 	}
-	return x.tokens()
+	return *x
 }
 
 type luaState uint8

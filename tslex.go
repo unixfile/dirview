@@ -12,7 +12,7 @@ import (
 // a generic such as Array<string> is a tag, the middle of a ternary
 // x ? a : b types b, and an escape in a template string other than \\
 // and \` is an error.
-func tsTokens(code string) []chroma.Token {
+func tsSpans(code string) lex {
 	src := code
 	if !strings.HasSuffix(src, "\n") {
 		src += "\n"
@@ -20,7 +20,7 @@ func tsTokens(code string) []chroma.Token {
 	t := &tsLex{lex: newLex(src)}
 	t.run(src, len(code))
 	t.clip(len(code))
-	return t.tokens()
+	return t.lex
 }
 
 type tsLex struct{ lex }

@@ -12,12 +12,12 @@ import (
 // rules live in chroma's lexers/embedded/python.xml; this follows them,
 // quirks included: a keyword stays one after a dot, 1j is a number and a
 // name, and a docstring is an ordinary string.
-func pyTokens(code string) []chroma.Token {
+func pySpans(code string) lex {
 	p := &pyLex{newLex(code)}
 	for i := 0; i < len(code); {
 		i = p.step(i, false)
 	}
-	return p.tokens()
+	return p.lex
 }
 
 type pyLex struct{ lex }
