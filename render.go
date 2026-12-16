@@ -667,8 +667,10 @@ var htmlEscapes = [...]string{1: "&#34;", 2: "&#39;", 3: "&amp;", 4: "&lt;", 5: 
 // once. Each token is weighed at 16 bytes, as if about half carried a
 // span of their own; on this repo's code and Debian's jquery.js,
 // bash_completion, argparse.py and stdio.h the guess is 7 to 41% over.
-// Slack stays in a cached page unseen, and a builder that doubles leaves
-// up to 100%.
+// A flat page is written before its tokens are counted, so it guesses
+// one token to five bytes; on the same files and curses.h and style.css
+// that is 1 to 63% over. Slack stays in a cached page unseen, and a
+// builder that doubles leaves up to 100%.
 func pageSize(code string, tokens, lines, scopes int, numbered bool) int {
 	perLine := len("\n<span></span>")
 	if numbered {
