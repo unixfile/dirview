@@ -523,18 +523,6 @@ button.switch > span.noob, :root.leet button.switch > span.leet { display: none;
 :root.leet div.search > span.menus > :not(button.switch),
 :root.leet body:has(div.search) :is(header, div.view, a.now, main li.flags, details.latest:not([open])) { display: none; }
 :root.leet div.search { margin-top: 0; }
-/* In leet mode the search row stands at the window's foot, in the
-   body's column, which the script measures into --col-l and --col-w.
-   noob stands under the box's right end, and the palette grows up from
-   the box. Column view keeps its own place for the row. --foot tells
-   the script the list grows upward. */
-:root.leet:not(.columns) div.search, :root.leet body:not(.cols) > div.search {
-  --foot: 1; position: fixed; top: auto; bottom: 0; left: var(--col-l, 1em); width: var(--col-w, calc(100% - 2em));
-  margin: 0; padding: 0.4em 0 0.8em; }
-:root.leet:not(.columns) div.search > ul.palette, :root.leet body:not(.cols) > div.search > ul.palette { top: auto; bottom: calc(100% - 0.4em); }
-:root.leet:not(.columns) div.search > span.menus, :root.leet body:not(.cols) > div.search > span.menus { order: 1; }
-:root.leet:not(.columns) body:has(> div.search), :root.leet body:not(.cols):has(> div.search) { padding-bottom: var(--search-h, 3em); }
-html.leet:not(.columns) { scroll-padding-top: 0; scroll-padding-bottom: var(--search-h, 0px); }
 /* A stop button takes no click for a second after a switch of mode,
    since it may come up under the pointer. */
 :root.switched :is(header form, table.locks form) { pointer-events: none; }

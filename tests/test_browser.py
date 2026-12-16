@@ -428,36 +428,26 @@ def test_leet_mode_keeps_a_listing_s_views(servers, page):
     assert got == [True, True, False], got
 
 
-# In leet mode the box stands at the window's foot, with noob under it,
-# and the palette grows up from it: the best match sits next to the box
-# and Up walks away from it. The box shows while the page is at its top.
-def test_leet_mode_puts_the_box_at_the_foot(servers, page):
-    url = hist_repo(servers("default"), "foot")
+# In leet mode the box stands at the window's top, as in noob mode, with
+# noob above its right end, and the palette drops under it with the best
+# match first.
+def test_leet_mode_keeps_the_box_at_the_top(servers, page):
+    url = hist_repo(servers("default"), "top")
     page.goto(url + "a.md", wait_until="load")
     page.evaluate("""localStorage.setItem("mode", "leet")""")
     page.reload(wait_until="load")
+    page.keyboard.type(":")
     got = page.evaluate(
         """(() => {
             const box = document.querySelector("input.search").getBoundingClientRect();
             const noob = document.querySelector("button.switch").getBoundingClientRect();
-            return { foot: innerHeight - box.bottom, under: noob.top >= box.bottom };
-        })()"""
-    )
-    assert 0 <= got["foot"] < 120 and got["under"], got
-    page.keyboard.type(":")
-    got = page.evaluate(
-        """(() => {
+            const main = document.querySelector("main").getBoundingClientRect();
             const rows = [...document.querySelectorAll("ul.palette li")];
-            const box = document.querySelector("input.search").getBoundingClientRect();
-            const last = rows[rows.length - 1];
-            return { sel: last.classList.contains("sel"), first: rows[0].querySelector(".name").textContent,
-                gap: box.top - last.getBoundingClientRect().bottom };
+            return { over: box.bottom <= main.top, above: noob.bottom <= box.top, sel: rows[0].classList.contains("sel"),
+                gap: rows[0].getBoundingClientRect().top - box.bottom };
         })()"""
     )
-    assert got["sel"] and got["first"] != "versions" and 0 <= got["gap"] < 20, got
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(2500)
-    assert page.evaluate("""!document.documentElement.classList.contains("calm")""")
+    assert got["over"] and got["above"] and got["sel"] and 0 <= got["gap"] < 30, got
 
 
 LEET_BOX = """(() => {
