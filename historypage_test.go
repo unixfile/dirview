@@ -136,12 +136,14 @@ func TestHistoryRedirectKeepsQuery(t *testing.T) {
 
 // Doc and code pages say at the top whether they match their last
 // commit, which they name on hover; an edit since makes them changed.
+// The line starts with versions, the palette's name for its menu.
 func TestPageTopNamesLastCommit(t *testing.T) {
 	s, dir := repoTree(t)
 	h := s.handler()
 	for p, subject := range map[string]string{"/index.md": "Add the docs", "/a/b.go": "Rename the package &lt;b&gt;"} {
 		body := get(h, p).Body.String()
 		if !strings.Contains(body, `<details class="own latest" data-timeline="?timeline">`) || !strings.Contains(body, ` · `+subject+` · `) || !strings.Contains(body, `">current</span></summary>`) ||
+			!strings.Contains(body, `aria-label="timeline, current, `) || !strings.Contains(body, `">versions: <span class="state"`) ||
 			!strings.Contains(body, `<div class="versions"><a href="?log">&lt;(git log)</a></div>`) || strings.Contains(body, `class="own now"`) {
 			t.Errorf("%s: no top line with %q:\n%s", p, subject, body)
 		}

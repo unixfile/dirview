@@ -136,8 +136,10 @@ func topLine(c *commit, star, state, base, here, now, show string) string {
 	if show != "" {
 		out += fmt.Sprintf("<a class=\"own now\" href=\"%s\">commit</a>\n", esc(show))
 	}
-	// The whole line opens the timeline, so no word labels it; the name
+	// The whole line opens the timeline. It starts with versions, the
+	// palette's name for it, in the line's muted colour; the name timeline
 	// shows on hover and is read out first.
+	line = "versions: " + line
 	label := "timeline, " + state + ", " + what
 	if state == "" {
 		label = "timeline, " + what
