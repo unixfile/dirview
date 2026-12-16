@@ -448,13 +448,16 @@ table.locks .lead { margin: 0 1em 0 0; }
    characters at most, so their columns need no width from the server. */
 ul.listing .lead.size { min-width: 4ch; }
 ul.listing .lead.age { min-width: 3ch; }
-/* The commands row holds a link per command, each its own target, and
-   the view on screen in reverse video, as a code page's view row has it.
-   Its block reaches past the label on both sides without moving it. The
-   history keeps to the right end. */
-ul.listing li.cmds { display: flex; flex-wrap: wrap; column-gap: 2ch; }
-ul.listing li.cmds > span { color: var(--page); background: var(--text); margin: 0 -0.4em; padding: 0 0.4em; }
-ul.listing li.cmds > .history { margin-left: auto; }
+/* The views row is drawn as a code page's: a link per view at the row's
+   right end, in the views' type, and the view on screen in reverse
+   video. --views is that type, resolved in the body's font as a code
+   page's views are. */
+@property --views { syntax: "<length>"; inherits: true; initial-value: 11px; }
+body { --views: max(calc(58ch / 52), 11px); }
+ul.listing li.cmds { text-align: right; font-size: var(--views); line-height: 1.35; }
+ul.listing li.cmds > :is(a, span) { padding: 0 0.4em; margin-left: 0.4em; color: var(--muted); text-decoration-color: var(--rule); }
+ul.listing li.cmds > span { color: var(--page); background: var(--text); }
+ul.listing li.cmds > a:hover { text-decoration-color: currentColor; }
 /* The flags over a details view's columns are links; the one in force is
    in reverse video, as the view on screen is. */
 ul.listing li.flags a.on { color: var(--page); background: var(--text); text-decoration: none; }
@@ -652,12 +655,12 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    scaling. Only a file whose lines all fit takes the view, so none
    wraps. Its view links head the first column under the header.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   but no narrower than 16em of the header's type, so the header and the
-   tools fit a column on one line, and its type is the page's. Its
-   header and search row head the first column, as a doc's do; while a
-   search hides the columns they stand above its results. The strip
+   but no narrower than 16em of the header's type, and its type is the
+   page's. Its head heads the first column, as a doc's does, at the
+   page's width, so it spans the tops of the columns under it; while a
+   search hides the columns it stands above its results. The strip
    spans the window, and is no wider than the columns the listing
-   fills. */
+   fills, nor narrower than the head. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
@@ -718,6 +721,15 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
 :root.columns body.dir.cols main ul.listing { margin: 0; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
+/* A listing's head has the page's width in column view, as in one
+   column: the build stamp, the header, the timeline line, the views row
+   and the search row. The script measures the body's width into
+   --page-w; the head spans the tops of the columns under it, and a gap
+   starts each of those below it. */
+:root.columns body.dir.cols main > :is(p.built, header, details.latest),
+:root.columns body.dir.cols main ul.listing > li.cmds { width: var(--page-w, 100%); box-sizing: border-box; }
+:root.columns body.dir.cols main > details.latest { break-inside: avoid; break-after: avoid; }
+:root.columns body.dir.cols:not(:has(> main[hidden])) > div.search { width: min(var(--page-w, 100%), 100vw - 2em); }
 }
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */

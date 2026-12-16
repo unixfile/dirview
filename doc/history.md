@@ -2,7 +2,7 @@
 
 Add `?log` to a path for its git history: the commits that touched it, newest first, one line each with its stardate and subject. A directory's history covers everything below it. A history lists the 500 newest commits.
 
-A listing whose directory has commits opens its history from `<(git log)` on its first row. A page outside a repo shows git's complaint.
+A listing whose directory has commits reaches its history from the last row of its timeline, as a doc and a code page do; see below. A page outside a repo shows git's complaint.
 
 ## A history's lines
 
@@ -24,9 +24,9 @@ A commit on no main line, eg on another branch, shows its short hash.
 
 ## Where the reader is
 
-A doc or code page with commits opens with a line that says where the reader is: current when the page matches its last commit, changed when it has edits since. Hover names the commit by stardate and subject.
+A doc, code page or listing with commits opens with a line that says where the reader is: current when the page matches its last commit, changed when it has edits since; for a listing, anywhere below it. Hover names the commit by stardate and subject.
 
-drvu compares git's id for the file with the one HEAD keeps, which takes microseconds, and asks `git status` only when they differ.
+For a file, drvu compares git's id for it with the one HEAD keeps, which takes microseconds, and asks `git status` only when they differ. A directory has no such shortcut, and `git status` over a large tree takes far longer than a page may, eg 110 to 190 ms at the root of node's repo. So a listing waits 3 ms for it; past that its line says … and the page asks `?state` for the word once it shows.
 
 ## The timeline
 

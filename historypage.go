@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -50,6 +51,58 @@ func (t *tree) logLine(ctx context.Context, name string, b []byte) string {
 		state = "changed"
 	}
 	return topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "", "")
+}
+
+// dirLine is the line at the top of a listing in a repo, or "" when no
+// commit touched the directory. Whether the directory has changes is
+// git status over its whole tree, which in a large repo takes far longer
+// than a page may, eg 110 to 190 ms at node's root. So the line waits
+// stateWait for it; past that it says … and the script asks ?state for
+// the word once the page is shown.
+func (t *tree) dirLine(ctx context.Context, name string) string {
+	if t.at != nil {
+		return t.versionLine(ctx, name, true)
+	}
+	c := t.lastCommit(ctx, name)
+	if c == nil {
+		return ""
+	}
+	quick, cancel := context.WithTimeout(ctx, stateWait)
+	changed, err := t.changedErr(quick, name)
+	cancel()
+	state := "current"
+	switch {
+	case err != nil:
+		state = "…"
+	case changed:
+		state = "changed"
+	}
+	line := topLine(c, t.starsFor(ctx, name).label(c), state, "", "", "", "")
+	if err != nil {
+		line = strings.Replace(line, `<span class="state"`, `<span class="state" data-state="?state"`, 1)
+	}
+	return line
+}
+
+// stateWait bounds the wait for a listing's state on its page. A test
+// sets it to 0 to take the late path.
+var stateWait = 3 * time.Millisecond
+
+// serveState answers ?state: current, or changed when the path has
+// changes not yet committed, for a listing whose line could not wait.
+func (t *tree) serveState(w http.ResponseWriter, r *http.Request, name string) {
+	changed, err := t.changedErr(r.Context(), name)
+	if err != nil || t.lastCommit(r.Context(), name) == nil {
+		http.Error(w, "no state", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if changed {
+		io.WriteString(w, "changed")
+		return
+	}
+	io.WriteString(w, "current")
 }
 
 // topLine is the line at the top of a page in a repo, and the whole line

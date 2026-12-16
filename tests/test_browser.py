@@ -98,25 +98,37 @@ def test_details_names_line_up(origin, page):
 
 
 
-# The history keeps to the right end of a listing's first row. A public
-# server offers no history for a seeded repo, since its forge does not
-# resolve, so this reads a repo in the default server's tree.
-def test_history_ends_the_first_row(servers, page):
+# A listing opens as a code page does: the timeline line, whose menu ends
+# with the history, then the views at the row's right end in the code
+# page's views type. A public server offers no history for a seeded repo,
+# since its forge does not resolve, so this reads a repo in the default
+# server's tree.
+def test_a_listing_opens_as_a_code_page_does(servers, page):
     server = servers("default")
     repo = server.home / "tree" / "hist"
     repo.mkdir()
     harness.git(repo, "init", "-q")
-    (repo / "a.md").write_text("a\n")
+    (repo / "a.go").write_text("package a\n")
     harness.git(repo, "add", ".")
     harness.git(repo, "commit", "-q", "-m", "first")
-    page.goto(server.origin.replace(".2:", ".1:") + "/tree/hist/", wait_until="load")
+    origin = server.origin.replace(".2:", ".1:")
+    page.goto(origin + "/tree/hist/a.go", wait_until="load")
+    code = page.evaluate("""getComputedStyle(document.querySelector("div.view")).fontSize""")
+    page.goto(origin + "/tree/hist/", wait_until="load")
     got = page.evaluate(
-        """({
-            history: document.querySelector("ul.listing li.cmds > a.history").getBoundingClientRect().right,
-            row: document.querySelector("ul.listing li.cmds").getBoundingClientRect().right,
-        })"""
+        """(() => {
+            const line = document.querySelector("main > details.latest"), row = document.querySelector("ul.listing li.cmds");
+            const last = row.lastElementChild;
+            return { before: !!line && line.getBoundingClientRect().bottom <= row.getBoundingClientRect().top,
+                end: row.getBoundingClientRect().right - last.getBoundingClientRect().right,
+                size: getComputedStyle(row).fontSize, history: !!row.querySelector("a.history") };
+        })()"""
     )
-    assert abs(got["history"] - got["row"]) < ROUNDING, got
+    assert got["before"] and not got["history"] and got["size"] == code, (got, code)
+    assert 0 <= got["end"] < 20, got
+    page.click("details.latest > summary")
+    page.wait_for_selector("details.latest ol.versions li.log a")
+    assert page.inner_text("details.latest ol.versions li:last-child") == "<(git log)"
 
 
 def overflow(page, selector):
@@ -415,17 +427,17 @@ def test_leet_mode_shows_only_the_palette(servers, page):
     assert page.inner_text("button.switch") == "leet"
 
 
-# Leet mode keeps a listing's first row, ls, ls -l and <(git log), since
-# it names the view on screen; the sorts of ls -l hide.
+# Leet mode keeps a listing's views row, ls and ls -l, since it names the
+# view on screen; the sorts of ls -l hide.
 def test_leet_mode_keeps_a_listing_s_views(servers, page):
     url = hist_repo(servers("default"), "leet-views")
     page.goto(url + "?details", wait_until="load")
     page.evaluate("""localStorage.setItem("mode", "leet")""")
     page.reload(wait_until="load")
     got = page.evaluate(
-        """["li.cmds", "li.cmds > a.history", "li.flags"].map((s) => document.querySelector("ul.listing " + s).offsetParent !== null)"""
+        """["li.cmds", "li.flags"].map((s) => document.querySelector("ul.listing " + s).offsetParent !== null)"""
     )
-    assert got == [True, True, False], got
+    assert got == [True, False], got
 
 
 # In leet mode the box stands at the window's top, as in noob mode, with
@@ -685,9 +697,28 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     assert wide.evaluate("""getComputedStyle(document.querySelector("main")).columnWidth""") == "auto"
 
 
+HEAD_WIDTH = """document.querySelector("header").getBoundingClientRect().width"""
+
+# COLUMN_TOPS is each column's left edge and its first entry's top, with
+# the head's right edge and foot, the views row's.
+COLUMN_TOPS = """(() => {
+    const R = (e) => e.getBoundingClientRect();
+    const firsts = new Map();
+    for (const li of document.querySelectorAll("ul.listing > li:not(.cmds):not(.head-gap)")) {
+        const l = Math.round(R(li).left);
+        if (!firsts.has(l)) firsts.set(l, R(li).top);
+    }
+    const head = R(document.querySelector("ul.listing > li.cmds"));
+    return { cols: [...firsts].sort((a, b) => a[0] - b[0]), headRight: R(document.querySelector("header")).right, headBottom: head.bottom,
+        mainTop: R(document.querySelector("main")).top + parseFloat(getComputedStyle(document.querySelector("main")).paddingTop) };
+})()"""
+
+
 # A listing reads in columns as ls sets them: each as wide as its widest
 # entry, its header and search row heading the first column, as a doc's
-# do, and the strip across the window. Down walks the entries down a
+# do, at the width they have in one column, and the strip across the
+# window. A column under the head starts below it; one past it starts at
+# the top. Down walks the entries down a
 # column into the next; Right and Left move the highlight to the entry
 # beside it in the next column or the one before.
 def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
@@ -699,7 +730,15 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     (tree / "a-rather-longer-name-than-the-rest.txt").write_text("x\n")
     url = server.origin.replace(".2:", ".1:") + "/tree/cols-ls/"
     wide.goto(url, wait_until="load")
+    one = wide.evaluate(HEAD_WIDTH)
     wide.click("span.menus button.columns")
+    tops = wide.evaluate(COLUMN_TOPS)
+    assert len(tops["cols"]) >= 3 and any(l < tops["headRight"] for l, _ in tops["cols"][1:]) and any(l >= tops["headRight"] for l, _ in tops["cols"][1:]), tops
+    for left, top in tops["cols"][1:]:
+        if left < tops["headRight"]:
+            assert top >= tops["headBottom"] - ROUNDING, tops
+        else:
+            assert top == pytest.approx(tops["mainTop"], abs=4), tops
     got = wide.evaluate("""(() => {
         const m = document.querySelector("main");
         const cs = getComputedStyle(m);
@@ -714,7 +753,7 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert got["inMain"], got
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["searchLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING), got
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
-    assert got["headerWidth"] == pytest.approx(got["width"], abs=ROUNDING) and got["searchWidth"] == pytest.approx(got["width"], abs=ROUNDING), got
+    assert got["headerWidth"] == pytest.approx(one, abs=ROUNDING) and got["searchWidth"] == pytest.approx(one, abs=ROUNDING), (got, one)
     assert got["strip"] > got["window"] / 2 and not got["pageScrolls"], got
     wide.click("input.search")
     at = lambda: wide.evaluate("""(() => { const r = document.querySelector("a.sel").getBoundingClientRect(); return [r.left, r.top, document.querySelector("a.sel").textContent]; })()""")
@@ -748,9 +787,9 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
 
 
-# A listing of short names takes columns 16em of the header's type wide,
-# so the header and tools heading the first column fit it on one line;
-# neither its names nor its commands row set the width.
+# A listing of short names takes columns 16em of the header's type wide;
+# neither its names nor its views row set the width. Its header and tools
+# keep the width they have in one column.
 def test_a_listing_s_columns_fit_its_names(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-short"
@@ -758,6 +797,7 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
     for n in range(200):
         (tree / f"f{n:03}").write_text("x\n")
     wide.goto(server.origin.replace(".2:", ".1:") + "/tree/cols-short/", wait_until="load")
+    one = wide.evaluate(HEAD_WIDTH)
     wide.click("span.menus button.columns")
     got = wide.evaluate("""(() => {
         const names = [...document.querySelectorAll("ul.listing li:not(.cmds) a")].map((a) => a.getBoundingClientRect().width);
@@ -768,7 +808,7 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
             mainLeft: document.querySelector("main").getBoundingClientRect().left, toolsFit: tools.scrollWidth <= tools.clientWidth };
     })()""")
     assert got["widest"] < got["width"] and got["width"] == pytest.approx(16 * got["em"], abs=2), got
-    assert got["header"] == pytest.approx(got["width"], abs=ROUNDING) and got["search"] == pytest.approx(got["width"], abs=ROUNDING), got
+    assert got["header"] == pytest.approx(one, abs=ROUNDING) and got["search"] == pytest.approx(one, abs=ROUNDING), (got, one)
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["toolsFit"], got
 
 

@@ -1293,23 +1293,33 @@
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
 	// A listing's column is as wide as its widest entry, up to the page's
-	// measure, and no narrower than 16em of the header's type, so the
-	// header and the tools heading the first column fit it on one line.
+	// measure, and no narrower than 16em of the header's type.
 	// Its strip spans the window rather than the body, whose width is the
-	// page's. Its strip is then cut to the
-	// columns the entries fill, so a short listing does not sit at the
-	// left of a wide empty strip.
+	// page's. Its head, the masthead, the timeline line, the views row and
+	// the search row, keeps the page's width, measured into --page-w, as in
+	// one column; the columns under it start below it, see headGaps. The
+	// strip is then cut to the columns the entries fill, so a short listing
+	// does not sit at the left of a wide empty strip, but never narrower
+	// than the head.
 	const fit = () => {
 		const b = document.body;
 		if (!b) return;
+		dropGaps();
 		if (!columnar()) {
-			for (const v of ["--colgap", "--strip", "--measure"]) b.style.removeProperty(v);
+			for (const v of ["--colgap", "--strip", "--measure", "--page-w"]) b.style.removeProperty(v);
 			if (!b.style.length) b.removeAttribute("style");
 			return;
 		}
 		b.style.removeProperty("--colgap");
 		const listing = listed();
+		let pageW = 0;
 		if (listing) {
+			// The body's width in one column: its measure, or the window's
+			// width less its padding when that is narrower.
+			const bs = getComputedStyle(b);
+			const most = bs.maxWidth.endsWith("px") ? parseFloat(bs.maxWidth) : Infinity;
+			pageW = Math.min(most, document.documentElement.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight));
+			b.style.setProperty("--page-w", pageW + "px");
 			// Measured in one column, since a list in columns spans them
 			// all; main's columns are off for the measure.
 			// The commands row and ls -l's sort flags wrap in a column, so
@@ -1335,11 +1345,40 @@
 		if (!w || !m) return;
 		const n = Math.max(1, Math.floor((w - 2 * em) / (m + 2 * em)));
 		const gap = Math.max(2 * em, Math.min(8 * em, (w - n * m) / (n + 1)));
-		const span = (k) => Math.min(w - 2 * em, k * m + (k - 1) * gap + 1) + "px";
+		const span = (k) => Math.max(Math.min(w - 2 * em, k * m + (k - 1) * gap + 1), listing ? pageW + 1 : 0) + "px";
 		b.style.setProperty("--colgap", gap + "px");
 		b.style.setProperty("--strip", span(n));
-		const last = listing && listing.lastElementChild;
+		if (!listing) return;
+		headGaps(listing);
+		const last = listing.lastElementChild;
 		if (last) b.style.setProperty("--strip", span(Math.min(n, colOf(grid(), last) + 1)));
+	};
+	// headGaps starts each column under a listing's head below it: a gap
+	// as tall as the head, down to the views row's foot, leads each column
+	// whose left edge the head reaches. Columns past the head start at the
+	// window's top. Each gap is placed after the one before, since a gap
+	// moves the entries after it.
+	const headGaps = (listing) => {
+		const g = grid();
+		const pageW = parseFloat(getComputedStyle(document.body).getPropertyValue("--page-w")) || 0;
+		const views = listing.querySelector(":scope > li.cmds");
+		if (!views || !pageW) return;
+		const mr = g.m.getBoundingClientRect();
+		const h = views.getBoundingClientRect().bottom - mr.top - (parseFloat(getComputedStyle(g.m).paddingTop) || 0);
+		const rows = [...listing.children].filter((li) => !li.matches(".cmds"));
+		let i = 0;
+		for (let c = 1; c * g.step < pageW; c++) {
+			while (i < rows.length && colOf(g, rows[i]) < c) i++;
+			if (i >= rows.length || colOf(g, rows[i]) !== c) break;
+			const gap = document.createElement("li");
+			gap.className = "head-gap";
+			gap.setAttribute("aria-hidden", "true");
+			gap.style.height = h + "px";
+			rows[i].before(gap);
+		}
+	};
+	const dropGaps = () => {
+		for (const gap of document.querySelectorAll("ul.listing > li.head-gap")) gap.remove();
 	};
 
 	// Column view: a doc's main is a strip of columns one window high that
@@ -2152,6 +2191,22 @@
 			here.parentElement.scrollIntoView({ block: "nearest" });
 		}
 	};
+	// A listing's line says … when git status took too long for the page;
+	// its word, current or changed, comes from ?state once the page shows.
+	const fillState = () => {
+		const s = document.querySelector("details.latest span.state[data-state]");
+		if (!s) return;
+		fetch(s.dataset.state)
+			.then((r) => (r.ok ? r.text() : Promise.reject()))
+			.then((word) => {
+				const sum = s.closest("summary");
+				s.textContent = word;
+				s.removeAttribute("data-state");
+				if (sum) sum.setAttribute("aria-label", sum.getAttribute("aria-label").replace("…", word));
+			})
+			.catch(() => {});
+	};
+	document.addEventListener("DOMContentLoaded", fillState);
 	document.addEventListener("pointerover", (e) => {
 		const d = e.target.closest && e.target.closest("details.latest");
 		if (d) versions(d).catch(() => {});

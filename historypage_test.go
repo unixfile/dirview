@@ -10,18 +10,49 @@ import (
 	"time"
 )
 
-// A tracked directory's listing opens its history from its first entry.
-func TestListingLeadsToHistory(t *testing.T) {
+// A tracked directory's listing opens with the timeline line, as a doc
+// and a code page do, and its first row holds only the two views; the
+// history is in the timeline's menu. The line says whether the
+// directory has changes, or … when git status took too long, and then
+// ?state says it. The root holds an untracked file, a/ none.
+func TestListingOpensWithTimeline(t *testing.T) {
 	s, _ := repoTree(t)
 	h := s.handler()
-	entry := `<ul class="listing">` + "\n" + `<li class="cmds"><span>ls</span> <a href="?details" data-sorts="St">ls -l</a> <a class="history" href="?log">&lt;(git log)</a></li>`
-	for _, p := range []string{"/", "/a/"} {
-		if body := get(h, p).Body.String(); !strings.Contains(body, entry) {
-			t.Errorf("%s: no history entry first:\n%s", p, body)
+	row := `<ul class="listing">` + "\n" + `<li class="cmds"><span>ls</span> <a href="?details" data-sorts="St">ls -l</a></li>`
+	for p, want := range map[string]string{"/": "changed", "/a/": "current"} {
+		body := get(h, p).Body.String()
+		line := strings.Index(body, `<details class="own latest" data-timeline="?timeline">`)
+		if line < 0 || line > strings.Index(body, row) {
+			t.Errorf("%s: no timeline line before the views row:\n%s", p, body)
+		}
+		if !strings.Contains(body, ">"+want+"</span>") && !strings.Contains(body, `data-state="?state">…</span>`) {
+			t.Errorf("%s: line says neither %s nor …:\n%s", p, want, body)
+		}
+		if got := get(h, p+"?state").Body.String(); got != want {
+			t.Errorf("%s?state = %q, want %q", p, got, want)
+		}
+		if strings.Contains(body, `class="history"`) {
+			t.Errorf("%s: history still in the views row:\n%s", p, body)
 		}
 	}
-	if body := get(h, "/untracked/").Body.String(); strings.Contains(body, "?log") {
+	body := get(h, "/untracked/").Body.String()
+	if strings.Contains(body, "?log") || strings.Contains(body, "details class=\"own latest\"") {
 		t.Errorf("untracked directory leads to history:\n%s", body)
+	}
+	if rec := get(h, "/untracked/?state"); rec.Code != http.StatusNotFound {
+		t.Errorf("untracked ?state answered %d", rec.Code)
+	}
+}
+
+// A listing whose git status outlasts stateWait says … and leaves the
+// word to ?state.
+func TestListingStateComesLate(t *testing.T) {
+	s, _ := repoTree(t)
+	defer func(w time.Duration) { stateWait = w }(stateWait)
+	stateWait = 0
+	body := get(s.handler(), "/a/").Body.String()
+	if !strings.Contains(body, `<span class="state" data-state="?state" title=`) || !strings.Contains(body, `aria-label="timeline, …, `) {
+		t.Errorf("no late state:\n%s", body)
 	}
 }
 

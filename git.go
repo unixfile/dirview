@@ -478,10 +478,23 @@ func blobID(b []byte, n int) string {
 // changed reports whether name, a file or everything below a directory,
 // differs from its last commit: edited, staged, added or untracked.
 func (t *tree) changed(ctx context.Context, name string) bool {
+	changed, err := t.changedErr(ctx, name)
+	return err == nil && changed
+}
+
+// changedErr is changed, with the error when git could not tell, eg
+// when ctx ran out first.
+func (t *tree) changedErr(ctx context.Context, name string) (bool, error) {
 	dir, spec, err := t.gitPlace(name)
 	if err != nil {
-		return false
+		return false, err
 	}
 	out, err := git(ctx, dir, "status", "--porcelain", "-z", "--", spec)
-	return err == nil && len(out) > 0
+	if err != nil {
+		return false, err
+	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	return len(out) > 0, nil
 }

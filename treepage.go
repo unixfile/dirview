@@ -93,6 +93,10 @@ func (t *tree) serve(w http.ResponseWriter, r *http.Request) {
 		t.serveLog(w, r, name, info.IsDir())
 		return
 	}
+	if _, ok := r.URL.Query()["state"]; ok {
+		t.serveState(w, r, name)
+		return
+	}
 	if _, ok := r.URL.Query()["timeline"]; ok {
 		t.serveTimeline(w, r, name, info.IsDir())
 		return
@@ -454,13 +458,12 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	}
 
 	var body strings.Builder
-	if t.at != nil {
-		body.WriteString(t.versionLine(r.Context(), name, true))
-	}
+	body.WriteString(t.dirLine(r.Context(), name))
 	body.WriteString("<ul class=\"listing\">\n")
 	// The first row names the commands behind the directory's views: its
-	// names, its details and its history, when it has one. The view on
-	// screen shows as text, the others as links. The details view stays on
+	// names and its details, drawn as a code page's views. The view on
+	// screen shows as text, the others as links. The history is in the
+	// timeline's menu, as a doc's and a code page's is. The details view stays on
 	// while the reader moves between directories, as a file manager's does.
 	view, lead := "", ""
 	flags := sortFlags(sortKey, sortRev)
@@ -474,8 +477,6 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 		}
 		return "<a href=\"" + href + "\">" + template.HTMLEscapeString(label) + "</a>"
 	}
-	// The history sits at the row's right end, apart from the two
-	// listing views.
 	// The details link names the sorts that view offers, so the palette
 	// lists them from the names view too: -S and -t, or -S alone on a
 	// version, which has no ages.
@@ -483,11 +484,7 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	if !details {
 		detailsLink = "<a href=\"?details\" data-sorts=\"" + sortsOffered(t.at != nil) + "\">" + template.HTMLEscapeString(detailsLabel) + "</a>"
 	}
-	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink)
-	if t.lastCommit(r.Context(), name) != nil {
-		body.WriteString(" <a class=\"history\" href=\"?log\">" + template.HTMLEscapeString(logLabel) + "</a>")
-	}
-	body.WriteString("</li>\n")
+	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink + "</li>\n")
 	if details {
 		body.WriteString(detailHeader(sortKey, sortRev, t.at != nil))
 	}
