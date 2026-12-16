@@ -653,12 +653,12 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    scaling. Only a file whose lines all fit takes the view, so none
    wraps. Its view links head the first column under the header.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   and its type is the page's. Its header and search row stand over the
-   first column, at its left edge and width, as a doc's header does, but
-   no narrower than 16em of their type, so a column a short name wide
-   keeps the tools on one line; and they stay when the strip moves. The
-   strip spans the window below them, and is no wider than the columns
-   the listing fills. */
+   but no narrower than 16em of the header's type, so the header and the
+   tools fit a column on one line, and its type is the page's. Its
+   header and search row head the first column, as a doc's do; while a
+   search hides the columns they stand above its results. The strip
+   spans the window, and is no wider than the columns the listing
+   fills. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
@@ -673,12 +673,12 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 /* The bug button keeps the page's place at the text's bottom right:
    under the last column shown, as on the page under the column. */
 :root.columns body.cols > p.bug { width: var(--strip); max-width: none; margin: 0.5em auto 0; }
-:root.columns body.cols:not(.dir) > :is(p.built, header) { visibility: hidden; position: absolute; }
+:root.columns body.cols:not(:has(> main[hidden])) > :is(p.built, header) { visibility: hidden; position: absolute; }
 :root.columns body.cols main > header { margin-bottom: calc(1.7em + var(--search-h, 2em)); break-inside: avoid; }
 :root.columns body.cols main > p.built { margin-top: 0; }
-:root.columns body.cols:not(.dir) > div.search { position: fixed; top: calc(var(--head-b, 0px) + 0.5em); left: var(--strip-left, 1em);
+:root.columns body.cols:not(:has(> main[hidden])) > div.search { position: fixed; top: calc(var(--head-b, 0px) + 0.5em); left: var(--strip-left, 1em);
   width: min(var(--measure), 100vw - 2em); margin: 0; box-sizing: border-box; }
-:root.columns.away body.cols:not(.dir) > div.search { top: 0; }
+:root.columns.away body.cols:not(:has(> main[hidden])) > div.search { top: 0; }
 :root.columns body.cols > main {
   flex: 1 1 0;
   min-height: 0;
@@ -709,17 +709,14 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.code.cols { --measure: max(58ch, 572px); }
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
-/* A listing: the page's type for the header and search row, which take
-   the first column's left edge and width, at least 16em, and a strip
-   the script fits to the entries. A strip wider than the page is
-   centred on it; a narrower one starts at the page's left edge, as the
-   page's text does. --lead is how far left of the page both start. The
-   strip's stand-in without the script spans the window's columns. */
+/* A listing: the page's type, and a strip the script fits to the
+   entries. A strip wider than the page is centred on it; a narrower one
+   starts at the page's left edge, as the page's text does. --lead is
+   how far left of the page it starts. The strip's stand-in without the
+   script spans the window's columns. */
 :root.columns body.dir.cols { --measure: 24em; --lead: min(0px, (100% - var(--strip)) / 2);
   --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
 :root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
-:root.columns body.dir.cols > :is(header, div.search) {
-  width: max(var(--measure), 16em); max-width: none; margin-inline: var(--lead) auto; }
 :root.columns body.dir.cols main ul.listing { margin: 0; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 }

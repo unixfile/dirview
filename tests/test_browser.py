@@ -631,8 +631,8 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
 
 
 # A listing reads in columns as ls sets them: each as wide as its widest
-# entry, its header and search row over the first column at its left
-# edge and width, as a doc's header is, and the strip below them across the window. Down walks the entries down a
+# entry, its header and search row heading the first column, as a doc's
+# do, and the strip across the window. Down walks the entries down a
 # column into the next; Right and Left move the highlight to the entry
 # beside it in the next column or the one before.
 def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
@@ -656,7 +656,7 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
             width: parseFloat(cs.columnWidth), widest: Math.max(...names), strip: m.clientWidth, window: innerWidth,
             pageScrolls: document.scrollingElement.scrollHeight > innerHeight };
     })()""")
-    assert not got["inMain"] and got["headerBottom"] < got["mainTop"], got
+    assert got["inMain"], got
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["searchLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING), got
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
     assert got["headerWidth"] == pytest.approx(got["width"], abs=ROUNDING) and got["searchWidth"] == pytest.approx(got["width"], abs=ROUNDING), got
@@ -668,12 +668,22 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     left, top, name = at()
     wide.keyboard.press("ArrowRight")
     left2, top2, name2 = at()
-    assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=4) and name2 != name
+    # The header heads the first column, so its rows do not line up with
+    # the next column's: the entry beside is the one whose top is
+    # nearest, within half a row.
+    row = wide.evaluate("""document.querySelector("a.sel").closest("li").getBoundingClientRect().height""")
+    assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=row / 2 + ROUNDING) and name2 != name
     wide.keyboard.press("ArrowLeft")
     assert at()[2] == name
-    # A search hides the columns; a resize meanwhile lays them out again
-    # once Escape brings them back, as wide as before.
+    # A search hides the columns and shows the header above its results;
+    # a resize meanwhile lays the columns out again once Escape brings
+    # them back, as wide as before.
     wide.keyboard.type("file-1")
+    wide.wait_for_selector("div.found")
+    assert wide.evaluate("""(() => {
+        const h = document.querySelector("body > header");
+        return !!h && getComputedStyle(h).visibility === "visible" && h.getBoundingClientRect().bottom <= document.querySelector("div.found").getBoundingClientRect().top;
+    })()""")
     wide.set_viewport_size({"width": 1800, "height": 1200})
     wide.wait_for_timeout(400)
     wide.set_viewport_size({"width": 1920, "height": 1200})
@@ -683,10 +693,9 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
 
 
-# A listing of short names takes columns as wide as its names, not as its
-# commands row, which wraps in its column. Its header and search row keep
-# a width of their own, 16em of their type, so the tools stay on one line,
-# and start at the first column's left edge.
+# A listing of short names takes columns 16em of the header's type wide,
+# so the header and tools heading the first column fit it on one line;
+# neither its names nor its commands row set the width.
 def test_a_listing_s_columns_fit_its_names(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-short"
@@ -703,8 +712,8 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
             em: parseFloat(getComputedStyle(row).fontSize), headerLeft: document.querySelector("header").getBoundingClientRect().left,
             mainLeft: document.querySelector("main").getBoundingClientRect().left, toolsFit: tools.scrollWidth <= tools.clientWidth };
     })()""")
-    assert got["widest"] <= got["width"] < got["widest"] + 40, got
-    assert got["header"] == pytest.approx(16 * got["em"], abs=ROUNDING) and got["search"] == pytest.approx(16 * got["em"], abs=ROUNDING), got
+    assert got["widest"] < got["width"] and got["width"] == pytest.approx(16 * got["em"], abs=2), got
+    assert got["header"] == pytest.approx(got["width"], abs=ROUNDING) and got["search"] == pytest.approx(got["width"], abs=ROUNDING), got
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["toolsFit"], got
 
 

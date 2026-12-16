@@ -307,6 +307,7 @@
 		const main = document.querySelector("main");
 		if (main && main.hidden) {
 			main.hidden = false;
+			mount();
 			if (columnar()) keepPlace();
 		}
 		if (pending) {
@@ -682,7 +683,10 @@
 				if (old) old.replaceWith(results);
 				else if (inPlace) (document.querySelector("p.unfound") || main).after(results);
 				else main.before(results);
-				if (!inPlace) main.hidden = true;
+				if (!inPlace) {
+					main.hidden = true;
+					mount();
+				}
 				placeResults();
 				// Typed further down a listing, the results begin above the
 				// window; they come into view under the row.
@@ -1308,8 +1312,10 @@
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
 	// A listing's column is as wide as its widest entry, up to the page's
-	// measure, and its strip spans the window rather than the body, whose
-	// width is the page's. Its strip is then cut to the
+	// measure, and no narrower than 16em of the header's type, so the
+	// header and the tools heading the first column fit it on one line.
+	// Its strip spans the window rather than the body, whose width is the
+	// page's. Its strip is then cut to the
 	// columns the entries fill, so a short listing does not sit at the
 	// left of a wide empty strip.
 	const fit = () => {
@@ -1332,7 +1338,9 @@
 			m.style.columns = "auto";
 			listing.style.width = "max-content";
 			for (const li of rows) li.style.display = "none";
-			const widest = listing.getBoundingClientRect().width;
+			const head = document.querySelector("header");
+			const floor = head ? 16 * parseFloat(getComputedStyle(head).fontSize) : 0;
+			const widest = Math.max(listing.getBoundingClientRect().width, floor);
 			for (const el of [m, listing, ...rows]) {
 				el.style.removeProperty(el === m ? "columns" : el === listing ? "width" : "display");
 				if (!el.style.length) el.removeAttribute("style");
@@ -1370,14 +1378,12 @@
 	// page does, so the view is not columnar then.
 	const columnar = () => document.documentElement.classList.contains("columns") && !!strip() && !strip().hidden;
 	// listed is a listing's list of entries in column view, which sets its
-	// columns by the entries' width and keeps its header over them.
+	// columns by the entries' width.
 	const listed = () => (columnar() && document.body.classList.contains("dir") && strip().querySelector("ul.listing")) || null;
 	// The masthead is the build stamp and the header. In column view they
 	// head the first column, so they move into main and scroll away with
 	// it; out of it, and while the page prints, they go back above the
-	// search row. The stylesheet hides them until they are in place. A
-	// listing's stay above its columns, at the first column's width or
-	// wider, since a column a short name wide is too narrow for them.
+	// search row. The stylesheet hides them until they are in place.
 	// printing is set from beforeprint to afterprint, since a print gets
 	// the page and not the columns.
 	let masthead = [];
@@ -1388,7 +1394,7 @@
 		if (!masthead.length || !masthead[0].isConnected)
 			masthead = [...document.querySelectorAll("body > p.built, body > header")];
 		if (!masthead.length) return;
-		if (columnar() && !printing && !listed()) m.prepend(...masthead);
+		if (columnar() && !printing) m.prepend(...masthead);
 		else (document.querySelector("body > div.search") || m).before(...masthead);
 	};
 	// away marks the strip moved from its start, where the search row
