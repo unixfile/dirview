@@ -508,63 +508,108 @@ func writeLineHead(b *strings.Builder, i int) {
 // writeFlat writes the lines of an unscoped page straight from the
 // tokens, as splitLines and writeLine would, without building the lines.
 // A line opens at its first byte, so text after the last newline makes a
-// line and empty tokens there do not.
+// line and empty tokens there do not. One pass over each token's bytes
+// finds both newlines and the bytes escapeHTML escapes.
 func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
-	row, open, class := 0, false, ""
+	f := flatWriter{b: b, numbered: numbered}
 	for _, tok := range tokens {
 		v := tok.Value
 		if v == "" {
 			continue
 		}
 		c := pandocClass(tok.Type)
-		for v != "" {
-			text, nl := v, false
-			if i := strings.IndexByte(v, '\n'); i >= 0 {
-				text, v, nl = v[:i], v[i+1:], true
+		last := 0
+		for i := 0; i < len(v); i++ {
+			e := flatBytes[v[i]]
+			if e == 0 {
+				continue
+			}
+			f.open()
+			if i > last || e != flatNewline {
+				f.class(c)
+				b.WriteString(v[last:i])
+			}
+			if e == flatNewline {
+				f.close()
 			} else {
-				v = ""
+				b.WriteString(htmlEscapes[e])
 			}
-			if !open {
-				if row > 0 {
-					b.WriteByte('\n')
-				}
-				if numbered {
-					writeLineHead(b, row)
-				} else {
-					b.WriteString("<span>")
-				}
-				open = true
-			}
-			if text != "" {
-				if c != class {
-					if class != "" {
-						b.WriteString("</span>")
-					}
-					if c != "" {
-						b.WriteString(`<span class="`)
-						b.WriteString(c)
-						b.WriteString(`">`)
-					}
-					class = c
-				}
-				escapeHTML(b, text)
-			}
-			if nl {
-				if class != "" {
-					b.WriteString("</span>")
-				}
-				b.WriteString("</span>")
-				row, open, class = row+1, false, ""
-			}
+			last = i + 1
+		}
+		if last < len(v) {
+			f.open()
+			f.class(c)
+			b.WriteString(v[last:])
 		}
 	}
-	if open {
-		if class != "" {
-			b.WriteString("</span>")
-		}
-		b.WriteString("</span>")
+	if f.opened {
+		f.close()
 	}
 }
+
+// flatWriter is writeFlat's place in the page: the row, whether its line
+// is open, and the class of the span open in it.
+type flatWriter struct {
+	b        *strings.Builder
+	numbered bool
+	opened   bool
+	row      int
+	span     string
+}
+
+func (f *flatWriter) open() {
+	if f.opened {
+		return
+	}
+	if f.row > 0 {
+		f.b.WriteByte('\n')
+	}
+	if f.numbered {
+		writeLineHead(f.b, f.row)
+	} else {
+		f.b.WriteString("<span>")
+	}
+	f.opened = true
+}
+
+func (f *flatWriter) class(c string) {
+	if c == f.span {
+		return
+	}
+	if f.span != "" {
+		f.b.WriteString("</span>")
+	}
+	if c != "" {
+		f.b.WriteString(`<span class="`)
+		f.b.WriteString(c)
+		f.b.WriteString(`">`)
+	}
+	f.span = c
+}
+
+func (f *flatWriter) close() {
+	if f.span != "" {
+		f.b.WriteString("</span>")
+	}
+	f.b.WriteString("</span>")
+	f.row, f.opened, f.span = f.row+1, false, ""
+}
+
+// flatBytes marks the bytes writeFlat stops at: a newline, or an index
+// into htmlEscapes.
+var flatBytes = func() (t [256]uint8) {
+	for i, c := range []byte{'"', '\'', '&', '<', '>', 0} {
+		t[c] = uint8(i + 1)
+	}
+	t['\n'] = flatNewline
+	return t
+}()
+
+const flatNewline = 7
+
+// htmlEscapes are escapeHTML's replacements, indexed as flatBytes marks
+// them.
+var htmlEscapes = [...]string{1: "&#34;", 2: "&#39;", 3: "&amp;", 4: "&lt;", 5: "&gt;", 6: "\uFFFD"}
 
 // pageSize guesses the length of highlight's output, so the builder grows
 // once. Each token is weighed at 16 bytes, as if about half carried a
