@@ -657,8 +657,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    and its type is the page's. Its head heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
    search hides the columns it stands above its results. The strip
-   spans the window, and is no wider than the columns the listing
-   fills, nor narrower than the head. */
+   starts at the window's left margin, its columns 2em apart as ls packs
+   them, and is no wider than the columns the listing fills, nor
+   narrower than the head. */
 @property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --colgap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @media screen {
@@ -710,11 +711,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
 /* A listing: the page's type, and a strip the script fits to the
-   entries. A strip wider than the page is centred on it; a narrower one
-   starts at the page's left edge, as the page's text does. --lead is
-   how far left of the page it starts. The strip's stand-in without the
-   script spans the window's columns. */
-:root.columns body.dir.cols { --measure: 24em; --lead: min(0px, (100% - var(--strip)) / 2);
+   entries. It starts at the window's left margin, the body's padding
+   from the window's edge, however wide it is. --lead is how far left of
+   the page it starts. The strip's stand-in without the script spans the
+   window's columns. */
+:root.columns body.dir.cols { --measure: 24em; --lead: min(0px, (100% - 100vw) / 2 + 1em);
   --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
 :root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
 :root.columns body.dir.cols main ul.listing { margin: 0; }

@@ -774,6 +774,13 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert got["widest"] <= got["width"] < got["widest"] + 40, got
     assert got["headerWidth"] == pytest.approx(one, abs=ROUNDING) and got["searchWidth"] == pytest.approx(one, abs=ROUNDING), (got, one)
     assert got["strip"] > got["window"] / 2 and not got["pageScrolls"], got
+    # The columns pack from the window's left margin, 2em apart, as ls
+    # packs them.
+    packed = wide.evaluate("""(() => {
+        const em = parseFloat(getComputedStyle(document.body).fontSize);
+        return { em, gap: parseFloat(getComputedStyle(document.querySelector("main")).columnGap) };
+    })()""")
+    assert got["mainLeft"] == pytest.approx(packed["em"], abs=ROUNDING) and packed["gap"] == pytest.approx(2 * packed["em"], abs=ROUNDING), (got, packed)
     wide.click("input.search")
     at = lambda: wide.evaluate("""(() => { const r = document.querySelector("a.sel").getBoundingClientRect(); return [r.left, r.top, document.querySelector("a.sel").textContent]; })()""")
     for _ in range(4):

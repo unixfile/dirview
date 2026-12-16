@@ -1301,7 +1301,8 @@
 	// columns and gaps, since Firefox lays out in sixtieths of a pixel
 	// and could fit a column fewer in an exact width.
 	// A listing's column is as wide as its widest entry, up to the page's
-	// measure.
+	// measure. Its columns pack from the window's left margin with gaps of
+	// 2em, as ls packs them, and the width left over lies at the right.
 	// Its strip spans the window rather than the body, whose width is the
 	// page's. Its head, the masthead, the timeline line, the views row and
 	// the search row, keeps the page's width, measured into --page-w, as in
@@ -1349,8 +1350,8 @@
 		const em = parseFloat(cs.fontSize);
 		const m = parseFloat(cs.getPropertyValue("--measure"));
 		if (!w || !m) return;
-		const n = Math.max(1, Math.floor((w - 2 * em) / (m + 2 * em)));
-		const gap = Math.max(2 * em, Math.min(8 * em, (w - n * m) / (n + 1)));
+		const n = Math.max(1, Math.floor(listing ? (w - 1) / (m + 2 * em) : (w - 2 * em) / (m + 2 * em)));
+		const gap = listing ? 2 * em : Math.max(2 * em, Math.min(8 * em, (w - n * m) / (n + 1)));
 		const span = (k) => Math.max(Math.min(w - 2 * em, k * m + (k - 1) * gap + 1), listing ? pageW + 1 : 0) + "px";
 		b.style.setProperty("--colgap", gap + "px");
 		b.style.setProperty("--strip", span(n));
