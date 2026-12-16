@@ -1191,3 +1191,35 @@ def test_leet_mode_hides_the_header_in_column_view(servers, wide):
             return p.firstChild.offsetParent !== null;
         })()"""
     )
+
+
+# A version's top line stays one line beside its commit and current
+# links, however long the subject and narrow the window: not justified,
+# and the subject cut with an ellipsis, so no gap opens after the marker.
+def test_a_version_s_top_line_stays_one_line(browser, tmp_path):
+    server = harness.start("default", tmp_path)
+    try:
+        repo = tmp_path / "tree"
+        harness.git(repo, "init", "-q")
+        (repo / "a.md").write_text("# A\n\none\n")
+        harness.git(repo, "add", ".")
+        harness.git(repo, "commit", "-q", "-m", "A subject long enough to need more than the width a phone gives the line")
+        first = harness.git(repo, "rev-parse", "--short", "HEAD")
+        (repo / "a.md").write_text("# A\n\ntwo\n")
+        harness.git(repo, "commit", "-qam", "Second")
+        page = browser.new_page(viewport={"width": 420, "height": 600})
+        page.goto(server.origin.replace(".2:", ".1:") + f"/tree@{first}/a.md", wait_until="load")
+        got = page.evaluate("""(() => {
+            const s = document.querySelector("details.latest > summary");
+            const links = [...document.querySelectorAll("a.now")].map((a) => a.getBoundingClientRect());
+            const r = s.getBoundingClientRect();
+            return { align: getComputedStyle(s).textAlign, height: r.height, line: parseFloat(getComputedStyle(s).lineHeight) || r.height,
+                right: r.right, linksLeft: Math.min(...links.map((l) => l.left)), linksTop: Math.min(...links.map((l) => l.top)), top: r.top,
+                cut: s.scrollWidth > s.clientWidth };
+        })()""")
+        page.close()
+    finally:
+        server.stop()
+    assert got["align"] == "left" and got["cut"], got
+    assert got["height"] < 2 * got["line"], got
+    assert got["right"] <= got["linksLeft"] + ROUNDING and abs(got["linksTop"] - got["top"]) < got["height"], got

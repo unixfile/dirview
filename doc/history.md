@@ -100,7 +100,7 @@ A stardate works the same, eg `dirview@261024.4/`, and a hash of a commit with a
 
 Docs, code pages, listings and search work there as on the tree itself, read from git rather than the disk. Relative links stay in the same version. drvu's script still runs there, so keys, the search box and line marks work as on the tree.
 
-The top line names the commit that last changed the page as of that version, stardate first as in histories, and opens the same timeline with that version marked. At the line's right end, commit opens the commit's page, and current leads to the page as it is, as does the timeline's first row. The breadcrumbs and the tab title carry the hash, eg `drvu @ 5430ac3`.
+The top line names the commit that last changed the page as of that version, stardate first as in histories, and opens the same timeline with that version marked. At the line's right end, commit opens the commit's page, and current leads to the page as it is, as does the timeline's first row. The line stays on one row beside them: a subject too long for it ends in an ellipsis, and hover shows it whole. The breadcrumbs and the tab title carry the hash, eg `drvu @ 5430ac3`.
 
 A version never changes, so it has no live reload, no Delete lock button and no path to copy, and its docs list no backlinks.
 
