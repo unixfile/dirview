@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/alecthomas/chroma/v2"
 )
 
 // A fence in a known language gets pandoc's markup without line numbers;
@@ -232,5 +234,48 @@ func TestBareURLIsLink(t *testing.T) {
 	body := get(s.handler(), "/index.md").Body.String()
 	if !strings.Contains(body, `<a href="https://example.com/x"`) {
 		t.Errorf("bare URL not linked: %s", body)
+	}
+}
+
+// writeFlat writes what splitLines and writeLine write, on token lists
+// that put empty tokens and newlines at the edges of lines.
+func TestWriteFlatMatchesLines(t *testing.T) {
+	tok := func(typ chroma.TokenType, v string) chroma.Token { return chroma.Token{Type: typ, Value: v} }
+	cases := [][]chroma.Token{
+		nil,
+		{tok(chroma.Text, "")},
+		{tok(chroma.Text, "\n")},
+		{tok(chroma.Text, "\n\n")},
+		{tok(chroma.Keyword, "if"), tok(chroma.Text, " x\n")},
+		{tok(chroma.Keyword, "if"), tok(chroma.Text, "\n"), tok(chroma.Text, "")},
+		{tok(chroma.Comment, "/* a\nb */"), tok(chroma.Comment, " c"), tok(chroma.Text, "\n")},
+		{tok(chroma.LiteralString, `"<&>'`), tok(chroma.Text, ""), tok(chroma.LiteralString, "\x00\"\n")},
+		{tok(chroma.Text, "a\n"), tok(chroma.Keyword, ""), tok(chroma.Keyword, "\nb")},
+		{tok(chroma.NameFunction, "f"), tok(chroma.NameFunction, "g"), tok(chroma.Operator, "\n")},
+	}
+	for _, numbered := range []bool{false, true} {
+		for _, tokens := range cases {
+			lines := splitLines(tokens)
+			if len(lines) > 0 && blank(lines[len(lines)-1]) {
+				lines = lines[:len(lines)-1]
+			}
+			var want, got strings.Builder
+			for i, line := range lines {
+				if i > 0 {
+					want.WriteByte('\n')
+				}
+				if numbered {
+					writeLineHead(&want, i)
+				} else {
+					want.WriteString("<span>")
+				}
+				writeLine(&want, line)
+				want.WriteString("</span>")
+			}
+			writeFlat(&got, tokens, numbered)
+			if got.String() != want.String() {
+				t.Errorf("numbered %v, %q:\n got %q\nwant %q", numbered, tokens, got.String(), want.String())
+			}
+		}
 	}
 }

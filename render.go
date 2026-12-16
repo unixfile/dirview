@@ -433,49 +433,137 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 		defer func() { io.WriteString(w, b.String()) }()
 	}
 	lang := langName(lexer)
-	lines := splitLines(tokenise(lexer, code))
+	tokens := tokenise(lexer, code)
+	if !(numbered && scoped) {
+		rows := strings.Count(code, "\n") + 1
+		b.Grow(pageSize(code, len(tokens)+rows, rows, 0, numbered))
+		writeHead(b, lang, numbered, false)
+		writeFlat(b, tokens, numbered)
+		b.WriteString("</code></pre></div>")
+		return
+	}
+	lines := splitLines(tokens)
 	// A final newline ends the last line; it does not start another.
 	if len(lines) > 0 && blank(lines[len(lines)-1]) {
 		lines = lines[:len(lines)-1]
 	}
-	var scopes []scope
-	if numbered && scoped {
-		scopes = findScopes(lines, lang == "python")
+	scopes := findScopes(lines, lang == "python")
+	n := 0
+	for _, line := range lines {
+		n += len(line)
 	}
-	pre := "sourceCode " + lang
-	if numbered {
-		pre = "sourceCode numberSource " + lang + " numberLines"
-	}
-	if len(scopes) > 0 {
-		pre += " scopes"
-	}
-	b.Grow(pageSize(code, lines, len(scopes), numbered))
-	b.WriteString(`<div class="sourceCode"><pre class="` + strings.Join(strings.Fields(pre), " ") + `"><code class="` + strings.TrimSpace("sourceCode "+lang) + `">`)
-	var num [20]byte
+	b.Grow(pageSize(code, n, len(lines), len(scopes), numbered))
+	writeHead(b, lang, numbered, len(scopes) > 0)
 	for i, line := range lines {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
-		if numbered {
-			id := strconv.AppendInt(num[:0], int64(i+1), 10)
-			b.WriteString(`<span id="L`)
-			b.Write(id)
-			b.WriteString(`"><a href="#L`)
-			b.Write(id)
-			b.WriteString(`"></a>`)
-			n := 0
-			for n < len(scopes) && scopes[n].first == i {
-				n++
-			}
-			writeScopes(b, scopes[:n])
-			scopes = scopes[n:]
-		} else {
-			b.WriteString("<span>")
+		writeLineHead(b, i)
+		n := 0
+		for n < len(scopes) && scopes[n].first == i {
+			n++
 		}
+		writeScopes(b, scopes[:n])
+		scopes = scopes[n:]
 		writeLine(b, line)
 		b.WriteString("</span>")
 	}
 	b.WriteString("</code></pre></div>")
+}
+
+// writeHead opens the div, pre and code elements around the lines.
+func writeHead(b *strings.Builder, lang string, numbered, scoped bool) {
+	b.WriteString(`<div class="sourceCode"><pre class="sourceCode`)
+	if numbered {
+		b.WriteString(" numberSource")
+	}
+	if lang != "" {
+		b.WriteString(" " + lang)
+	}
+	if numbered {
+		b.WriteString(" numberLines")
+	}
+	if scoped {
+		b.WriteString(" scopes")
+	}
+	b.WriteString(`"><code class="sourceCode`)
+	if lang != "" {
+		b.WriteString(" " + lang)
+	}
+	b.WriteString(`">`)
+}
+
+// writeLineHead opens numbered line i, counted from 0, with its id and
+// the link to it.
+func writeLineHead(b *strings.Builder, i int) {
+	var num [20]byte
+	id := strconv.AppendInt(num[:0], int64(i+1), 10)
+	b.WriteString(`<span id="L`)
+	b.Write(id)
+	b.WriteString(`"><a href="#L`)
+	b.Write(id)
+	b.WriteString(`"></a>`)
+}
+
+// writeFlat writes the lines of an unscoped page straight from the
+// tokens, as splitLines and writeLine would, without building the lines.
+// A line opens at its first byte, so text after the last newline makes a
+// line and empty tokens there do not.
+func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
+	row, open, class := 0, false, ""
+	for _, tok := range tokens {
+		v := tok.Value
+		if v == "" {
+			continue
+		}
+		c := pandocClass(tok.Type)
+		for v != "" {
+			text, nl := v, false
+			if i := strings.IndexByte(v, '\n'); i >= 0 {
+				text, v, nl = v[:i], v[i+1:], true
+			} else {
+				v = ""
+			}
+			if !open {
+				if row > 0 {
+					b.WriteByte('\n')
+				}
+				if numbered {
+					writeLineHead(b, row)
+				} else {
+					b.WriteString("<span>")
+				}
+				open = true
+			}
+			if text != "" {
+				if c != class {
+					if class != "" {
+						b.WriteString("</span>")
+					}
+					if c != "" {
+						b.WriteString(`<span class="`)
+						b.WriteString(c)
+						b.WriteString(`">`)
+					}
+					class = c
+				}
+				escapeHTML(b, text)
+			}
+			if nl {
+				if class != "" {
+					b.WriteString("</span>")
+				}
+				b.WriteString("</span>")
+				row, open, class = row+1, false, ""
+			}
+		}
+	}
+	if open {
+		if class != "" {
+			b.WriteString("</span>")
+		}
+		b.WriteString("</span>")
+	}
 }
 
 // pageSize guesses the length of highlight's output, so the builder grows
@@ -484,17 +572,13 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 // bash_completion, argparse.py and stdio.h the guess is 7 to 41% over.
 // Slack stays in a cached page unseen, and a builder that doubles leaves
 // up to 100%.
-func pageSize(code string, lines [][]chroma.Token, scopes int, numbered bool) int {
-	tokens := 0
-	for _, line := range lines {
-		tokens += len(line)
-	}
+func pageSize(code string, tokens, lines, scopes int, numbered bool) int {
 	perLine := len("\n<span></span>")
 	if numbered {
 		perLine = len(`\n<span id="L1234"><a href="#L1234"></a></span>`)
 	}
 	box := len(`<i class="scope leaf shade" style="--c:12;--w:34;--d:3"></i>`)
-	return len(code) + len(code)/8 + tokens*16 + len(lines)*perLine + scopes*box
+	return len(code) + len(code)/8 + tokens*16 + lines*perLine + scopes*box
 }
 
 // splitLines splits tokens into lines as chroma.SplitTokensIntoLines
@@ -575,7 +659,9 @@ func writeLine(b *strings.Builder, line []chroma.Token) {
 				b.WriteString("</span>")
 			}
 			if c != "" {
-				b.WriteString(`<span class="` + c + `">`)
+				b.WriteString(`<span class="`)
+				b.WriteString(c)
+				b.WriteString(`">`)
 			}
 			class = c
 		}
