@@ -448,14 +448,16 @@ table.locks .lead { margin: 0 1em 0 0; }
    characters at most, so their columns need no width from the server. */
 ul.listing .lead.size { min-width: 4ch; }
 ul.listing .lead.age { min-width: 3ch; }
-/* The views row is drawn as a code page's: a link per view at the row's
-   right end, in the views' type, and the view on screen in reverse
-   video. --views is that type, resolved in the body's font as a code
-   page's views are. */
+/* The views row is drawn as a code page's: a link per view in the
+   views' type, and the view on screen in reverse video. It stands at the
+   row's left end, over the names it switches, the first view's text in
+   line with theirs. --views is that type, resolved in the body's font as
+   a code page's views are. */
 @property --views { syntax: "<length>"; inherits: true; initial-value: 11px; }
 body { --views: max(calc(58ch / 52), 11px); }
-ul.listing li.cmds { text-align: right; font-size: var(--views); line-height: 1.35; }
+ul.listing li.cmds { font-size: var(--views); line-height: 1.35; }
 ul.listing li.cmds > :is(a, span) { padding: 0 0.4em; margin-left: 0.4em; color: var(--muted); text-decoration-color: var(--rule); }
+ul.listing li.cmds > :first-child { margin-left: -0.4em; }
 ul.listing li.cmds > span { color: var(--page); background: var(--text); }
 ul.listing li.cmds > a:hover { text-decoration-color: currentColor; }
 /* The flags over a details view's columns are links; the one in force is

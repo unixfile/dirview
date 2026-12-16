@@ -99,8 +99,8 @@ def test_details_names_line_up(origin, page):
 
 
 # A listing opens as a code page does: the timeline line, whose menu ends
-# with the history, then the views at the row's right end in the code
-# page's views type. A public server offers no history for a seeded repo,
+# with the history, then the views in the code page's views type, at the
+# row's left end with the first view's text in line with the names. A public server offers no history for a seeded repo,
 # since its forge does not resolve, so this reads a repo in the default
 # server's tree.
 def test_a_listing_opens_as_a_code_page_does(servers, page):
@@ -118,14 +118,15 @@ def test_a_listing_opens_as_a_code_page_does(servers, page):
     got = page.evaluate(
         """(() => {
             const line = document.querySelector("main > details.latest"), row = document.querySelector("ul.listing li.cmds");
-            const last = row.lastElementChild;
+            const first = row.firstElementChild, name = document.querySelector("ul.listing li:not(.cmds) a");
+            const pad = parseFloat(getComputedStyle(first).paddingLeft);
             return { before: !!line && line.getBoundingClientRect().bottom <= row.getBoundingClientRect().top,
-                end: row.getBoundingClientRect().right - last.getBoundingClientRect().right,
+                start: first.getBoundingClientRect().left + pad - name.getBoundingClientRect().left,
                 size: getComputedStyle(row).fontSize, history: !!row.querySelector("a.history") };
         })()"""
     )
     assert got["before"] and not got["history"] and got["size"] == code, (got, code)
-    assert 0 <= got["end"] < 20, got
+    assert abs(got["start"]) <= ROUNDING, got
     page.click("details.latest > summary")
     page.wait_for_selector("details.latest ol.versions li.log a")
     assert page.inner_text("details.latest ol.versions li:last-child") == "<(git log)"
