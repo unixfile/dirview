@@ -64,8 +64,10 @@ type page struct {
 	Crumbs []crumb
 	Kind   string
 	// Columns marks a page that column view can lay out: a doc, a
-	// listing, or a flat code page whose lines all fit a column.
+	// listing, or a flat code page. Cells is a code page's column in
+	// cells, its longest line and a line's number, or 0.
 	Columns bool
+	Cells   int
 	Body    template.HTML
 	Raw     bool
 	PDF     bool          // a link to the page as PDF, beside raw

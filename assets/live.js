@@ -24,6 +24,43 @@
 	try {
 		document.documentElement.classList.toggle("columns", localStorage.getItem(colsKey) === "on");
 	} catch {}
+	// A code page's column is as wide as its longest line and a line's
+	// number, at least 104 cells, data-cells from the server, a cell half
+	// the code's type. In column view a page wider than 104 cells sets its
+	// type smaller so two columns fit, in --code-px, down to the code's
+	// 11px floor. In a window too narrow for two columns at that floor it
+	// keeps one column as without the view, so it has the class cols only
+	// while two fit: one column of it would be the page itself at a
+	// smaller type. A page of 104 cells keeps the view in any window, one
+	// column wide where two do not fit, since its type need not shrink.
+	// sizeCode sets both and reports whether the class changed.
+	const wideCode = () => !!document.body && Number(document.body.dataset.cells) > 104;
+	const sizeCode = () => {
+		const b = document.body;
+		if (!wideCode()) return false;
+		const was = b.classList.contains("cols");
+		b.style.removeProperty("--code-px");
+		b.classList.add("cols");
+		let fits = true;
+		const m = b.querySelector(":scope > main");
+		if (m && document.documentElement.classList.contains("columns")) {
+			const cells = Number(b.dataset.cells), em = parseFloat(getComputedStyle(b).fontSize);
+			const px = (2 * parseFloat(getComputedStyle(m).columnWidth)) / cells;
+			// Two columns and three gaps of 2em, between them and at each
+			// side, as fit counts them, less a pixel for rounding.
+			const most = (b.clientWidth - 6 * em - 1) / cells;
+			fits = most >= 11;
+			if (fits && most < px) b.style.setProperty("--code-px", most + "px");
+		}
+		b.classList.toggle("cols", fits);
+		return was !== fits;
+	};
+	document.addEventListener("DOMContentLoaded", sizeCode);
+	addEventListener("resize", () => {
+		if (!wideCode()) return;
+		const at = place();
+		if (sizeCode()) setColumns(document.documentElement.classList.contains("columns"), at);
+	});
 	// Leet mode shows only the content and the box; noob, the default,
 	// shows the rest. It is kept the same way, on the root as the class
 	// leet. The stylesheet hides the frame; the palette still reaches it.
@@ -225,6 +262,7 @@
 				const held = document.activeElement === box();
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
+				sizeCode();
 				mount();
 				fit();
 				holdText();
@@ -1399,7 +1437,8 @@
 	// the fonts arriving and a live update: the first block that starts in
 	// view keeps its place among the columns shown.
 	// The pages that take column view have the class cols: a doc, a
-	// listing, and a flat code page whose lines all fit a column.
+	// listing, and a flat code page while two of its columns fit at the
+	// code's smallest type.
 	const strip = () => document.querySelector("body.cols > main");
 	// While a listing's search hides main, its results scroll down as a
 	// page does, so the view is not columnar then.
@@ -1415,8 +1454,10 @@
 	// the page and not the columns.
 	let masthead = [];
 	let printing = false;
+	// A code page that lost the class cols in a resize finds main by the
+	// header it still holds.
 	const mount = () => {
-		const m = strip();
+		const m = strip() || document.querySelector("body > main:has(> header)");
 		if (!m) return (masthead = []);
 		if (!masthead.length || !masthead[0].isConnected)
 			masthead = [...document.querySelectorAll("body > p.built, body > header")];
@@ -1535,9 +1576,10 @@
 		if (b) b.setAttribute("aria-pressed", columnar() ? "true" : "false");
 	};
 	// setColumns turns column view on or off and keeps the reader's place.
-	const setColumns = (on) => {
-		const at = place();
+	// at is the place to keep, taken before a resize changed the layout.
+	const setColumns = (on, at = place()) => {
 		document.documentElement.classList.toggle("columns", on);
+		sizeCode();
 		mount();
 		aim = null;
 		lastX = 0;

@@ -263,33 +263,39 @@ func (t *tree) serveCode(w http.ResponseWriter, r *http.Request, name string, in
 	}
 	body.WriteString(code)
 	body.WriteString(`</div>`)
-	t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "code", Columns: !scoped && fitsColumn(b), Body: template.HTML(body.String())})
+	p := page{Title: name, Crumbs: t.crumbs(name), Kind: "code", Body: template.HTML(body.String())}
+	if width, ok := codeWidth(b); ok && !scoped {
+		p.Columns, p.Cells = true, max(width, codeColumn)+numberCells
+	}
+	t.render(w, r, http.StatusOK, p)
 }
 
-// codeColumn is how many cells of code a code page's line holds beside
-// its number; a longer line scrolls sideways on the page. codeLines is
-// one more than the most lines whose numbers fit the four digits the
-// page leaves them.
+// codeLines is one more than the most lines whose numbers fit the four
+// digits a code page leaves them. numberCells is the cells a line's
+// number takes, those digits and a space. codeColumn is the narrowest
+// column of code in column view, in cells, which the page's head needs.
 const (
-	codeColumn = 99
-	codeLines  = 10000
+	codeLines   = 10000
+	numberCells = 5
+	codeColumn  = 99
 )
 
-// fitsColumn reports whether every line of src fits a code page's
-// column, a tab reaching the next multiple of eight as the browser sets
-// it, and whether the file has fewer than codeLines lines. Column view
-// takes only such a file, since a line that scrolls cannot break across
-// columns, and one that wraps reads badly as code; a fifth digit of a
-// line number would hang past the strip's edge and be cut off.
-func fitsColumn(src []byte) bool {
+// codeWidth is how many cells src's longest line takes, a tab reaching
+// the next multiple of eight as the browser sets it, and whether the file
+// has fewer than codeLines lines. Column view sets a code page's column
+// to that width and the number's, so no line wraps, since a line that
+// scrolls cannot break across columns and one that wraps reads badly as
+// code. A file with more lines takes no columns: a fifth digit of a line
+// number would hang past the strip's edge and be cut off.
+func codeWidth(src []byte) (int, bool) {
 	lines := bytes.Count(src, []byte("\n"))
 	if len(src) > 0 && src[len(src)-1] != '\n' {
 		lines++
 	}
 	if lines >= codeLines {
-		return false
+		return 0, false
 	}
-	cell := 0
+	cell, widest := 0, 0
 	for _, r := range string(src) {
 		switch r {
 		case '\n':
@@ -302,11 +308,9 @@ func fitsColumn(src []byte) bool {
 		default:
 			cell += cells(r)
 		}
-		if cell > codeColumn {
-			return false
-		}
+		widest = max(widest, cell)
 	}
-	return true
+	return widest, true
 }
 
 // cells is how many cells r takes in a monospace font: none for a

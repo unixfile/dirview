@@ -677,7 +677,7 @@ COLUMNS = """(() => {
 # doc lies to the right, and the page itself no longer scrolls down. The
 # header stands over the leftmost column, at its left edge and width. The
 # choice outlives a reload, and a code page with a line over 99 columns
-# has no button and keeps one column.
+# has the button too.
 def test_a_doc_reads_in_columns_on_request(servers, wide):
     url = long_doc(servers("default"), "cols-on")
     wide.goto(url + "README.md", wait_until="load")
@@ -706,8 +706,7 @@ def test_a_doc_reads_in_columns_on_request(servers, wide):
     wide.reload(wait_until="load")
     assert wide.evaluate(COLUMNS)["on"]
     wide.goto(url + "wide.go", wait_until="load")
-    assert wide.evaluate("""!document.querySelector("span.menus button.columns")""")
-    assert wide.evaluate("""getComputedStyle(document.querySelector("main")).columnWidth""") == "auto"
+    assert wide.evaluate("""!!document.querySelector("span.menus button.columns")""")
 
 
 HEAD_WIDTH = """document.querySelector("header").getBoundingClientRect().width"""
@@ -883,6 +882,41 @@ def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):
         return l.getClientRects().length > 1 ? 2 : Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight));
     })()""")
     assert rows == 1, rows
+
+
+# A code page with longer lines reads in columns as wide as its longest
+# line, its type smaller so two fit, down to the code's 11px floor; in a
+# window too narrow for two at that floor it keeps one column, as without
+# the view, and takes two again once the window is wide enough.
+def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-longest"
+    tree.mkdir()
+    (tree / "long.go").write_text("".join(f"// {n:04} " + "x" * 131 + "\n" for n in range(600)))
+    (tree / "longer.go").write_text("".join(f"// {n:04} " + "x" * 191 + "\n" for n in range(600)))
+    url = server.origin.replace(".2:", ".1:") + "/tree/cols-longest/"
+    state = """(() => {
+        const l = document.getElementById("L1"), pre = document.querySelector("div.code pre");
+        return { cols: document.body.classList.contains("cols"), shown: document.querySelector("main > header") !== null,
+            rows: l.getClientRects().length, size: parseFloat(getComputedStyle(pre).fontSize) };
+    })()"""
+    wide.goto(url + "long.go", wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate(COLUMNS)
+    assert got["on"] and got["shown"] == 2, got
+    got = wide.evaluate(state)
+    assert got["cols"] and got["shown"] and got["rows"] == 1 and got["size"] >= 11, got
+    wide.set_viewport_size({"width": 1280, "height": 1200})
+    wide.wait_for_timeout(300)
+    got = wide.evaluate(state)
+    assert not got["cols"] and not got["shown"], got
+    wide.set_viewport_size({"width": 1920, "height": 1200})
+    wide.wait_for_timeout(300)
+    got = wide.evaluate(state)
+    assert got["cols"] and got["shown"] and got["rows"] == 1, got
+    wide.goto(url + "longer.go", wait_until="load")
+    got = wide.evaluate(state)
+    assert not got["cols"] and not got["shown"], got
 
 
 # Column view moves by whole columns: Down a column, Space a window of
