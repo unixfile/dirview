@@ -115,7 +115,7 @@ func (r *rubyLex) step(f rbFrame, i int) (int, bool) {
 			r.pop()
 			return 2, true
 		case s[i] == '_' || s[i] >= 'A' && s[i] <= 'Z':
-			e := wordEnd(s, i+1, bWord)
+			e := bWordEnd(s, i+1)
 			r.emit(chroma.NameClass, i, e)
 			r.pop()
 			return e - i, true
@@ -224,7 +224,7 @@ func flagsEnd(s string, i int) int {
 // identEnd returns the end of [a-zA-Z_]\w* at i, or i.
 func identEnd(s string, i int) int {
 	if i < len(s) && isIdentStart(s[i]) {
-		return wordEnd(s, i+1, bWord)
+		return bWordEnd(s, i+1)
 	}
 	return i
 }
@@ -536,7 +536,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 		emit(chroma.Keyword, i, i+8)
 		return 8, true
 	}
-	if rbKeywords[w] {
+	if rbKeywords.has(w) {
 		emit(chroma.Keyword, i, we)
 		return we - i, true
 	}
@@ -579,7 +579,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 		}
 	}
 	switch {
-	case rbPseudo[w]:
+	case rbPseudo.has(w):
 		emit(chroma.KeywordPseudo, i, we)
 		return we - i, true
 	case w == "not" || w == "and" || w == "or":
@@ -588,7 +588,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 	}
 	if we > i && we < len(s) {
 		// (...)\? and (...)!: a mark can follow only the whole word.
-		if s[we] == '?' && rbBuiltinsQ[w] {
+		if s[we] == '?' && rbBuiltinsQ.has(w) {
 			emit(chroma.NameBuiltin, i, we+1)
 			return we + 1 - i, true
 		}
@@ -605,7 +605,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 			emit(chroma.NameBuiltin, i, i+14)
 			return 14, true
 		}
-		if rbBuiltins[w] {
+		if rbBuiltins.has(w) {
 			emit(chroma.NameBuiltin, i, we)
 			return we - i, true
 		}
@@ -671,7 +671,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 			break
 		}
 	case '$':
-		if e := wordEnd(s, i+1, bWord); e > i+1 {
+		if e := bWordEnd(s, i+1); e > i+1 {
 			emit(chroma.NameVariableGlobal, i, e)
 			return e - i, true
 		}
@@ -695,7 +695,7 @@ func (r *rubyLex) root(i int) (int, bool) {
 		}
 	}
 	if ch >= 'A' && ch <= 'Z' {
-		if e := wordEnd(s, i+1, bWord); e > i+1 {
+		if e := bWordEnd(s, i+1); e > i+1 {
 			emit(chroma.NameConstant, i, e)
 			return e - i, true
 		}

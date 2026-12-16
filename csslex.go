@@ -455,7 +455,7 @@ func (c *cssLex) function(s string, i int, push func(cssState), pop func(int)) (
 		return n, ok
 	}
 	if isIdentStart(s[i]) || s[i] == '-' {
-		e := wordEnd(s, i+1, bWord)
+		e := bWordEnd(s, i+1)
 		c.emit(chroma.Name, i, e)
 		return e - i, true
 	}

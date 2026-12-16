@@ -104,14 +104,6 @@ var goBuiltinFuncs = setOf("uint", "uint8", "uint16", "uint32", "uint64", "int",
 var goBuiltinTypes = setOf("uint", "uint8", "uint16", "uint32", "uint64", "int", "int8", "int16", "int32", "int64",
 	"float", "float32", "float64", "complex64", "complex128", "byte", "rune", "string", "bool", "error", "uintptr", "any")
 
-func setOf(words ...string) map[string]bool {
-	m := make(map[string]bool, len(words))
-	for _, w := range words {
-		m[w] = true
-	}
-	return m
-}
-
 // goType follows chroma's Go rules: a name before ( is a function, or a
 // builtin when the ( follows at once.
 func goType(tok token.Token, lit string, paren, tight bool) chroma.TokenType {
@@ -127,9 +119,9 @@ func goType(tok token.Token, lit string, paren, tight bool) chroma.TokenType {
 		switch {
 		case lit == "true" || lit == "false" || lit == "iota" || lit == "nil":
 			return chroma.KeywordConstant
-		case tight && goBuiltinFuncs[lit]:
+		case tight && goBuiltinFuncs.has(lit):
 			return chroma.NameBuiltin
-		case goBuiltinTypes[lit]:
+		case goBuiltinTypes.has(lit):
 			return chroma.KeywordType
 		case paren:
 			return chroma.NameFunction

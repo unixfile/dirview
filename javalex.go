@@ -223,10 +223,10 @@ func (j *javaLex) root(s string, base, i int, stack *[]javaState) (int, bool) {
 	var w string
 	we := i
 	if isIdentStart(ch) {
-		we = wordEnd(s, i+1, bWord)
+		we = bWordEnd(s, i+1)
 		w = s[i:we]
 	}
-	if jvKeywords[w] {
+	if jvKeywords.has(w) {
 		emit(chroma.Keyword, i, we)
 		return we - i, true
 	}
@@ -249,10 +249,10 @@ func (j *javaLex) root(s string, base, i int, stack *[]javaState) (int, bool) {
 		return 10, true
 	}
 	switch {
-	case jvDeclarations[w]:
+	case jvDeclarations.has(w):
 		emit(chroma.KeywordDeclaration, i, we)
 		return we - i, true
-	case jvTypes[w]:
+	case jvTypes.has(w):
 		emit(chroma.KeywordType, i, we)
 		return we - i, true
 	}

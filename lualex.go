@@ -46,7 +46,7 @@ func luaTokens(code string) []chroma.Token {
 				pop()
 				n, ok = 1, true
 			default:
-				if e := wordEnd(s, i, bWord); e > i {
+				if e := bWordEnd(s, i); e > i {
 					if luaDotAhead(s, e) {
 						x.emit(chroma.NameClass, i, e)
 					} else {
@@ -64,7 +64,7 @@ func luaTokens(code string) []chroma.Token {
 				x.emit(chroma.Punctuation, i, i+2)
 				pop()
 				n, ok = 2, true
-			} else if e := wordEnd(s, i, bWord); e > i {
+			} else if e := bWordEnd(s, i); e > i {
 				x.emit(chroma.NameLabel, i, e)
 				if top == luaGoto {
 					pop()
@@ -252,7 +252,7 @@ func luaBaseStep(x *lex, s string, i int, push func(luaState)) (int, bool) {
 		emit(chroma.Punctuation, i, i+1)
 		return 1, true
 	}
-	we := wordEnd(s, i, bWord)
+	we := bWordEnd(s, i)
 	switch w := s[i:we]; w {
 	case "and", "or", "not":
 		emit(chroma.OperatorWord, i, we)
@@ -276,9 +276,9 @@ func luaBaseStep(x *lex, s string, i int, push func(luaState)) (int, bool) {
 		return we - i, true
 	}
 	if isIdentStart(ch) {
-		e := wordEnd(s, i+1, bWord)
+		e := bWordEnd(s, i+1)
 		if e+1 < len(s) && s[e] == '.' && isIdentStart(s[e+1]) {
-			e = wordEnd(s, e+2, bWord)
+			e = bWordEnd(s, e+2)
 		}
 		emit(chroma.Name, i, e)
 		return e - i, true

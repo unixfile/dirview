@@ -107,6 +107,51 @@ func wordEnd(s string, i int, ok func(rune) bool) int {
 	return i
 }
 
+// spaceEnd is wordEnd with isSpace, and bWordEnd and isWordEnd the same
+// with bWord and isWord. They test ASCII bytes in a table and call
+// nothing, since these runs take most of the lexers' scanning.
+func spaceEnd(s string, i int) int { return classEnd(s, i, asciiSpace, isSpace) }
+
+func bWordEnd(s string, i int) int { return classEnd(s, i, asciiWord, bWord) }
+
+func isWordEnd(s string, i int) int { return classEnd(s, i, asciiWord, isWord) }
+
+func classEnd(s string, i int, class uint8, ok func(rune) bool) int {
+	for i < len(s) {
+		if c := s[i]; c < utf8.RuneSelf {
+			if asciiClass[c]&class == 0 {
+				return i
+			}
+			i++
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if !ok(r) {
+			return i
+		}
+		i += n
+	}
+	return i
+}
+
+// asciiClass holds isWord and isSpace for each ASCII byte.
+var asciiClass = func() (t [utf8.RuneSelf]uint8) {
+	for c := range t {
+		if slowWord(rune(c)) {
+			t[c] |= asciiWord
+		}
+		if unicode.IsSpace(rune(c)) {
+			t[c] |= asciiSpace
+		}
+	}
+	return t
+}()
+
+const (
+	asciiWord = 1 << iota
+	asciiSpace
+)
+
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 // isUniDigit is \d as .NET reads it: any decimal digit.
@@ -114,10 +159,22 @@ func isUniDigit(r rune) bool { return unicode.IsDigit(r) }
 
 // isSpace is \s: space, tab, newline, return, form feed and vertical tab,
 // and Unicode spaces.
-func isSpace(r rune) bool { return unicode.IsSpace(r) }
+func isSpace(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r >= 0 && asciiClass[r]&asciiSpace != 0
+	}
+	return unicode.IsSpace(r)
+}
 
 // isWord is \w as .NET reads it: letters, digits, marks and connectors.
 func isWord(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r >= 0 && asciiClass[r]&asciiWord != 0
+	}
+	return slowWord(r)
+}
+
+func slowWord(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Pc, r)
 }
 
@@ -127,4 +184,59 @@ func lineEnd(s string, i int) int {
 		i++
 	}
 	return i
+}
+
+// wordSet is a set of words for the lexers' keyword lists. Most lookups
+// miss, and a miss is mostly settled by the word's length and first byte;
+// a hit takes one hash of four bytes and one comparison. Go's map hashes
+// the whole word and took a sixth of the lexers' time.
+type wordSet struct {
+	lens  uint64    // bit n for a word of n bytes, bit 63 for 63 and over
+	first [4]uint64 // bit c for a word that starts with byte c
+	shift uint8
+	slots []string
+}
+
+func setOf(words ...string) *wordSet {
+	w := &wordSet{shift: 32}
+	for 1<<(32-w.shift) < 4*len(words) {
+		w.shift--
+	}
+	w.slots = make([]string, 1<<(32-w.shift))
+	mask := uint32(len(w.slots) - 1)
+	for _, word := range words {
+		if w.has(word) {
+			continue
+		}
+		w.lens |= 1 << min(len(word), 63)
+		w.first[word[0]>>6] |= 1 << (word[0] & 63)
+		h := w.hash(word)
+		for w.slots[h] != "" {
+			h = (h + 1) & mask
+		}
+		w.slots[h] = word
+	}
+	return w
+}
+
+func (w *wordSet) has(s string) bool {
+	n := len(s)
+	if n == 0 || w.lens&(1<<min(n, 63)) == 0 || w.first[s[0]>>6]&(1<<(s[0]&63)) == 0 {
+		return false
+	}
+	mask := uint32(len(w.slots) - 1)
+	for h := w.hash(s); ; h = (h + 1) & mask {
+		switch w.slots[h] {
+		case s:
+			return true
+		case "":
+			return false
+		}
+	}
+}
+
+func (w *wordSet) hash(s string) uint32 {
+	n := len(s)
+	k := uint32(n) | uint32(s[0])<<8 | uint32(s[n/2])<<16 | uint32(s[n-1])<<24
+	return k * 0x9e3779b1 >> w.shift
 }

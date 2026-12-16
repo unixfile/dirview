@@ -72,7 +72,7 @@ func mysqlLetter(r rune) bool { r = foldRune(r); return r >= 'a' && r <= 'z' }
 // mysqlWordAt returns the end of the word at i and the word folded to
 // lower case, or "" if a rune in it has no ASCII fold.
 func mysqlWordAt(s string, i int) (int, string) {
-	e := wordEnd(s, i, bWord)
+	e := bWordEnd(s, i)
 	var b strings.Builder
 	for k := i; k < e; {
 		r, n := runeAt(s, k)
@@ -142,7 +142,7 @@ func mysqlRootStep(m *lex, s string, i int, depth *int, quote *byte) int {
 	}
 	if !wordBefore(s, i) {
 		if we, w := mysqlWordAt(s, i); w != "" {
-			if mysqlTypes[w] {
+			if mysqlTypes.has(w) {
 				g := spaceEnd(s, we)
 				m.emit(chroma.KeywordType, i, we)
 				m.emit(chroma.TextWhitespace, we, g)
@@ -152,7 +152,7 @@ func mysqlRootStep(m *lex, s string, i int, depth *int, quote *byte) int {
 				}
 				return g
 			}
-			if mysqlKeywords[w] {
+			if mysqlKeywords.has(w) {
 				m.emit(chroma.Keyword, i, we)
 				return we
 			}
@@ -170,7 +170,7 @@ func mysqlRootStep(m *lex, s string, i int, depth *int, quote *byte) int {
 		}
 	}
 	if r, _ := runeAt(s, i); r == '_' || mysqlLetter(r) {
-		e := wordEnd(s, i, isWord)
+		e := isWordEnd(s, i)
 		if g := spaceEnd(s, e); g < len(s) && s[g] == '(' {
 			m.emit(chroma.NameFunction, i, e)
 			m.emit(chroma.TextWhitespace, e, g)

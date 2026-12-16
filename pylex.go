@@ -129,7 +129,7 @@ func (p *pyLex) step(i int, inF bool) int {
 	}
 	e := wordEnd(s, i, isPyPart)
 	w := s[i:e]
-	if e < len(s) && (s[e] == '"' || s[e] == '\'') && pyPrefixes[strings.ToLower(w)] {
+	if e < len(s) && (s[e] == '"' || s[e] == '\'') && pyPrefixes.has(strings.ToLower(w)) {
 		return p.str(i, e)
 	}
 	if !inF {
@@ -137,11 +137,11 @@ func (p *pyLex) step(i int, inF bool) int {
 			p.emit(chroma.Keyword, i, e+5)
 			return e + 5
 		}
-		if pyKeywords[w] {
+		if pyKeywords.has(w) {
 			p.emit(chroma.Keyword, i, e)
 			return e
 		}
-		if pyConstants[w] {
+		if pyConstants.has(w) {
 			p.emit(chroma.KeywordConstant, i, e)
 			return e
 		}
@@ -152,7 +152,7 @@ func (p *pyLex) step(i int, inF bool) int {
 			}
 		}
 	}
-	if pyOpWords[w] {
+	if pyOpWords.has(w) {
 		p.emit(chroma.OperatorWord, i, e)
 		return e
 	}
@@ -161,21 +161,21 @@ func (p *pyLex) step(i int, inF bool) int {
 		case w == "yield" && hasWordAt(s, e, " from"), w == "async" && hasWordAt(s, e, " for"):
 			p.emit(chroma.Keyword, i, wordEnd(s, e+1, isPyPart))
 			return wordEnd(s, e+1, isPyPart)
-		case pyExprKeywords[w]:
+		case pyExprKeywords.has(w):
 			p.emit(chroma.Keyword, i, e)
 			return e
-		case pyConstants[w]:
+		case pyConstants.has(w):
 			p.emit(chroma.KeywordConstant, i, e)
 			return e
 		}
 	}
 	afterDot := i > 0 && s[i-1] == '.'
 	switch {
-	case pyBuiltins[w] && !afterDot:
+	case pyBuiltins.has(w) && !afterDot:
 		p.emit(chroma.NameBuiltin, i, e)
-	case pyMagicFuncs[w]:
+	case pyMagicFuncs.has(w):
 		p.emit(chroma.NameFunctionMagic, i, e)
-	case pyMagicVars[w]:
+	case pyMagicVars.has(w):
 		p.emit(chroma.NameVariableMagic, i, e)
 	default:
 		p.emit(chroma.Name, i, e)
@@ -264,7 +264,7 @@ func (p *pyLex) statement(w string, i, e, ws int) int {
 				j = k
 				continue
 			}
-			k := wordEnd(s, j, isSpace)
+			k := spaceEnd(s, j)
 			if k > j && hasWordAt(s, k, "import") {
 				p.emit(chroma.Text, j, k)
 				p.emit(chroma.KeywordNamespace, k, k+6)
@@ -274,9 +274,9 @@ func (p *pyLex) statement(w string, i, e, ws int) int {
 		}
 	case "import":
 		for j < len(s) {
-			k := wordEnd(s, j, isSpace)
+			k := spaceEnd(s, j)
 			if k > j && hasWordAt(s, k, "as") {
-				if m := wordEnd(s, k+2, isSpace); m > k+2 {
+				if m := spaceEnd(s, k+2); m > k+2 {
 					p.emit(chroma.Text, j, k)
 					p.emit(chroma.Keyword, k, k+2)
 					p.emit(chroma.Text, k+2, m)
@@ -295,7 +295,7 @@ func (p *pyLex) statement(w string, i, e, ws int) int {
 				continue
 			}
 			if k < len(s) && s[k] == ',' {
-				m := wordEnd(s, k+1, isSpace)
+				m := spaceEnd(s, k+1)
 				p.emit(chroma.Text, j, k)
 				p.emit(chroma.Operator, k, k+1)
 				p.emit(chroma.Text, k+1, m)
@@ -317,11 +317,11 @@ func (p *pyLex) decorator(i int) int {
 	}
 	e := wordEnd(s, i+1, isPyPart)
 	for {
-		j := wordEnd(s, e, isSpace)
+		j := spaceEnd(s, e)
 		if j >= len(s) || s[j] != '.' {
 			return e
 		}
-		j = wordEnd(s, j+1, isSpace)
+		j = spaceEnd(s, j+1)
 		if r, _ := runeAt(s, j); j >= len(s) || !isPyStart(r) {
 			return e
 		}
@@ -529,7 +529,7 @@ func (p *pyLex) fexpr(i int) int {
 		if depth == 0 {
 			j := i
 			if c == '=' {
-				j = wordEnd(s, i+1, isSpace)
+				j = spaceEnd(s, i+1)
 			}
 			if j+1 < len(s) && s[j] == '!' && strings.IndexByte("sraf", s[j+1]) >= 0 {
 				j += 2

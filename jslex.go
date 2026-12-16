@@ -77,7 +77,7 @@ func (j *jsLex) step(i int, interp bool) int {
 		}
 	}
 	if r, _ := runeAt(s, i); isSpace(r) {
-		e := wordEnd(s, i, isSpace)
+		e := spaceEnd(s, i)
 		j.emit(chroma.Text, i, e)
 		return e
 	}
@@ -150,23 +150,23 @@ func (j *jsLex) step(i int, interp bool) int {
 		return i + 1
 	}
 	if r, _ := runeAt(s, i); unicode.IsLetter(r) {
-		w := s[i:wordEnd(s, i, isWord)]
+		w := s[i:isWordEnd(s, i)]
 		switch {
-		case jsKeywords[w]:
+		case jsKeywords.has(w):
 			j.emit(chroma.Keyword, i, i+len(w))
 			j.regex = true
 			return i + len(w)
-		case jsDeclarations[w]:
+		case jsDeclarations.has(w):
 			j.emit(chroma.KeywordDeclaration, i, i+len(w))
 			j.regex = true
 			return i + len(w)
-		case jsReserved[w]:
+		case jsReserved.has(w):
 			j.emit(chroma.KeywordReserved, i, i+len(w))
 			return i + len(w)
-		case jsConstants[w]:
+		case jsConstants.has(w):
 			j.emit(chroma.KeywordConstant, i, i+len(w))
 			return i + len(w)
-		case jsBuiltins[w]:
+		case jsBuiltins.has(w):
 			j.emit(chroma.NameBuiltin, i, i+len(w))
 			return i + len(w)
 		}

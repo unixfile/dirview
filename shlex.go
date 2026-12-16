@@ -115,7 +115,7 @@ func (l *shLex) step(i int, st int) int {
 			return i + 2
 		}
 		if r, _ := runeAt(s, i); isWord(r) {
-			e := wordEnd(s, i, isWord)
+			e := isWordEnd(s, i)
 			l.emit(chroma.NameVariable, i, e)
 			return e
 		}
@@ -140,11 +140,11 @@ func (l *shLex) root(i int) int {
 	s := l.src
 	c := s[i]
 	if r, _ := runeAt(s, i); isWord(r) && wordBoundary(s, i) {
-		w := s[i:wordEnd(s, i, isWord)]
+		w := s[i:isWordEnd(s, i)]
 		e := i + len(w)
-		if shKeywords[w] {
+		if shKeywords.has(w) {
 			// (\s*)\b: the spaces go only as far as a boundary follows.
-			ws := wordEnd(s, e, isSpace)
+			ws := spaceEnd(s, e)
 			for ws > e && !wordBoundary(s, ws) {
 				ws--
 			}
@@ -152,7 +152,7 @@ func (l *shLex) root(i int) int {
 			l.emit(chroma.Text, e, ws)
 			return ws
 		}
-		if shBuiltins[w] && e < len(s) {
+		if shBuiltins.has(w) && e < len(s) {
 			if r, _ := runeAt(s, e); isSpace(r) || r == ')' || r == '`' {
 				l.emit(chroma.NameBuiltin, i, e)
 				return e
@@ -200,9 +200,9 @@ func (l *shLex) assignment(i int) int {
 	if r, _ := runeAt(s, i); !isWord(r) || !wordBoundary(s, i) {
 		return i
 	}
-	e := wordEnd(s, i, isWord)
+	e := isWordEnd(s, i)
 	// chroma's \s* here takes Unicode spaces too, eg a no-break space.
-	k := wordEnd(s, e, isSpace)
+	k := spaceEnd(s, e)
 	op := k
 	if op < len(s) && s[op] == '+' {
 		op++
@@ -223,14 +223,14 @@ func shHeredoc(s string, i int) int {
 	if k < len(s) && s[k] == '-' {
 		k++
 	}
-	k = wordEnd(s, k, isSpace)
+	k = spaceEnd(s, k)
 	if k < len(s) && s[k] == '\'' {
 		k++
 	}
 	if k < len(s) && s[k] == '\\' {
 		k++
 	}
-	e := wordEnd(s, k, isWord)
+	e := isWordEnd(s, k)
 	if e == k {
 		return i
 	}
@@ -285,7 +285,7 @@ func (l *shLex) data(i int) int {
 		return i + 1
 	}
 	if r, _ := runeAt(s, i); isSpace(r) {
-		e := wordEnd(s, i, isSpace)
+		e := spaceEnd(s, i)
 		l.emit(chroma.Text, i, e)
 		return e
 	}
@@ -406,7 +406,7 @@ func (l *shLex) interp(i int) int {
 		c := s[i+1]
 		switch {
 		case c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
-			e := wordEnd(s, i+1, isWord)
+			e := isWordEnd(s, i+1)
 			l.emit(chroma.NameVariable, i, e)
 			return e
 		case digitsEnd(s, i+1) > i+1:

@@ -122,8 +122,8 @@ func (p *phpLex) run(s string, base, end int) {
 				n, ok = e-i, true
 			}
 		case phpFunctionname:
-			w := s[i:wordEnd(s, i, bWord)]
-			if w != "" && phpMagicFuncs[foldWord(w)] {
+			w := s[i:bWordEnd(s, i)]
+			if w != "" && phpMagicFuncs.has(foldWord(w)) {
 				emit(chroma.NameFunctionMagic, i, i+len(w))
 				n, ok = len(w), true
 			} else if e := phpIdent(s, i, true); e > i {
@@ -303,12 +303,12 @@ func (p *phpLex) root(s string, base, i int, stack *[]phpState) (int, bool) {
 			}
 		}
 	}
-	if we := wordEnd(s, i, bWord); we > i {
+	if we := bWordEnd(s, i); we > i {
 		switch w := foldWord(s[i:we]); {
-		case phpKeywords[w]:
+		case phpKeywords.has(w):
 			emit(chroma.Keyword, i, we)
 			return we - i, true
-		case phpMagicConstants[w]:
+		case phpMagicConstants.has(w):
 			emit(chroma.NameConstant, i, we)
 			return we - i, true
 		}

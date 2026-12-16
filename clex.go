@@ -133,9 +133,6 @@ func (c *cLex) run(s string, base, end int) {
 
 func atLineStart(s string, i int) bool { return i == 0 || s[i-1] == '\n' }
 
-// spaceEnd returns the end of the run of \s from i.
-func spaceEnd(s string, i int) int { return wordEnd(s, i, isSpace) }
-
 // bWord is a word character as \b reads it: \w and the zero-width joiners.
 func bWord(r rune) bool { return isWord(r) || r == '\u200c' || r == '\u200d' }
 
@@ -525,20 +522,20 @@ func (c *cLex) statements(s string, base, i int, stack *[]cState) (int, bool) {
 	if !isIdentStart(ch) {
 		return 0, false
 	}
-	e := wordEnd(s, i+1, bWord)
+	e := bWordEnd(s, i+1)
 	w := s[i:e]
 	free := !wordAt(s, e) // \b after a word that ends the \w run
 	switch {
-	case free && cKeywords[w]:
+	case free && cKeywords.has(w):
 		c.emit(chroma.Keyword, base+i, base+e)
 		return e - i, true
-	case free && cTypes[w], free && !wordBefore(s, i) && ch >= 'a' && ch <= 'z' && len(w) >= 3 && strings.HasSuffix(w, "_t"):
+	case free && cTypes.has(w), free && !wordBefore(s, i) && ch >= 'a' && ch <= 'z' && len(w) >= 3 && strings.HasSuffix(w, "_t"):
 		c.emit(chroma.KeywordType, base+i, base+e)
 		return e - i, true
-	case free && cReserved[w]:
+	case free && cReserved.has(w):
 		c.emit(chroma.KeywordReserved, base+i, base+e)
 		return e - i, true
-	case free && cBuiltins[w]:
+	case free && cBuiltins.has(w):
 		c.emit(chroma.NameBuiltin, base+i, base+e)
 		return e - i, true
 	}
@@ -581,7 +578,7 @@ func (c *cLex) funcHead(s string, base, i int, stack *[]cState) (int, bool) {
 		if runes < 2 || !isSpace(r) && r != '*' || j >= len(s) || !isIdentStart(s[j]) {
 			continue
 		}
-		ne := wordEnd(s, j+1, bWord)
+		ne := bWordEnd(s, j+1)
 		q := spaceEnd(s, ne)
 		if q >= len(s) || s[q] != '(' {
 			continue
@@ -625,7 +622,7 @@ func (c *cLex) funcHead(s string, base, i int, stack *[]cState) (int, bool) {
 // the closing character punctuation.
 func (c *cLex) headGroups(s string, base, i, name, paren, close, end int) {
 	c.run(s[i:name], base+i, name-i)
-	ne := wordEnd(s, name+1, bWord)
+	ne := bWordEnd(s, name+1)
 	c.emit(chroma.NameFunction, base+name, base+ne)
 	c.run(s[ne:close+1], base+ne, close+1-ne)
 	c.run(s[close+1:end], base+close+1, end-close-1)

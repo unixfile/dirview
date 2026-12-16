@@ -275,20 +275,20 @@ func (t *tsLex) root(s string, i int, stack *[]tsState) (int, bool) {
 		return 1, true
 	}
 	if isIdentStart(ch) {
-		e := wordEnd(s, i+1, bWord)
+		e := bWordEnd(s, i+1)
 		w := s[i:e]
 		var typ chroma.TokenType
 		push := false
 		switch {
-		case tsKeywords[w]:
+		case tsKeywords.has(w):
 			typ, push = chroma.Keyword, true
-		case tsDeclarations[w]:
+		case tsDeclarations.has(w):
 			typ, push = chroma.KeywordDeclaration, true
-		case tsReserved[w]:
+		case tsReserved.has(w):
 			typ = chroma.KeywordReserved
-		case tsConstants[w]:
+		case tsConstants.has(w):
 			typ = chroma.KeywordConstant
-		case tsBuiltins[w]:
+		case tsBuiltins.has(w):
 			typ = chroma.NameBuiltin
 		}
 		if typ != 0 {
@@ -302,11 +302,11 @@ func (t *tsLex) root(s string, i int, stack *[]tsState) (int, bool) {
 			if n, ok := t.module(s, i, stack); ok {
 				return n, ok
 			}
-			if tsTypes[w] {
+			if tsTypes.has(w) {
 				t.emit(chroma.KeywordType, i, e)
 				return e - i, true
 			}
-			if tsReserved2[w] {
+			if tsReserved2.has(w) {
 				t.emit(chroma.KeywordReserved, i, e)
 				return e - i, true
 			}
@@ -332,7 +332,7 @@ func (t *tsLex) root(s string, i int, stack *[]tsState) (int, bool) {
 		}
 	}
 	if isIdentStart(ch) || ch == '$' {
-		e := wordEnd(s, i+1, bWord)
+		e := bWordEnd(s, i+1)
 		t.emit(chroma.NameOther, i, e)
 		return e - i, true
 	}
@@ -374,7 +374,7 @@ func (t *tsLex) root(s string, i int, stack *[]tsState) (int, bool) {
 		*stack = append(*stack, tsInterp)
 		return 1, true
 	case '@':
-		if e := wordEnd(s, i+1, bWord); e > i+1 {
+		if e := bWordEnd(s, i+1); e > i+1 {
 			t.emit(chroma.KeywordDeclaration, i, e)
 			return e - i, true
 		}

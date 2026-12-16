@@ -265,7 +265,7 @@ func ktRootStep(k *lex, s string, i int, push func(ktState)) (int, bool) {
 			}
 		}
 	}
-	if we := wordEnd(s, i, bWord); ktKeywords[s[i:we]] {
+	if we := bWordEnd(s, i); ktKeywords.has(s[i:we]) {
 		emit(chroma.Keyword, i, we)
 		return we - i, true
 	}

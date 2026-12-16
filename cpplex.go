@@ -51,12 +51,12 @@ func (c *cLex) cppStatements(s string, base, i int, stack *[]cState) (int, bool)
 	free := false
 	e := i
 	if isIdentStart(ch) {
-		e = wordEnd(s, i+1, bWord)
+		e = bWordEnd(s, i+1)
 		w = s[i:e]
 		free = !wordAt(s, e)
 	}
 	switch {
-	case free && cppKeywords[w]:
+	case free && cppKeywords.has(w):
 		c.emit(chroma.Keyword, base+i, base+e)
 		return e - i, true
 	case free && w == "enum":
@@ -71,7 +71,7 @@ func (c *cLex) cppStatements(s string, base, i int, stack *[]cState) (int, bool)
 			return m - i, true
 		}
 		fallthrough
-	case free && cppClassWords[w]:
+	case free && cppClassWords.has(w):
 		m := spaceEnd(s, e)
 		c.emit(chroma.Keyword, base+i, base+e)
 		c.emit(chroma.Text, base+e, base+m)
@@ -139,16 +139,16 @@ func (c *cLex) cppStatements(s string, base, i int, stack *[]cState) (int, bool)
 		return 0, false
 	}
 	switch {
-	case free && cKeywords[w]:
+	case free && cKeywords.has(w):
 		c.emit(chroma.Keyword, base+i, base+e)
 		return e - i, true
-	case free && cppTypes[w]:
+	case free && cppTypes.has(w):
 		c.emit(chroma.KeywordType, base+i, base+e)
 		return e - i, true
-	case free && cppReserved[w]:
+	case free && cppReserved.has(w):
 		c.emit(chroma.KeywordReserved, base+i, base+e)
 		return e - i, true
-	case free && cBuiltins[w]:
+	case free && cBuiltins.has(w):
 		c.emit(chroma.NameBuiltin, base+i, base+e)
 		return e - i, true
 	}
@@ -266,7 +266,7 @@ func (c *cLex) classname(s string, base, i int, stack *[]cState) (int, bool) {
 		}
 	}
 	if isIdentStart(s[i]) {
-		e := wordEnd(s, i+1, bWord)
+		e := bWordEnd(s, i+1)
 		c.emit(chroma.NameClass, base+i, base+e)
 		pop()
 		return e - i, true

@@ -222,12 +222,12 @@ func csRootStep(c *lex, s string, i int, stack *[]csState) (int, bool) {
 		for k < len(s) && (s[k] == ' ' || s[k] == '\t') {
 			k++
 		}
-		if e := wordEnd(s, k, bWord); csDirectives[s[k:e]] {
+		if e := bWordEnd(s, k); csDirectives.has(s[k:e]) {
 			emit(chroma.CommentPreproc, i, e)
 			return e - i, true
 		}
 	}
-	we := wordEnd(s, i, bWord)
+	we := bWordEnd(s, i)
 	w := s[i:we]
 	if w == "extern" && !wordBefore(s, i) {
 		if k := spaceEnd(s, we); k > we && strings.HasPrefix(s[k:], "alias") && !wordAt(s, k+5) {
@@ -237,7 +237,7 @@ func csRootStep(c *lex, s string, i int, stack *[]csState) (int, bool) {
 			return k + 5 - i, true
 		}
 	}
-	if csKeywords[w] {
+	if csKeywords.has(w) {
 		emit(chroma.Keyword, i, we)
 		return we - i, true
 	}
@@ -247,10 +247,10 @@ func csRootStep(c *lex, s string, i int, stack *[]csState) (int, bool) {
 		return 8, true
 	}
 	switch {
-	case csDeclarations[w]:
+	case csDeclarations.has(w):
 		emit(chroma.KeywordDeclaration, i, we)
 		return we - i, true
-	case csTypes[w]:
+	case csTypes.has(w):
 		e := we
 		if e < len(s) && s[e] == '?' {
 			e++
