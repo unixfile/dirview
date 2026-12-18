@@ -8,8 +8,8 @@ github.com/dlclark/regexp2/v2 v2.2.1 h1:mf4KkFUj0gJuarK8P+LgiS+Lit7m9N1yAwEfPbee
 github.com/dlclark/regexp2/v2 v2.2.1/go.mod h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU=
 github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUqJM=
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
-github.com/unixfile/hueview v0.1.1-0.20261216151800-8577d315058a h1:af/vHYtgw2KPOf3bj9khh49iplwazKKJI5YZnpJl65o=
-github.com/unixfile/hueview v0.1.1-0.20261216151800-8577d315058a/go.mod h1:0Qrx/vXx/KMjKtUbXWJMjWKuD41DL/uVnAlfkxrVTC8=
+github.com/unixfile/hueview v0.1.1-0.20261217215743-82e032938cb4 h1:iH4hKOnBTx9THpxlLIKhOFLGnNPyFsn09KtwWir5Ifw=
+github.com/unixfile/hueview v0.1.1-0.20261217215743-82e032938cb4/go.mod h1:0Qrx/vXx/KMjKtUbXWJMjWKuD41DL/uVnAlfkxrVTC8=
 github.com/unixfile/kv v0.4.1-0.20261111053906-04904010070f h1:Zl+fI95sUooDMS+aIxucSO4k/9N6GPqkjNNPRzpRUkk=
 github.com/unixfile/kv v0.4.1-0.20261111053906-04904010070f/go.mod h1:s57h3FC/1lJlLKvE/OM7LNm3vMOhwRy7MAJGEShL5Oc=
 github.com/yuin/goldmark v1.8.6 h1:d0VcaP1sx9GkFVkoW+KtggpGi2KZ965i14b0+bDQST4=

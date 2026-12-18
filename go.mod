@@ -4,7 +4,7 @@ go 1.26
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/unixfile/hueview v0.1.1-0.20261216151800-8577d315058a
+	github.com/unixfile/hueview v0.1.1-0.20261217215743-82e032938cb4
 	github.com/unixfile/kv v0.4.1-0.20261111053906-04904010070f
 	github.com/yuin/goldmark v1.8.6
 )

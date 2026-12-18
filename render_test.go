@@ -122,6 +122,29 @@ func TestALongLineLexesAsText(t *testing.T) {
 	}
 }
 
+// A code page in a language chroma lexes answers, whether or not its
+// lexer gets stuck. chroma v2.27.0 loops forever on `a § b` in JSONata,
+// so a page for it never answered.
+func TestAStuckLexerAnswers(t *testing.T) {
+	src := "a § b\n"
+	for _, scoped := range []bool{false, true} {
+		done := make(chan string, 1)
+		go func() {
+			var b strings.Builder
+			highlight(&b, codeLexer("a.jsonata"), src, true, scoped)
+			done <- b.String()
+		}()
+		select {
+		case out := <-done:
+			if !strings.Contains(out, "§") {
+				t.Errorf("scoped %v: no § in %s", scoped, out)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("scoped %v: a.jsonata holding %q took over 10 s", scoped, src)
+		}
+	}
+}
+
 // A relative link to a missing path is marked; others are left alone.
 func TestBrokenLinks(t *testing.T) {
 	missing := func(dest string) bool { return dest == "gone.md" || dest == "a b.md" }
