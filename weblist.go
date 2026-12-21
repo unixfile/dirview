@@ -33,7 +33,8 @@ func (l *listing) fresh() time.Duration {
 }
 
 // list lists the path key, by the first source that answers: the forge's
-// API, a web frontend's index, then the cache.
+// API, then a web frontend's index. No listing comes from the cache,
+// which would show what was read here.
 func (w *web) list(j *webJob, key string, probed bool) {
 	segs := strings.Split(key, "/")
 	l := &listing{at: time.Now()}
@@ -49,18 +50,6 @@ func (w *web) list(j *webJob, key string, probed bool) {
 		}
 		l.failed = append(l.failed, src.name+": "+err.Error())
 		w.step(j, src.name+": "+err.Error())
-	}
-	// A stranger must not learn what others read, so a public server
-	// never lists the cache.
-	if l.source == "" && !w.public {
-		l.source = "the cache"
-		w.step(j, "no source lists "+key+", so the cache does")
-		for _, k := range w.onDiskKeys() {
-			if strings.HasPrefix(k, key+"/") {
-				l.repos = append(l.repos, listed{key: k})
-			}
-		}
-		slices.SortFunc(l.repos, func(a, b listed) int { return strings.Compare(a.key, b.key) })
 	}
 	if len(l.repos) == 0 && probed && len(l.failed) == 0 {
 		l.failed = append(l.failed, "no source lists "+key)

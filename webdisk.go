@@ -45,14 +45,6 @@ func (w *web) eachRepo(fn func(key, dir string)) {
 	}
 }
 
-// onDiskKeys names every repo in the cache. It costs a walk of the
-// cache's directories, where onDisk reads every file's size.
-func (w *web) onDiskKeys() []string {
-	var out []string
-	w.eachRepo(func(key, _ string) { out = append(out, key) })
-	return out
-}
-
 // onDisk is every repo in the cache with its disk use and its last
 // request. Measuring reads every file of every repo, which takes a minute
 // on a full cache of some GiB, so only a caller that shows or acts on

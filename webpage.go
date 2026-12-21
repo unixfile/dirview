@@ -152,8 +152,8 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 	}
 	failed := "Failed first: "
 	if l.source == "" {
-		// A public server keeps the cache to itself, so nothing may have
-		// answered: the page says when it asked, and names no source.
+		// Nothing may have answered, since the cache lists nothing: the
+		// page says when it asked, and names no source.
 		failed = "Failed: "
 		fmt.Fprintf(&body, "<p class=\"own\">Asked at %s.</p>\n", clock(l.at))
 	} else {
@@ -162,9 +162,6 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 			src += ", " + l.asked
 		}
 		fmt.Fprintf(&body, "<p class=\"own\">%d repos, listed by %s at %s.", len(l.repos), esc(src), clock(l.at))
-		if l.source == "the cache" {
-			body.WriteString(" The cache holds only what was read here, so the host may hold more.")
-		}
 		body.WriteString("</p>\n")
 	}
 	if len(l.failed) > 0 {

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// API where it answers, else from the cache.
+// API where it answers, and never from the cache.
 func TestWebLists(t *testing.T) {
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/users/org/repos" {
@@ -28,9 +28,9 @@ func TestWebLists(t *testing.T) {
 		t.Errorf("API listing: %d\n%s", rec.Code, body)
 	}
 	rec = read(t, w, "/"+f.host+"/acct")
-	if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, `href="/`+f.host+`/acct/r/"`) ||
-		!strings.Contains(body, "listed by the cache") {
-		t.Errorf("cache listing: %d\n%s", rec.Code, body)
+	if body := rec.Body.String(); rec.Code != http.StatusNotFound || strings.Contains(body, "acct/r") ||
+		strings.Contains(body, "cache") {
+		t.Errorf("a listing falls back to the cache: %d\n%s", rec.Code, body)
 	}
 	if rec := read(t, w, "/"+f.host+"/nobody"); rec.Code != http.StatusNotFound {
 		t.Errorf("nothing there: %d\n%s", rec.Code, rec.Body)
@@ -47,11 +47,11 @@ func TestWebLists(t *testing.T) {
 	}
 }
 
-// A listing from the cache names the cached repos without measuring them.
-// Measuring reads every file of every repo: on a cache of some GiB a
-// host's page, eg /github.com/, stayed on its reading page for over a
-// minute. A public server's front page measures nothing either.
-func TestWebListsTheCacheWithoutMeasuringIt(t *testing.T) {
+// No page names what the cache holds or measures it: not a host's or
+// an account's listing, nor the front page, on either kind of server.
+// Measuring reads every file of every repo, which took over a minute on a
+// cache of some GiB.
+func TestWebListsNothingOfTheCache(t *testing.T) {
 	f := newForge(t, nil)
 	f.repo(t, "acct/r", map[string]string{"README.md": "x\n"})
 	w := testWeb(t, defaultDisk)
@@ -70,14 +70,16 @@ func TestWebListsTheCacheWithoutMeasuringIt(t *testing.T) {
 	})
 	for _, p := range []string{"/" + f.host + "/acct", "/" + f.host} {
 		rec := read(t, w, p)
-		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, `href="/`+f.host+`/acct/r/"`) ||
-			!strings.Contains(body, "listed by the cache") {
+		if body := rec.Body.String(); rec.Code != http.StatusNotFound || strings.Contains(body, "acct/r") {
 			t.Errorf("%s: %d\n%s", p, rec.Code, body)
 		}
 	}
+	if body := webGet(w, "/").Body.String(); strings.Contains(body, "acct/r") {
+		t.Errorf("the front page names the cache:\n%s", body)
+	}
 	w.wg.Wait()
 	if n := measured.Load(); n != 0 {
-		t.Errorf("listing from the cache measured %d directories", n)
+		t.Errorf("listings measured %d directories", n)
 	}
 	w.public, w.srv.public = true, true
 	if rec := webGet(w, "/"); rec.Code != http.StatusOK {
