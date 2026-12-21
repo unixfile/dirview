@@ -28,19 +28,20 @@
   --shadow: light-dark(#a8a8a8, #050505);
   --light: light-dark(#ffffff, #3a3a3a);
   --shade: light-dark(#ebebeb, #111111);
-  /* The syntax colours. Code needs few: strings in one colour, comments
-     muted, keywords bold in the text colour, the rest text. Errors keep
-     their red. The user chose this on 2026-11-12 from a sketch of four.
-     A palette sets the two colours of its own; the rules for code spans
-     give the rest the text or the muted colour. */
+  /* The syntax colours. Code needs few: strings in one colour, a
+     function's name where it is defined in another, comments muted,
+     keywords bold in the text colour, the rest text. Errors keep their
+     red. A palette sets the three colours of its own; the rules for code
+     spans give the rest the text or the muted colour. */
   --syn-alert: light-dark(#ff0000, #ff6b6b);
   --syn-string: light-dark(#4070a0, #8fb3d9);
+  --syn-function: light-dark(#8a4b08, #e0a060);
 }
 /* green is a palette of its own, picked only in the menu: green text on
    near black, soft rather than bright, so a long read does not glare.
-   Strings are a yellow green and comments muted, as on the other
-   palettes; diffs and the danger colour keep their red, since it
-   carries meaning. Its button in the menu wears it too. A later
+   Strings are a yellow green, function names a pale teal and comments
+   muted, as on the other palettes; diffs and the danger colour keep
+   their red, since it carries meaning. Its button in the menu wears it too. A later
    palette is another block like this one and a button. */
 :root[data-theme="green"], span.menus details.theme button[data-theme="green"] {
   color-scheme: dark;
@@ -61,6 +62,7 @@
   --shade: #060906;
   --syn-alert: #ff6b6b;
   --syn-string: #c8dc8a;
+  --syn-function: #7fd4c4;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -911,6 +913,7 @@ code span.co { color: var(--muted); } /* Comment */
 code span.cv { color: var(--muted); } /* CommentVar */
 code span.do { color: var(--muted); } /* Documentation */
 code span.er { color: var(--syn-alert); font-weight: bold; } /* Error */
+code span.fu { color: var(--syn-function); } /* Function, where it is defined */
 code span.in { color: var(--muted); } /* Information */
 code span.kw { font-weight: bold; } /* Keyword */
 code span.sc { color: var(--syn-string); } /* SpecialChar */

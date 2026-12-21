@@ -316,10 +316,10 @@ func TestWriteFlatMatchesLines(t *testing.T) {
 				} else {
 					want.WriteString("<span>")
 				}
-				writeLine(&want, line)
+				writeLine(&want, line, &defMarker{})
 				want.WriteString("</span>")
 			}
-			writeFlat(&got, tokens, numbered)
+			writeFlat(&got, tokens, numbered, "")
 			if got.String() != want.String() {
 				t.Errorf("numbered %v, %q:\n got %q\nwant %q", numbered, tokens, got.String(), want.String())
 			}

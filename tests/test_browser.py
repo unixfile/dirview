@@ -174,9 +174,11 @@ def test_code_has_no_italics(origin, page):
     assert styles == ["normal"], styles
 
 
-# A code page colours strings and mutes comments; keywords are bold in the
-# text colour, and so is everything else. Named after "Code pages colour
-# strings and comments".
+# A code page colours strings, and a function's name where it is defined
+# in a colour of its own, and mutes comments; keywords are bold in the
+# text colour, and so is everything else, a call included. Bug report 9
+# found code with few strings and comments nearly all in the text colour.
+# Named after "Code pages colour strings and comments".
 def test_code_pages_colour_strings_and_comments(servers, page):
     server = servers("public")
     server.get("/forge.invalid/acct/cols/str.go")
@@ -186,12 +188,14 @@ def test_code_pages_colour_strings_and_comments(servers, page):
             const c = (sel) => getComputedStyle(document.querySelector(sel)).color;
             const k = document.querySelector("code span.kw");
             return { text: getComputedStyle(document.body).color, kw: c("code span.kw"), bold: getComputedStyle(k).fontWeight,
-                fu: c("code span.fu"), st: c("code span.st"), co: c("code span.co") };
+                fu: c("code span.fu"), st: c("code span.st"), co: c("code span.co"),
+                names: [...document.querySelectorAll("code span.fu")].map((s) => s.textContent) };
         })()"""
     )
-    assert got["kw"] == got["text"] and got["fu"] == got["text"], got
+    assert got["kw"] == got["text"], got
     assert int(got["bold"]) >= 700, got
-    assert got["st"] != got["text"] and got["co"] != got["text"] and got["st"] != got["co"], got
+    assert len({got["text"], got["fu"], got["st"], got["co"]}) == 4, got
+    assert got["names"] == ["f"], got
 
 
 # The lines below a 404 read at a listing's size. Named after "Error text

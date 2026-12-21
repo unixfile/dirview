@@ -422,7 +422,7 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 		rows := strings.Count(code, "\n") + 1
 		b.Grow(pageSize(code, len(code)/5+rows, rows, 0, numbered))
 		writeHead(b, lang, numbered, false)
-		writeFlatCode(b, lexer, code, numbered)
+		writeFlatCode(b, lexer, code, numbered, lang)
 		b.WriteString("</code></pre></div>")
 		return
 	}
@@ -438,6 +438,7 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 	}
 	b.Grow(pageSize(code, n, len(lines), len(scopes), numbered))
 	writeHead(b, lang, numbered, len(scopes) > 0)
+	defs := newDefMarker(lang)
 	for i, line := range lines {
 		if i > 0 {
 			b.WriteByte('\n')
@@ -449,7 +450,7 @@ func highlight(w io.Writer, lexer chroma.Lexer, code string, numbered, scoped bo
 		}
 		writeScopes(b, scopes[:n])
 		scopes = scopes[n:]
-		writeLine(b, line)
+		writeLine(b, line, &defs)
 		b.WriteString("</span>")
 	}
 	b.WriteString("</code></pre></div>")
@@ -494,10 +495,10 @@ func writeLineHead(b *strings.Builder, i int) {
 // A line opens at its first byte, so text after the last newline makes a
 // line and empty tokens there do not. One pass over each token's bytes
 // finds both newlines and the bytes escapeHTML escapes.
-func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
-	f := flatWriter{b: b, numbered: numbered}
+func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool, lang string) {
+	f := flatWriter{b: b, numbered: numbered, defs: newDefMarker(lang)}
 	for _, tok := range tokens {
-		f.token(pandocClass(tok.Type), tok.Value)
+		f.token(f.defs.class(pandocClass(tok.Type), tok.Value), tok.Value)
 	}
 	f.end()
 }
@@ -506,8 +507,8 @@ func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool) {
 // writes the tokens. hueview's spans go to the page as they are, so
 // no tokens are made: their strings were most of what the garbage
 // collector scanned on a code page.
-func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered bool) {
-	f := flatWriter{b: b, numbered: numbered}
+func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered bool, lang string) {
+	f := flatWriter{b: b, numbered: numbered, defs: newDefMarker(lang)}
 	start := 0
 	for i := 0; i < len(code); {
 		e := strings.IndexByte(code[i:], '\n') + 1
@@ -538,12 +539,13 @@ func (f *flatWriter) lex(lexer chroma.Lexer, code string) {
 	src, spans, ok := hueview.Spans(lexer, code)
 	if !ok {
 		for _, tok := range hueview.Tokens(lexer, code) {
-			f.token(pandocClass(tok.Type), tok.Value)
+			f.token(f.defs.class(pandocClass(tok.Type), tok.Value), tok.Value)
 		}
 		return
 	}
 	for _, sp := range spans {
-		f.token(pandocClass(sp.Type), src[sp.Start:sp.End])
+		v := src[sp.Start:sp.End]
+		f.token(f.defs.class(pandocClass(sp.Type), v), v)
 	}
 }
 
@@ -591,6 +593,7 @@ type flatWriter struct {
 	opened   bool
 	row      int
 	span     string
+	defs     defMarker
 }
 
 func (f *flatWriter) open() {
@@ -730,14 +733,16 @@ func highlightPage(lexer chroma.Lexer, b []byte, scoped bool) string {
 }
 
 // writeLine writes one line's tokens, merging neighbours of one class.
-func writeLine(b *strings.Builder, line []chroma.Token) {
+// defs carries what it reads of definitions from one line to the next.
+func writeLine(b *strings.Builder, line []chroma.Token, defs *defMarker) {
 	class := ""
 	for _, tok := range line {
+		c := defs.class(pandocClass(tok.Type), tok.Value)
 		v := strings.TrimSuffix(tok.Value, "\n")
 		if v == "" {
 			continue
 		}
-		if c := pandocClass(tok.Type); c != class {
+		if c != class {
 			if class != "" {
 				b.WriteString("</span>")
 			}
