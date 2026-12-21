@@ -1460,18 +1460,21 @@
 		if (last) b.style.setProperty("--strip", span(Math.min(n, colOf(grid(), last) + 1)));
 	};
 	// headGaps starts each column under a listing's head below it: a gap
-	// as tall as the head, down to the views row's foot, leads each column
-	// whose left edge the head reaches. Columns past the head start at the
-	// window's top. Each gap is placed after the one before, since a gap
-	// moves the entries after it.
+	// as tall as the head, down to the views row's foot, or to the first
+	// entry's top where it has no views row, as an account's listing on
+	// the web address, leads each column whose left edge the head reaches.
+	// Columns past the head start at the window's top. Each gap is placed
+	// after the one before, since a gap moves the entries after it.
 	const headGaps = (listing) => {
 		const g = grid();
 		const pageW = parseFloat(getComputedStyle(document.body).getPropertyValue("--page-w")) || 0;
+		if (!pageW) return;
 		const views = listing.querySelector(":scope > li.cmds");
-		if (!views || !pageW) return;
-		const mr = g.m.getBoundingClientRect();
-		const h = views.getBoundingClientRect().bottom - mr.top - (parseFloat(getComputedStyle(g.m).paddingTop) || 0);
 		const rows = [...listing.children].filter((li) => !li.matches(".cmds"));
+		if (!views && !rows.length) return;
+		const foot = views ? views.getBoundingClientRect().bottom : rows[0].getBoundingClientRect().top;
+		const mr = g.m.getBoundingClientRect();
+		const h = foot - mr.top - (parseFloat(getComputedStyle(g.m).paddingTop) || 0);
 		let i = 0;
 		for (let c = 1; c * g.step < pageW; c++) {
 			while (i < rows.length && colOf(g, rows[i]) < c) i++;

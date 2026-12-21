@@ -142,7 +142,13 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		body.WriteString("<ul class=\"listing\">\n")
 		for _, e := range l.repos {
 			name := strings.TrimPrefix(e.key, key+"/")
-			fmt.Fprintf(&body, "<li><a href=\"%s\">%s/</a>", esc((&url.URL{Path: rooted("/" + e.key + "/")}).String()), esc(name))
+			// Column view sets names only, so the link carries the
+			// description too.
+			title := ""
+			if e.desc != "" {
+				title = " title=\"" + esc(e.desc) + "\""
+			}
+			fmt.Fprintf(&body, "<li><a href=\"%s\"%s>%s/</a>", esc((&url.URL{Path: rooted("/" + e.key + "/")}).String()), title, esc(name))
 			if e.desc != "" {
 				fmt.Fprintf(&body, " <span class=\"own desc\">%s</span>", esc(e.desc))
 			}
@@ -161,11 +167,23 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		if l.asked != "" {
 			src += ", " + l.asked
 		}
-		fmt.Fprintf(&body, "<p class=\"own\">%d repos, listed by %s at %s.", len(l.repos), esc(src), clock(l.at))
+		count := fmt.Sprintf("%d repos", len(l.repos))
+		switch {
+		case l.total > len(l.repos):
+			count = fmt.Sprintf("%d %s of %d repos", len(l.repos), l.order, l.total)
+		case l.short != "":
+			count = fmt.Sprintf("%d %s repos, of a count that failed: %s", len(l.repos), l.order, l.short)
+		}
+		fmt.Fprintf(&body, "<p class=\"own\">%s, listed by %s at %s.", esc(count), esc(src), clock(l.at))
 		body.WriteString("</p>\n")
 	}
 	if len(l.failed) > 0 {
 		body.WriteString("<p class=\"own\">" + failed + esc(strings.Join(l.failed, "; ")) + ".</p>\n")
 	}
-	w.render(rw, r, status, key, webCrumbs(key), "index", body.String())
+	if len(l.repos) == 0 {
+		w.render(rw, r, status, key, webCrumbs(key), "index", body.String())
+		return
+	}
+	// A listing lays out in columns as a tree's directory does.
+	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r)})
 }

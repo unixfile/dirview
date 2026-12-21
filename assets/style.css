@@ -763,6 +763,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 /* A gap lies over the head's part in its column, so the pointer passes
    through it to the head's links. */
 :root.columns body.dir.cols main ul.listing > li.head-gap { pointer-events: none; }
+/* Column view sets names, as ls does: an account's repo descriptions
+   would widen every column to the longest. The link's title keeps them. */
+:root.columns body.dir.cols main ul.listing .desc { display: none; }
 }
 
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */
