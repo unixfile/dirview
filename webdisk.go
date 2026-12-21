@@ -56,12 +56,7 @@ func (w *web) onDisk() []cachedRepo {
 		if wt, err := os.Readlink(filepath.Join(p, ".tree")); err == nil {
 			c.size += diskUse(filepath.Join(p, wt))
 		}
-		for _, f := range []string{".used", ".fetched"} {
-			if info, err := os.Stat(filepath.Join(p, f)); err == nil {
-				c.used = info.ModTime()
-				break
-			}
-		}
+		c.used = lastUsed(p)
 		out = append(out, c)
 	})
 	return out
@@ -134,6 +129,86 @@ func (w *web) trim(keep string) error {
 		total -= c.size
 	}
 	return nil
+}
+
+// maxUnread is how long a cached repo stays without a request, and
+// expireEvery how often a server looks for such repos.
+const (
+	maxUnread   = 30 * 24 * time.Hour
+	expireEvery = 24 * time.Hour
+)
+
+// lastUsed is when the repo in dir was last requested, or fetched where
+// no request is on record; zero where neither is.
+func lastUsed(dir string) time.Time {
+	for _, f := range []string{".used", ".fetched"} {
+		if info, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			return info.ModTime()
+		}
+	}
+	return time.Time{}
+}
+
+// expireLoop drops unread repos now and once every expireEvery, until the
+// server ends.
+func (w *web) expireLoop() {
+	w.wg.Go(func() {
+		tick := time.NewTicker(expireEvery)
+		defer tick.Stop()
+		for {
+			w.expire(time.Now())
+			select {
+			case <-tick.C:
+			case <-w.ctx.Done():
+				return
+			}
+		}
+	})
+}
+
+// expire deletes each cached repo nobody has requested for maxUnread
+// before now. A repo in use, fetched here or locked by another server,
+// stays.
+func (w *web) expire(now time.Time) {
+	var old []string
+	w.eachRepo(func(key, dir string) {
+		if now.Sub(lastUsed(dir)) > maxUnread {
+			old = append(old, key)
+		}
+	})
+	for _, key := range old {
+		w.expireRepo(key, now)
+	}
+}
+
+// expireRepo deletes the repo key unless it is in use or was requested
+// since the walk that found it.
+func (w *web) expireRepo(key string, now time.Time) {
+	w.mu.Lock()
+	busy := w.busy[key]
+	w.mu.Unlock()
+	if busy {
+		return
+	}
+	dir := w.dirOf(key)
+	unlock, err := flockDir(dir, syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return
+	}
+	if err == nil {
+		defer unlock()
+	}
+	used := lastUsed(dir)
+	if now.Sub(used) <= maxUnread {
+		return
+	}
+	size := diskUse(dir)
+	w.remove(key)
+	last := "never"
+	if !used.IsZero() {
+		last = used.Format(time.DateTime)
+	}
+	logInfo("dropped %s, %s, last requested %s, since nobody read it for %d days", key, sizeText(size), last, maxUnread/(24*time.Hour))
 }
 
 // drop stops serving the repo key and deletes it from the cache, unless

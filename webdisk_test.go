@@ -69,3 +69,76 @@ func TestWebTrimLeavesALockedRepo(t *testing.T) {
 		t.Error("a stayed once its lock was free")
 	}
 }
+
+// A repo nobody has requested for 30 days goes, at server start and daily
+// after; one requested since, one in use and one another server holds
+// stay.
+func TestWebExpiresUnreadRepos(t *testing.T) {
+	f := newForge(t, nil)
+	keys := []string{"acct/old", "acct/recent", "acct/locked", "acct/busy"}
+	for _, k := range keys {
+		f.repo(t, k, map[string]string{"README.md": k + "\n"})
+	}
+	w := testWeb(t, defaultDisk)
+	dir := map[string]string{}
+	for _, k := range keys {
+		read(t, w, "/"+f.host+"/"+k+"/")
+		dir[k] = filepath.Join(w.root, f.host, filepath.FromSlash(k))
+		age := maxUnread + time.Hour
+		if k == "acct/recent" {
+			age = maxUnread - time.Hour
+		}
+		past := time.Now().Add(-age)
+		os.Chtimes(filepath.Join(dir[k], ".used"), past, past)
+	}
+	unlock, err := flockDir(dir["acct/locked"], syscall.LOCK_EX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	w.mu.Lock()
+	w.busy[f.host+"/acct/busy"] = true
+	w.mu.Unlock()
+
+	w.expireLoop()
+	for end := time.Now().Add(10 * time.Second); exists(dir["acct/old"]) && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if exists(dir["acct/old"]) {
+		t.Error("old, unread for over 30 days, is still cached")
+	}
+	for _, k := range keys[1:] {
+		if !exists(filepath.Join(dir[k], ".git", "HEAD")) {
+			t.Errorf("%s went", k)
+		}
+	}
+	if rec := webGet(w, "/"+f.host+"/acct/old/README.md"); rec.Code != http.StatusAccepted {
+		t.Errorf("old after it went: %d, want a new read", rec.Code)
+	}
+	read(t, w, "/"+f.host+"/acct/old/README.md")
+
+	// Once free, the locked and busy repos go on the next run.
+	unlock()
+	w.mu.Lock()
+	delete(w.busy, f.host+"/acct/busy")
+	w.mu.Unlock()
+	w.expire(time.Now())
+	for _, k := range []string{"acct/locked", "acct/busy"} {
+		if exists(dir[k]) {
+			t.Errorf("%s stayed once free", k)
+		}
+	}
+	for _, k := range []string{"acct/old", "acct/recent"} {
+		if !exists(filepath.Join(dir[k], ".git", "HEAD")) {
+			t.Errorf("%s went, though read within 30 days", k)
+		}
+	}
+	// A repo with no record of a request or a fetch, eg left by a crash,
+	// counts as never read.
+	os.Remove(filepath.Join(dir["acct/recent"], ".used"))
+	os.Remove(filepath.Join(dir["acct/recent"], ".fetched"))
+	w.expire(time.Now())
+	if exists(dir["acct/recent"]) {
+		t.Error("a repo with no request on record stayed")
+	}
+}

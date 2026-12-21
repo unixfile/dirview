@@ -229,6 +229,7 @@ func servePublic(c config) int {
 	publicNet.Store(true)
 	w.slots = make(chan struct{}, cloneSlots)
 	w.srv.live = newLive()
+	w.expireLoop()
 	httpd := &http.Server{Handler: w.srv.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog: log.New(logWriter{}, "", 0)}
 	sigs := make(chan os.Signal, 1)
