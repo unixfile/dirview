@@ -31,6 +31,7 @@ var readerOnly = []string{
 	"(*web).usePrivate",
 	"ownerOnly",
 	"(*server).servePDF",
+	"(*tree).originLink",
 }
 
 // The public executable does not contain the reader's features, so no

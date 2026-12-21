@@ -1940,6 +1940,13 @@
 	});
 	addEventListener("load", toFragment);
 
+	// The origin link keeps the lines marked, eg #L10-L12, since the web
+	// address numbers a file's lines as the checkout does.
+	document.addEventListener("click", (e) => {
+		const a = e.target.closest && e.target.closest("span.menus > a.origin");
+		if (a && /^#L\d+(-L\d+)?$/.test(location.hash)) a.hash = location.hash;
+	});
+
 	// A line's number marks the line and puts it in the address, eg #L42;
 	// clicking the marked line's number again clears both. An empty
 	// fragment unmarks the line, since replaceState alone leaves :target

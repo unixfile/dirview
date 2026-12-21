@@ -91,7 +91,10 @@ type page struct {
 	// in the user's checkout of the repo, and CheckoutDir that checkout's
 	// directory, or "" where no served tree holds one.
 	Checkout, CheckoutDir string
-	Built                 *stamp // when the binary was built, above the header, with --debug; none on a share
+	// Origin is, for a page of a checkout, the same page on the web
+	// address as origin has it, or "" where the repo has no origin there.
+	Origin string
+	Built  *stamp // when the binary was built, above the header, with --debug; none on a share
 }
 
 func (t *tree) title(name string) string {
@@ -198,6 +201,9 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 	// Any page links the checkout, a missing one too, since a file not
 	// yet pushed is in the checkout alone.
 	p.Checkout, p.CheckoutDir = t.checkoutLink(r)
+	if t.srv != nil && t.srv.origin != nil {
+		p.Origin = t.srv.origin(t, t.name(r.URL.Path))
+	}
 	render(w, r, status, p)
 }
 

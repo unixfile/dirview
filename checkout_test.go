@@ -178,3 +178,49 @@ func TestScanCheckouts(t *testing.T) {
 		t.Errorf("the worktree's origin: %q", originURL(co))
 	}
 }
+
+// A checkout's page links the same page on the web address by its origin:
+// a file, a directory or the root, in a tree that is the repo or holds it.
+// A repo without origin, a path outside a repo and a server without the
+// web address have no link.
+func TestCheckoutLinksOrigin(t *testing.T) {
+	scratch := t.TempDir()
+	co := filepath.Join(scratch, "github.com", "acct", "docs")
+	os.MkdirAll(filepath.Join(co, "guide"), 0o755)
+	gitDo(t, co, "init", "-q")
+	gitDo(t, co, "remote", "add", "origin", "git@github.com:Acct/Docs.git")
+	os.WriteFile(filepath.Join(co, "guide", "a b.md"), []byte("Guide\n"), 0o644)
+	bare := filepath.Join(scratch, "bare")
+	os.MkdirAll(bare, 0o755)
+	gitDo(t, bare, "init", "-q")
+	os.WriteFile(filepath.Join(bare, "x.md"), []byte("X\n"), 0o644)
+	os.WriteFile(filepath.Join(scratch, "loose.md"), []byte("Loose\n"), 0o644)
+
+	home := newServer().local()
+	home.webURL = "http://127.31.1.2"
+	addTree(t, home, scratch, rooted("/scratch/"), "~/scratch")
+	addTree(t, home, co, rooted("/docs/"), "~/docs")
+	link := func(href string) string { return `<a class="origin" href="` + href + `"` }
+	web := "http://127.31.1.2/github.com/acct/docs/"
+	for _, c := range []struct{ path, want string }{
+		{"/scratch/github.com/acct/docs/guide/a%20b.md", web + "guide/a%20b.md"},
+		{"/scratch/github.com/acct/docs/guide/", web + "guide/"},
+		{"/scratch/github.com/acct/docs/", web},
+		{"/docs/guide/a%20b.md", web + "guide/a%20b.md"},
+		{"/docs/", web},
+	} {
+		rec := get(home.handler(), rooted(c.path))
+		if !strings.Contains(rec.Body.String(), link(c.want)) {
+			t.Errorf("%s: %d, no %s in\n%s", c.path, rec.Code, link(c.want), rec.Body)
+		}
+	}
+	for _, p := range []string{"/scratch/bare/x.md", "/scratch/loose.md", "/scratch/"} {
+		if body := get(home.handler(), rooted(p)).Body.String(); strings.Contains(body, ">origin</a>") {
+			t.Errorf("%s links origin:\n%s", p, body)
+		}
+	}
+	home.webURL = ""
+	if body := get(home.handler(), rooted("/docs/")).Body.String(); strings.Contains(body, ">origin</a>") {
+		t.Errorf("a server without the web address links origin:\n%s", body)
+	}
+}

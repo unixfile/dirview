@@ -82,12 +82,13 @@ type server struct {
 	homeURL string
 	// What only the reader's executable serves, set by local and nil in
 	// the public executable, which so does not contain their code: the
-	// stop buttons' form, the bug button's form, a page as PDF and the
-	// index at /.
+	// stop buttons' form, the bug button's form, a page as PDF, the
+	// index at / and the origin link, which reads a checkout's git config.
 	stopForm http.HandlerFunc
 	bugForm  http.HandlerFunc
 	pdf      func(w http.ResponseWriter, r *http.Request, t *tree, name string)
 	index    func(w http.ResponseWriter, r *http.Request, status int, msg string)
+	origin   func(t *tree, name string) string
 }
 
 func newServer() *server {
@@ -97,6 +98,7 @@ func newServer() *server {
 // local gives s what only the reader's executable serves.
 func (s *server) local() *server {
 	s.stopForm, s.bugForm, s.index, s.pdf = s.handleStop, s.handleBug, s.serveIndex, s.servePDF
+	s.origin = (*tree).originLink
 	return s
 }
 

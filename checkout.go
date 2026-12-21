@@ -322,3 +322,43 @@ func (t *tree) checkoutLink(r *http.Request) (link, dir string) {
 	}
 	return c.link(co, t.name(r.URL.Path)), tildePath(co.dir)
 }
+
+// originLink is the page at name of t, a tree of the default address, on
+// the web address as origin has it, eg
+// http://127.31.1.2/github.com/owner/repo/main.go, or "" where name lies
+// in no repo or its origin names no repo on a host. A file not pushed is
+// a 404 there, as a file not in the checkout is a 404 in the other
+// direction.
+func (t *tree) originLink(name string) string {
+	if t.web != nil || t.base != nil || t.at != nil || t.shared || t.public || t.srv == nil || t.srv.webURL == "" {
+		return ""
+	}
+	dir, spec, err := t.gitPlace(name)
+	if err != nil {
+		return ""
+	}
+	root := dir
+	for !exists(filepath.Join(root, ".git")) {
+		up := filepath.Dir(root)
+		if up == root {
+			return ""
+		}
+		root = up
+	}
+	key := repoKey(originURL(root))
+	if key == "" {
+		return ""
+	}
+	rel, err := filepath.Rel(root, filepath.Join(dir, spec))
+	if err != nil {
+		return ""
+	}
+	p := "/" + key + "/"
+	if rel = filepath.ToSlash(rel); rel != "." {
+		p += rel
+		if spec == "." {
+			p += "/"
+		}
+	}
+	return t.srv.webURL + (&url.URL{Path: p}).EscapedPath()
+}
