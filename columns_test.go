@@ -10,7 +10,7 @@ import (
 // Column view lays out every page that takes it: a doc, a listing in
 // either view, and a flat code page, whose column is as wide as its
 // longest line. Such a page's header carries the columns button and its
-// body the class cols; a code page's other views and a history keep one
+// body the class cols; a code page's scopes view and a history keep one
 // column.
 func TestColumnViewTakesDocsListingsAndFittingCode(t *testing.T) {
 	s, _, dir := serveTree(t)
@@ -97,5 +97,17 @@ func TestCodeWidth(t *testing.T) {
 		if width, ok := codeWidth([]byte(c.src)); width != c.width || ok != c.ok {
 			t.Errorf("codeWidth(%.40q) = %d, %v, want %d, %v", c.src, width, ok, c.width, c.ok)
 		}
+	}
+}
+
+// A tree page takes column view too, as bug report 12 asked: its header
+// carries the columns button and its body the class cols.
+func TestColumnViewTakesTreePages(t *testing.T) {
+	fakeSyntax(t)
+	s, _, dir := serveTree(t)
+	os.WriteFile(filepath.Join(dir, "f.go"), []byte("func f() {\n\treturn\n}\n"), 0o644)
+	body := get(s.handler(), "/f.go?tree").Body.String()
+	if !strings.Contains(body, `<div class="syntax"`) || !strings.Contains(body, `<body class="tree cols"`) || !strings.Contains(body, `<button class="columns"`) {
+		t.Errorf("tree page without column view:\n%s", body)
 	}
 }

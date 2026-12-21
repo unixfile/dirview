@@ -891,6 +891,30 @@ def test_a_code_page_that_fits_reads_in_columns(servers, wide):
         assert col[0] == 0 and col[1] > 0, (width, col)
 
 
+# A tree page reads in columns too, as bug report 12 asked: the columns
+# button is there, the tree flows into a second column, and opening a
+# fold leaves its summary where it stood, its rows flowing on below it.
+def test_a_tree_page_reads_in_columns(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-tree"
+    tree.mkdir()
+    (tree / "many.go").write_text("package main\n\n" + "".join(f"func f{n}() {{\n\treturn\n}}\n\n" for n in range(120)))
+    wide.goto(server.origin.replace(".2:", ".1:") + "/tree/cols-tree/many.go?tree", wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate(COLUMNS)
+    assert got["on"] and got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
+    summary = """(() => {
+        const s = [...document.querySelectorAll("div.syntax summary")].find((s) => s.textContent.includes("func f5()"));
+        const r = s.getBoundingClientRect();
+        return { at: [Math.round(r.left), Math.round(r.top)], open: s.parentNode.open };
+    })()"""
+    before = wide.evaluate(summary)
+    wide.evaluate("""[...document.querySelectorAll("div.syntax summary")].find((s) => s.textContent.includes("func f5()")).click()""")
+    wide.wait_for_timeout(300)
+    after = wide.evaluate(summary)
+    assert not before["open"] and after["open"] and after["at"] == before["at"], (before, after)
+
+
 # A code page's line of 99 columns stays on one row in column view, also
 # where the code's type stops shrinking, eg in a window 1280 px wide.
 def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):

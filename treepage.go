@@ -246,7 +246,7 @@ func (t *tree) serveCode(w http.ResponseWriter, r *http.Request, name string, in
 			body.WriteString(`<div class="code">` + codeViews(name, "tree"))
 			body.WriteString(rows)
 			body.WriteString(`</div>`)
-			t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "tree", Body: template.HTML(body.String())})
+			t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "tree", Columns: true, Body: template.HTML(body.String())})
 			return
 		}
 		logErr("no syntax tree for %s: %v", name, err)
