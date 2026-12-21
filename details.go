@@ -38,6 +38,12 @@ func detailSort(v string, version bool) (key string, rev bool) {
 	return "", false
 }
 
+// noAges tells a tree whose files' times say nothing of when they
+// changed: a version, since git keeps no modification times, and a
+// cached repo's worktree, whose files all carry the time of its checkout.
+// Such a tree shows no ages and offers no -t.
+func (t *tree) noAges() bool { return t.at != nil || t.web != nil }
+
 // sortFlags writes a sort as its query value, eg "rt". The r leads, so a
 // header's S or t keeps its place at the column's right edge when a
 // click adds the r.

@@ -400,7 +400,7 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 		info fs.FileInfo // nil when unknown or refused
 	}
 	details := r.URL.Query().Has("details")
-	sortKey, sortRev := detailSort(r.URL.Query().Get("details"), t.at != nil)
+	sortKey, sortRev := detailSort(r.URL.Query().Get("details"), t.noAges())
 	// Entries reached through a link out of the tree are checked one by
 	// one, since each may be refused. So is every entry of a shared tree.
 	// A version holds only what git stored, so nothing leads out of it.
@@ -484,14 +484,14 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	// The details view names the sorts it offers, so the palette lists
 	// every one from either view: -S and -t, or -S alone on a version,
 	// which has no ages.
-	sorts := " data-sorts=\"" + sortsOffered(t.at != nil) + "\""
+	sorts := " data-sorts=\"" + sortsOffered(t.noAges()) + "\""
 	detailsLink := "<span" + sorts + ">" + template.HTMLEscapeString(detailsCmd(flags, details)) + "</span>"
 	if !details {
 		detailsLink = "<a href=\"?details\"" + sorts + ">" + template.HTMLEscapeString(detailsLabel) + "</a>"
 	}
 	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink + "</li>\n")
 	if details {
-		body.WriteString(detailHeader(sortKey, sortRev, t.at != nil))
+		body.WriteString(detailHeader(sortKey, sortRev, t.noAges()))
 	}
 	if name != "." {
 		body.WriteString("<li>" + lead + "<a href=\"../" + view + "\">../</a></li>\n")
@@ -507,7 +507,7 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 			href += view
 		}
 		if details {
-			lead = detailFields(it.info, it.dir, t.at != nil, now)
+			lead = detailFields(it.info, it.dir, t.noAges(), now)
 		}
 		if it.ref != nil && (t.shared || t.public) {
 			fmt.Fprintf(&body, "<li class=\"refused\">%s%s <span class=\"own\">refused</span></li>\n", lead, template.HTMLEscapeString(label))

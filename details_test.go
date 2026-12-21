@@ -88,6 +88,23 @@ func TestDetailsOfAVersion(t *testing.T) {
 	}
 }
 
+// A cached repo's worktree has sizes but no ages and no -t, since every
+// file carries the time of its checkout.
+func TestDetailsOfACachedRepo(t *testing.T) {
+	s, tr, _ := serveTree(t)
+	tr.web = &webRepo{key: "github.com/a/b", tree: tr, named: shownCommit{dir: tr.dir, label: "abc1234", addr: "abc1234"}}
+	body := get(s.handler(), "/a/?details=t").Body.String()
+	for _, want := range []string{
+		`<span class="lead num size">23</span> <span class="lead num age"></span> <a href="b.go">`,
+		`<span data-sorts="S">ls -l</span>`,
+		`<span class="lead num age"></span> <span><a class="on" href="?details=r">-</a></span></li>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("cached repo details lack %s:\n%s", want, body)
+		}
+	}
+}
+
 // The flags over the details view's columns sort it as ls does: a first
 // click sorts, a second reverses, a third returns to name order. The
 // view's command names the flags, and directory links keep them.
