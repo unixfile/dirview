@@ -514,6 +514,12 @@ input.search {
   padding: 0.15em 0.4em;
 }
 input.search:focus { outline: none; }
+/* The web address's box for a repo is drawn as the search box is, on a
+   row of its own. */
+form.repo { display: flex; margin: 0 0 1.2em; font-family: "Iosevka", "Iosevka web", monospace; font-variant-ligatures: none; }
+form.repo > input { font: inherit; border: 1px solid var(--text); border-radius: 0; flex: 1 1 auto; min-width: 0;
+  color: inherit; background: var(--page); padding: 0.15em 0.4em; }
+form.repo > input:focus { outline: none; }
 /* The switch names the mode it leads to. */
 button.switch > span.noob, :root.leet button.switch > span.leet { display: none; }
 :root.leet button.switch > span.noob { display: inline; }

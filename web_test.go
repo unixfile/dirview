@@ -197,9 +197,6 @@ func TestWebReadsARepoOnTheVisit(t *testing.T) {
 	if rec := webGet(w, "/"+f.host+"/acct/docs"); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/"+f.host+"/acct/docs/" {
 		t.Errorf("repo without slash: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	if body := webGet(w, "/").Body.String(); !strings.Contains(body, f.host+"/acct/docs/") {
-		t.Errorf("the root does not list the cached repo:\n%s", body)
-	}
 	// A cache deleted under the server is read again.
 	os.RemoveAll(filepath.Join(w.root, f.host))
 	if rec := webGet(w, path); rec.Code != http.StatusAccepted {

@@ -203,9 +203,16 @@ func TestBaseHoldsEveryWebURL(t *testing.T) {
 	} else if want := `href="/x/github.com/junegunn/fzf/"`; !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("the forge link is not below the base; want %s in\n%s", want, rec.Body)
 	}
-	// Only the repo and the root are followed: a host's or an account's
-	// page would ask the forge for a listing.
-	seen := crawl(t, w.srv.handler(), "/x", "/x", func(u *url.URL) bool {
+	// The crawl starts in the repo, since the root names nothing in the
+	// cache. Only the repo and the root are followed: a host's or an
+	// account's page would ask the forge for a listing.
+	if body := webGet(w, "/x/").Body.String(); !strings.Contains(body, `<form class="repo" action="/x/"`) {
+		t.Errorf("the box is not below the base:\n%s", body)
+	}
+	if loc := webGet(w, "/x/?repo=github.com/junegunn/fzf").Header().Get("Location"); loc != "/x/github.com/junegunn/fzf" {
+		t.Errorf("the box leads to %s", loc)
+	}
+	seen := crawl(t, w.srv.handler(), "/x", repo, func(u *url.URL) bool {
 		return u.Path == "/x/" || strings.HasPrefix(u.Path, repo)
 	}, "Host", "127.31.1.2")
 	for _, part := range []string{repo + "main.go", repo + "guide/a.md", "?log", "?commit="} {

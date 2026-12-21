@@ -34,39 +34,40 @@ func (w *web) fail(rw http.ResponseWriter, r *http.Request, status int, msg stri
 		"<pre class=\"error\">"+template.HTMLEscapeString(msg)+"</pre>")
 }
 
-// serveRoot lists the cache: each repo, its size and its last request. A
-// public server says only how to read a repo.
+// serveRoot holds a box that takes a repo, and says how to read one; on
+// a reader's server it links back to the trees. It names nothing in the
+// cache. The box asks /?repo=, which redirects to the repo.
 func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
-	esc := template.HTMLEscapeString
-	var total int64
-	var body strings.Builder
-	fmt.Fprintf(&body, "<p class=\"own\">Type a forge's host and a path after this address, eg <a href=\"%[1]s/github.com/junegunn/fzf/\">%[1]s/github.com/junegunn/fzf</a>, to read that repo, or <a href=\"%[1]s/git.suckless.org/\">%[1]s/git.suckless.org</a> to list a host's repos.</p>\n", basePath)
-	if w.public {
-		w.render(rw, r, http.StatusOK, "web", []crumb{{Label: "index"}}, "index", body.String())
+	if q := strings.TrimSpace(r.URL.Query().Get("repo")); q != "" {
+		http.Redirect(rw, r, repoTarget(q), http.StatusSeeOther)
 		return
 	}
-	repos := w.onDisk()
-	slices.SortFunc(repos, func(a, b cachedRepo) int { return strings.Compare(a.key, b.key) })
-	if len(repos) > 0 {
-		var sizes []string
-		for _, c := range repos {
-			sizes = append(sizes, sizeText(c.size))
-		}
-		// The size leads, aligned right as numbers are; when it was
-		// read follows the name.
-		body.WriteString("<table class=\"locks own\"" + leadStyle(sizes) + ">\n")
-		for i, c := range repos {
-			total += c.size
-			fmt.Fprintf(&body, "<tr><td><span class=\"since lead num\">%s</span> <a href=\"%s\">%s</a> <span class=\"since\">last read %s</span></td></tr>\n",
-				sizes[i], esc((&url.URL{Path: rooted("/" + c.key + "/")}).String()), segments(c.key), clock(c.used))
-		}
-		body.WriteString("</table>\n")
-	}
-	fmt.Fprintf(&body, "<p class=\"own\">The cache in %s holds %d repos in %s of its %s.</p>\n", esc(tildePath(w.root)), len(repos), sizeText(total), sizeText(w.limit))
-	if u := w.srv.homeURL; u != "" {
+	esc := template.HTMLEscapeString
+	var body strings.Builder
+	fmt.Fprintf(&body, "<form class=\"repo\" action=\"%s/\" method=\"get\"><input type=\"text\" name=\"repo\" placeholder=\"github.com/owner/repo, or a repo's URL\" aria-label=\"A repo to read, or a host whose repos to list\" autocomplete=\"off\" spellcheck=\"false\" autofocus></form>\n", basePath)
+	fmt.Fprintf(&body, "<p class=\"own\">Enter a repo, eg github.com/junegunn/fzf, a forge's link to a file in one, or a git remote, eg git@codeberg.org:owner/repo. A host or an account lists its repos, eg git.suckless.org. A path after this address does the same, eg <a href=\"%[1]s/github.com/junegunn/fzf/\">%[1]s/github.com/junegunn/fzf</a>.</p>\n", basePath)
+	if u := w.srv.homeURL; u != "" && !w.public {
 		fmt.Fprintf(&body, "<p class=\"own\">Trees: <a href=\"%s/\">%s/</a></p>\n", esc(u), esc(strings.TrimPrefix(u, "http://")))
 	}
 	w.render(rw, r, http.StatusOK, "web", []crumb{{Label: "index"}}, "index", body.String())
+}
+
+// repoTarget is the URL on the web address for what the box took: a path,
+// with or without https://, which the router reads as a pasted URL, or a
+// git remote in ssh or scp form, eg git@github.com:junegunn/fzf.git. A
+// marked line, eg #L10, goes along.
+func repoTarget(q string) string {
+	web := strings.HasPrefix(q, "https://") || strings.HasPrefix(q, "http://")
+	colon, slash := strings.Index(q, ":"), strings.Index(q, "/")
+	if remote := strings.Contains(q, "://") || colon >= 0 && (slash < 0 || colon < slash); remote && !web {
+		if key := repoKey(q); key != "" {
+			return (&url.URL{Path: rooted("/" + key + "/")}).String()
+		}
+	}
+	q = strings.TrimPrefix(strings.TrimPrefix(q, "https://"), "http://")
+	p, frag, _ := strings.Cut(q, "#")
+	p, _, _ = strings.Cut(p, "?")
+	return (&url.URL{Path: rooted(path.Clean("/" + p)), Fragment: frag}).String()
 }
 
 // serveJob shows what a visit set going: the reading page.
