@@ -62,6 +62,8 @@ The share button here copies the forge's own link at the commit the page shows, 
 
 When you have a checkout of the repo, the header links `checkout`: the same page in your checkout, on the default address, with its uncommitted changes and branches. A file the checkout lacks leads to the checkout's root. A file you have not pushed is a 404 here, and its link opens it in the checkout. drvu finds the checkout by the origin URL in its git config, in https, ssh or scp form; a URL from an include or `insteadOf` goes unseen. It looks inside the trees the default address serves, at most three levels below a tree's root, eg `github.com/owner/repo` below `~/scratch`. It looks nowhere else, so a checkout no tree holds gets no link. A scan runs beside the pages and again a minute after the last, so a new clone or a tree just served gets its link on a later page. `drvu-public` has no link.
 
+The other way, a page of a checkout on the default address links `origin`: the same page on the web address, as origin has it. drvu reads origin's URL from the repo the page lies in, in the forms above; a repo without origin, or with origin on this machine, has no link. Lines you marked go along, eg `#L10-L12`. A file you have not pushed is a 404 there. A tree on another address, or a share, has no link, since only the default address's server knows the web address.
+
 ## Listings
 
 A path that names no repo lists the repos below it, eg `/github.com/junegunn` or `/git.suckless.org`. git cannot list an account, so here alone drvu asks something else, in this order:
