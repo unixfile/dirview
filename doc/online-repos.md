@@ -73,6 +73,8 @@ A path that names no repo lists the repos below it, eg `/github.com/junegunn` or
 
 A listing that neither gives is a 404, never the cache, so no page shows what was read here. The listing names its source and the sources that failed first, so a partial listing does not pass for a whole one. It is kept for an hour, since GitHub allows 60 calls an hour without a token.
 
+A GitHub account lists its 300 most recently pushed repos. One with more says how many it holds, eg "300 most recently pushed of 8543 repos" for microsoft; any other repo opens by its name in the box. Listing all 8543 would take 86 calls, more than the hour allows, and four calls take about 3 s. In column view the listing sets names only, as `ls` does, and each repo's description shows when the pointer rests on its name.
+
 ## On the open web
 
 `drvu-public --disk=SIZE -a ADDR` serves online repos to anyone who reaches the address, eg through Caddy in front of it. It serves no tree from the machine and no other address, and it runs in the foreground for a service manager. `--share=HOST` binds a public address directly instead. `--base=/drvu` puts every URL below `/drvu`, for a proxy that gives drvu only that part of a domain; the proxy passes the path on whole. On start it prints its root URL, base included, and on stderr a repo's URL below it, eg `http://127.0.0.1:8080/github.com/junegunn/fzf/`. `drvu-public --help` ends with examples for a proxy, a proxy with a base and no proxy.
