@@ -70,9 +70,8 @@ A path that names no repo lists the repos below it, eg `/github.com/junegunn` or
 
 - the forge's API: GitHub, GitLab, Bitbucket, and Forgejo or Gitea on any other host, such as Codeberg
 - a web frontend's index: gitweb's project index, or the front page of cgit or stagit
-- the cache, which holds only what was read here
 
-The listing names its source and the sources that failed first, so a partial listing does not pass for a whole one. It is kept for an hour, since GitHub allows 60 calls an hour without a token.
+A listing that neither gives is a 404, never the cache, so no page shows what was read here. The listing names its source and the sources that failed first, so a partial listing does not pass for a whole one. It is kept for an hour, since GitHub allows 60 calls an hour without a token.
 
 ## On the open web
 
@@ -80,7 +79,7 @@ The listing names its source and the sources that failed first, so a partial lis
 
 `drvu-public` is an executable of its own, built from the code `drvu` uses for online repos. It does not contain the bug button, the stop buttons, the index of servers, the browser launch, `--restart`, `-l`, `--kill`, `-p` or locks, so no flag or request can reach them. `make test` reads the binary's symbols and fails if one of them is there. `drvu --public` is gone and says where it went.
 
-A visitor learns nothing of the machine or of what others read. Its pages hold the same box, and `/` says how to read a repo. A listing that no forge or web frontend gives is a 404, never the cache. Pages write the cache's paths from `cache/`, git's errors included. 
+A visitor learns nothing of the machine or of what others read. Its pages hold the same box, and `/` says how to read a repo. Pages write the cache's paths from `cache/`, git's errors included. 
 
 No page has a stop or bug button, nothing opens a browser, and any Host header is answered, since nothing local is there to protect.
 
