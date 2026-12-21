@@ -54,6 +54,7 @@ var layout = template.Must(template.New("layout").Funcs(template.FuncMap{
 	"liveJS":   func() template.JS { return template.JS(liveJS) },
 	"styleURL": func() string { return styleURL },
 	"ownPath":  func() string { return ownPath },
+	"rootPath": func() string { return rooted("/") },
 	"progName": func() string { return progName },
 	"pdfMenu":  pdfMenu,
 }).Parse(layoutHTML))

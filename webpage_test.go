@@ -28,7 +28,7 @@ func TestWebRootTakesARepo(t *testing.T) {
 	w := testWeb(t, defaultDisk)
 	os.MkdirAll(filepath.Join(w.root, "github.com", "acct", "secret", ".git"), 0o755)
 	body := webGet(w, "/").Body.String()
-	if !strings.Contains(body, `<form class="repo" action="/" method="get"><input type="text" name="repo"`) {
+	if !strings.Contains(body, `<nav><form class="go" action="/" method="get"><input type="text" name="repo" value=""`) || !strings.Contains(body, " autofocus></form>") {
 		t.Errorf("no box:\n%s", body)
 	}
 	if strings.Contains(body, "secret") || strings.Contains(body, "holds") {
@@ -52,5 +52,34 @@ func TestWebRootTakesARepo(t *testing.T) {
 	// An empty box shows the index again.
 	if rec := webGet(w, "/?repo=+"); rec.Code != http.StatusOK {
 		t.Errorf("empty box: %d", rec.Code)
+	}
+}
+
+// Every page of the web address holds the navigation box in the crumbs'
+// place, with the page's path in it; the crumbs stay as hidden links. A
+// local tree's page keeps its crumbs.
+func TestWebPagesHoldTheNavigationBox(t *testing.T) {
+	f := newForge(t, nil)
+	f.repo(t, "acct/docs", map[string]string{"README.md": "# Docs\n", "guide/a.md": "Guide\n"})
+	w := testWeb(t, defaultDisk)
+	repo := f.host + "/acct/docs/"
+	read(t, w, "/"+repo)
+	for _, p := range []string{repo + "guide/a.md", repo + "guide/", repo + "README.md?log", f.host + "/acct/nope/x.md"} {
+		path, _, _ := strings.Cut(p, "?")
+		body := webGet(w, "/"+p).Body.String()
+		box := `<form class="go" action="/" method="get"><input type="text" name="repo" value="` + path + `"`
+		if !strings.Contains(body, box) {
+			t.Errorf("%s: no %s in\n%s", p, box, body)
+		}
+		if strings.Contains(body, "autofocus") {
+			t.Errorf("%s: the box takes the keyboard from the search box", p)
+		}
+		if !strings.Contains(body, `<a hidden href="/"`) {
+			t.Errorf("%s: the crumbs are not kept as hidden links:\n%s", p, body)
+		}
+	}
+	s, _ := repoTree(t)
+	if body := get(s.handler(), "/").Body.String(); strings.Contains(body, `class="go"`) {
+		t.Errorf("a local page holds the navigation box:\n%s", body)
 	}
 }

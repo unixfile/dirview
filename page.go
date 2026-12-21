@@ -94,7 +94,14 @@ type page struct {
 	// Origin is, for a page of a checkout, the same page on the web
 	// address as origin has it, or "" where the repo has no origin there.
 	Origin string
-	Built  *stamp // when the binary was built, above the header, with --debug; none on a share
+	// Nav puts, on a page of the web address, a box in the crumbs' place
+	// that holds the page's path, NavPath, and goes where it is edited
+	// to; NavFocus gives it the keyboard, on the index. The crumbs stay
+	// as hidden links, which Escape and the palette's up and index follow.
+	Nav      bool
+	NavPath  string
+	NavFocus bool
+	Built    *stamp // when the binary was built, above the header, with --debug; none on a share
 }
 
 func (t *tree) title(name string) string {
@@ -187,6 +194,9 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 	}
 	if t.web != nil {
 		p.NoStop, p.Status = true, t.web.status(r.Context(), t.prefix, r.URL.Path)
+	}
+	if t.web != nil || t.base != nil && t.base.web != nil {
+		p.Nav, p.NavPath = true, navPath(r)
 	}
 	// A version never changes and has no lock: no live reload and no stop
 	// button. Its page still runs the script, for the keys, the search box,

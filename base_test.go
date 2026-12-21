@@ -206,7 +206,7 @@ func TestBaseHoldsEveryWebURL(t *testing.T) {
 	// The crawl starts in the repo, since the root names nothing in the
 	// cache. Only the repo and the root are followed: a host's or an
 	// account's page would ask the forge for a listing.
-	if body := webGet(w, "/x/").Body.String(); !strings.Contains(body, `<form class="repo" action="/x/"`) {
+	if body := webGet(w, "/x/").Body.String(); !strings.Contains(body, `<form class="go" action="/x/"`) {
 		t.Errorf("the box is not below the base:\n%s", body)
 	}
 	if loc := webGet(w, "/x/?repo=github.com/junegunn/fzf").Header().Get("Location"); loc != "/x/github.com/junegunn/fzf" {

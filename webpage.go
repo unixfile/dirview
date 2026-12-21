@@ -26,7 +26,17 @@ func webCrumbs(key string) []crumb {
 }
 
 func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, title string, crumbs []crumb, kind string, body string) {
-	render(rw, r, status, page{Title: title, Crumbs: crumbs, Kind: kind, Body: template.HTML(body), NoStop: true})
+	render(rw, r, status, page{Title: title, Crumbs: crumbs, Kind: kind, Body: template.HTML(body), NoStop: true, Nav: true, NavPath: navPath(r)})
+}
+
+// navPath is the page's path as the navigation box holds it, without the
+// base or the leading slash, eg github.com/junegunn/fzf/README.md.
+func navPath(r *http.Request) string {
+	p, ok := unrooted(r.URL.Path)
+	if !ok {
+		return ""
+	}
+	return strings.TrimPrefix(p, "/")
 }
 
 func (w *web) fail(rw http.ResponseWriter, r *http.Request, status int, msg string) {
@@ -34,9 +44,10 @@ func (w *web) fail(rw http.ResponseWriter, r *http.Request, status int, msg stri
 		"<pre class=\"error\">"+template.HTMLEscapeString(msg)+"</pre>")
 }
 
-// serveRoot holds a box that takes a repo, and says how to read one; on
-// a reader's server it links back to the trees. It names nothing in the
-// cache. The box asks /?repo=, which redirects to the repo.
+// serveRoot says how to read a repo, in the navigation box, which has
+// the keyboard here; on a reader's server it links back to the trees. It
+// names nothing in the cache. The box asks /?repo=, which redirects to
+// the repo.
 func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
 	if q := strings.TrimSpace(r.URL.Query().Get("repo")); q != "" {
 		http.Redirect(rw, r, repoTarget(q), http.StatusSeeOther)
@@ -44,12 +55,11 @@ func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
 	}
 	esc := template.HTMLEscapeString
 	var body strings.Builder
-	fmt.Fprintf(&body, "<form class=\"repo\" action=\"%s/\" method=\"get\"><input type=\"text\" name=\"repo\" placeholder=\"github.com/owner/repo, or a repo's URL\" aria-label=\"A repo to read, or a host whose repos to list\" autocomplete=\"off\" spellcheck=\"false\" autofocus></form>\n", basePath)
-	fmt.Fprintf(&body, "<p class=\"own\">Enter a repo, eg github.com/junegunn/fzf, a forge's link to a file in one, or a git remote, eg git@codeberg.org:owner/repo. A host or an account lists its repos, eg git.suckless.org. A path after this address does the same, eg <a href=\"%[1]s/github.com/junegunn/fzf/\">%[1]s/github.com/junegunn/fzf</a>.</p>\n", basePath)
+	fmt.Fprintf(&body, "<p class=\"own\">Type in the box above a repo, eg github.com/junegunn/fzf, a forge's link to a file in one, or a git remote, eg git@codeberg.org:owner/repo. A host or an account lists its repos, eg git.suckless.org. A path after this address does the same, eg <a href=\"%[1]s/github.com/junegunn/fzf/\">%[1]s/github.com/junegunn/fzf</a>.</p>\n", basePath)
 	if u := w.srv.homeURL; u != "" && !w.public {
 		fmt.Fprintf(&body, "<p class=\"own\">Trees: <a href=\"%s/\">%s/</a></p>\n", esc(u), esc(strings.TrimPrefix(u, "http://")))
 	}
-	w.render(rw, r, http.StatusOK, "web", []crumb{{Label: "index"}}, "index", body.String())
+	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true})
 }
 
 // repoTarget is the URL on the web address for what the box took: a path,
@@ -115,7 +125,7 @@ func (w *web) serveConfirm(rw http.ResponseWriter, r *http.Request, key string) 
 	// The page runs the script, which carries the link's fragment, eg
 	// #L10-L12, onto the read link, but holds no stream: a reload must
 	// not fetch what the user has not asked for.
-	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true})
+	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true, Nav: true, NavPath: navPath(r)})
 }
 
 // serveListing lists a host's or account's repos, and names its source.

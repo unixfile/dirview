@@ -1241,7 +1241,8 @@
 	// the last linked crumb. With nothing to walk, Up, Down and Space
 	// scroll the page as they would outside the box; during a search Space
 	// types. Shift+Tab in the box enters the header at the crumb Escape
-	// goes to, so Delete lock is never one key from the box; Escape on any
+	// goes to, or on the web address at the navigation box, so Delete
+	// lock is never one key from the box; Escape on any
 	// other focused control comes back to the box.
 	const openMenu = () => document.querySelector("details.latest[open]");
 	const walkable = () =>
@@ -1261,6 +1262,11 @@
 		const inBox = !!b && e.target === b;
 		if (!inBox && e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
 		if (inBox && e.key === "Tab" && e.shiftKey) {
+			const go = document.querySelector("header form.go > input");
+			if (go) {
+				e.preventDefault();
+				return go.focus();
+			}
 			const crumbs = document.querySelectorAll("header nav a");
 			if (!crumbs.length) return;
 			e.preventDefault();
