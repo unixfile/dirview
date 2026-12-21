@@ -669,9 +669,9 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    A code page's columns are its own: each is as wide as the file's
    longest line and its number, so none wraps, and never narrower than
    104 cells, which the head needs. Its type is the page's
-   code size at half the page's scaling, or smaller so that two columns
-   fit, down to the code's 11px floor. In a window too narrow for two
-   columns at that floor the script takes the class cols away, and the
+   code size at half the page's scaling, whatever its width. In a window
+   too narrow for two columns at that type the script takes the class
+   cols away, and the
    page keeps one column as without the view. Its view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
    A listing's columns are as wide as its longest entry, as ls sets them,
    and its type is the page's. Its head heads the first column, as a doc's does, at the
@@ -728,11 +728,10 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.cols main pre, :root.columns body.cols main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
 /* A code page: its column is as wide as its longest line and a line's
    number, --cells from the server, so no line wraps. A cell is half the
-   code's type, which is the page's code size unless the script sets
-   --code-px smaller so two columns fit. The view links and the timeline
+   code's type, the page's code size. The view links and the timeline
    head the first column. */
-:root.columns body.code.cols { --measure: calc(var(--code-px, max(58ch / 52, 11px)) * var(--cells, 104) / 2); }
-:root.columns body.code.cols div.code pre { font-size: var(--code-px, max(calc(58ch / 52), 11px)); }
+:root.columns body.code.cols { --measure: calc(max(58ch / 52, 11px) * var(--cells, 104) / 2); }
+:root.columns body.code.cols div.code pre { font-size: max(calc(58ch / 52), 11px); }
 /* Its head, the build stamp, the header, the search row, the timeline
    line and the view links, is 58ch of the body's type, a doc's column,
    whatever the code's column, so every page's head has one width. */

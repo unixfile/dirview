@@ -905,18 +905,20 @@ def test_a_code_line_that_fits_does_not_wrap_in_columns(servers, wide):
 
 
 # A code page with longer lines reads in columns as wide as its longest
-# line, its type smaller so two fit, down to the code's 11px floor; in a
-# window too narrow for two at that floor it keeps one column, as without
-# the view, and takes two again once the window is wide enough. Its head
-# keeps the width a page whose lines fit 99 columns gives it. A short
-# file that fills one column at the view's type reads as without the
-# view, at its own size, which bugs 23 and 7 found it did not.
+# line, at the type a page whose lines fit 99 columns takes, never
+# smaller. In a window too narrow for two such columns it keeps one
+# column, as without the view, and takes two again once the window is
+# wide enough. Its head keeps the width a page whose lines fit 99 columns
+# gives it. Bug 13 found a file of 144 cells set at 13.6px in a window
+# 2160 px wide, where a file of 104 cells takes 17.9px. A short file that
+# fills one column at the view's type reads as without the view, at its
+# own size, which bugs 23 and 7 found it did not.
 def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     server = servers("default")
     tree = server.home / "tree" / "cols-longest"
     tree.mkdir()
+    (tree / "mid.go").write_text("".join(f"// {n:04} " + "x" * 93 + "\n" for n in range(600)))
     (tree / "long.go").write_text("".join(f"// {n:04} " + "x" * 131 + "\n" for n in range(600)))
-    (tree / "longer.go").write_text("".join(f"// {n:04} " + "x" * 191 + "\n" for n in range(600)))
     (tree / "fit.go").write_text("".join(f"// {n:04} " + "x" * 91 + "\n" for n in range(600)))
     (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 191 + "\n" for n in range(29)))
     url = server.origin.replace(".2:", ".1:") + "/tree/cols-longest/"
@@ -926,21 +928,28 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
             rows: l.getClientRects().length, size: parseFloat(getComputedStyle(pre).fontSize) };
     })()"""
     wide.goto(url + "long.go", wait_until="load")
+    own = wide.evaluate(state)["size"]
     wide.click("span.menus button.columns")
+    wide.goto(url + "fit.go", wait_until="load")
+    got = wide.evaluate(COLUMNS)
+    assert got["on"] and got["shown"] == 2, got
+    view = wide.evaluate(state)["size"]
+    head = """["header", "div.search", "div.view", "details.latest"].map((q) => document.querySelector(q)).filter(Boolean).map((e) => e.getBoundingClientRect().width)"""
+    fit_head = wide.evaluate(head)
+    wide.goto(url + "mid.go", wait_until="load")
     got = wide.evaluate(COLUMNS)
     assert got["on"] and got["shown"] == 2, got
     got = wide.evaluate(state)
-    assert got["cols"] and got["shown"] and got["rows"] == 1 and got["size"] >= 11, got
-    head = """["header", "div.search", "div.view", "details.latest"].map((q) => document.querySelector(q)).filter(Boolean).map((e) => e.getBoundingClientRect().width)"""
-    long_head = wide.evaluate(head)
-    assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") > long_head[0] + 20, long_head
-    wide.goto(url + "fit.go", wait_until="load")
-    assert wide.evaluate(head) == pytest.approx(long_head, abs=ROUNDING), long_head
-    view = wide.evaluate(state)["size"]
+    assert got["cols"] and got["shown"] and got["rows"] == 1 and got["size"] == pytest.approx(view, abs=0.01), (view, got)
+    assert wide.evaluate(head) == pytest.approx(fit_head, abs=ROUNDING), fit_head
+    assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") > fit_head[0] + 10, fit_head
+    wide.goto(url + "long.go", wait_until="load")
+    got = wide.evaluate(state)
+    assert not got["cols"] and not got["shown"] and got["size"] == pytest.approx(own, abs=0.01), (own, got)
     wide.goto(url + "short.go", wait_until="load")
     got = wide.evaluate(state)
     assert not got["cols"] and got["size"] > view + 1, (view, got)
-    wide.goto(url + "long.go", wait_until="load")
+    wide.goto(url + "mid.go", wait_until="load")
     wide.set_viewport_size({"width": 1280, "height": 1200})
     wide.wait_for_timeout(300)
     got = wide.evaluate(state)
@@ -949,21 +958,20 @@ def test_a_code_page_s_columns_are_as_wide_as_its_longest_line(servers, wide):
     wide.wait_for_timeout(300)
     got = wide.evaluate(state)
     assert got["cols"] and got["shown"] and got["rows"] == 1, got
-    wide.goto(url + "longer.go", wait_until="load")
-    got = wide.evaluate(state)
-    assert not got["cols"] and not got["shown"], got
 
 
 # A doc or code page that shows whole in one column at the page's own
 # type keeps that type in column view; one that needs more columns takes
 # the view's smaller type, also once a resize leaves it too little room.
 # Bug 25 found a code file of 57 lines and 121 cells set at 13px in a
-# window 1584 px wide, where it shows whole at its own 21px.
+# window 1584 px wide, where it shows whole at its own 21px. Since bug 13
+# a file of 121 cells never takes the view's type in that window, so the
+# test's file holds 104 cells.
 def test_a_page_whole_in_one_column_keeps_its_type(servers, wide):
     server = servers("default")
     url = long_doc(server, "cols-own")
     tree = server.home / "tree" / "cols-own"
-    (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 111 + "\n" for n in range(57)))
+    (tree / "short.go").write_text("".join(f"// {n:04} " + "x" * 91 + "\n" for n in range(57)))
     (tree / "SHORT.md").write_text("# Short\n\nA doc of one paragraph.\n")
     size = """(() => parseFloat(getComputedStyle(document.querySelector("div.code pre") || document.body).fontSize))()"""
     wide.set_viewport_size({"width": 1584, "height": 2000})

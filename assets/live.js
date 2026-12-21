@@ -26,12 +26,12 @@
 	} catch {}
 	// A code page's column is as wide as its longest line and a line's
 	// number, at least 104 cells, data-cells from the server, a cell half
-	// the code's type. In column view a page wider than 104 cells sets its
-	// type smaller so two columns fit, in --code-px, down to the code's
-	// 11px floor. In a window too narrow for two columns at that floor it
-	// keeps one column as without the view, so it has the class cols only
-	// while two fit: one column of it would be the page itself at a
-	// smaller type. At the page's own type, the class own-type, it keeps
+	// the code's type. In column view a page wider than 104 cells keeps
+	// the type a page of 104 cells takes there, never smaller, so a long
+	// line costs columns, not type. In a window too narrow for two columns
+	// at that type it keeps one column as without the view, so it has the
+	// class cols only while two fit: one column of it would be the page
+	// itself at a smaller type. At the page's own type, the class own-type, it keeps
 	// that type and has the class cols while one column fits the window.
 	// A page of 104 cells keeps the view in any window, one column wide
 	// where two do not fit, since its type need not shrink.
@@ -41,7 +41,6 @@
 		const b = document.body;
 		if (!wideCode()) return false;
 		const was = b.classList.contains("cols");
-		b.style.removeProperty("--code-px");
 		b.classList.add("cols");
 		let fits = true;
 		const m = b.querySelector(":scope > main");
@@ -50,15 +49,13 @@
 			for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
 			const cw = parseFloat(getComputedStyle(m).columnWidth);
 			if (b.classList.contains("own-type")) fits = cw <= b.clientWidth - 4 * em;
-			// A file whose code shows whole at the view's type, in the
-			// columns the window holds, keeps that type: smaller type would
-			// gain no column it needs.
+			// A file whose code shows whole in the columns the window
+			// holds keeps the view.
 			else if (cw > b.clientWidth - 4 * em || m.scrollWidth > m.clientWidth + 1) {
 				// Two columns and three gaps of 2em, between them and at
 				// each side, as fit counts them, less a pixel for rounding.
 				const px = (2 * cw) / cells, most = (b.clientWidth - 6 * em - 1) / cells;
-				fits = most >= 11;
-				if (fits && most < px) b.style.setProperty("--code-px", most + "px");
+				fits = most >= px;
 			}
 		}
 		b.classList.toggle("cols", fits);
@@ -81,10 +78,7 @@
 		let own = false, mounted = false;
 		b.classList.remove("own-type");
 		if (document.documentElement.classList.contains("columns") && !b.classList.contains("dir")) {
-			if (wideCode()) {
-				b.style.removeProperty("--code-px");
-				b.classList.add("cols");
-			}
+			if (wideCode()) b.classList.add("cols");
 			const m = b.classList.contains("cols") && b.querySelector(":scope > main");
 			if (m) {
 				mounted = true;
