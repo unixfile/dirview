@@ -36,7 +36,7 @@ When another website links to a repo not yet cached, the browser marks the reque
 
 ## The cache
 
-The cache lives in `~/.cache/drvu/`, or `$XDG_CACHE_HOME/drvu/`, one directory per repo named by its host and path. Each holds a bare clone without file contents, in `.git`, and one worktree of the commit served, such as `.wt-b412a450538e`, which the link `.tree` names.
+The cache lives in `~/.cache/drvu/`, or `$XDG_CACHE_HOME/drvu/`, one directory per repo named by its host and path. Each holds a bare clone without file contents, in `.git`, and one worktree of the commit served, such as `.wt-b412a450538e`, which the link `.tree` names. The `fonts` directory beside them holds font copies for PDFs; see doc/pages.md.
 
 The worktree's checkout fetches every file of that commit in one request. Older file versions arrive when a page needs them: a commit's diff fetches the blobs it shows, which takes about half a second on GitHub. A version fetches a directory's files in one request, the first time its listing or one of its files opens, so its first page takes about the same.
 

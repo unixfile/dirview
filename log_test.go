@@ -15,13 +15,14 @@ import (
 )
 
 // TestMain keeps the tests' entries out of the user's journal and state
-// directory.
+// directory, and the faces they cut out of the user's cache.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", progName+"-test-")
 	if err != nil {
 		panic(err)
 	}
 	os.Setenv("XDG_STATE_HOME", dir)
+	pdfFaceDir = func() (string, error) { return filepath.Join(dir, "fonts"), nil }
 	journalSocket = filepath.Join(dir, "no-journal")
 	journalStream = filepath.Join(dir, "no-journal-stream")
 	bareEndpoint = func() (netip.AddrPort, bool) { return netip.AddrPort{}, false }

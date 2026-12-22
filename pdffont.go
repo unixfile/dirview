@@ -2,6 +2,7 @@ package dirview
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,7 @@ type runeSpan struct{ lo, hi rune }
 // the two families takes a tenth of that.
 type pdfFontSet struct {
 	dir   string     // a link to each of the families' files, or "" to read every font
+	files []string   // the files the links lead to
 	draws []runeSpan // what the families draw together, in order and apart
 }
 
@@ -47,10 +49,16 @@ var pdfFonts struct {
 	set   pdfFontSet
 }
 
-// pdfFontSetNow is the server's font set, found on the first call.
+// pdfFontSetNow is the server's font set, found on the first call, and
+// again when a file it links to is gone, eg after the user deleted the
+// cache or a font.
 func pdfFontSetNow() pdfFontSet {
 	pdfFonts.Lock()
 	defer pdfFonts.Unlock()
+	if pdfFonts.found && !allFiles(pdfFonts.set.files) {
+		os.RemoveAll(pdfFonts.set.dir)
+		pdfFonts.found = false
+	}
 	if !pdfFonts.found {
 		pdfFonts.set, pdfFonts.found = findPDFFonts(fcList), true
 	}
@@ -69,7 +77,8 @@ func dropPDFFonts() {
 }
 
 // findPDFFonts finds the files of pdfFamilies through list and links each
-// into a directory of its own. Where a family has no file, or the
+// into a directory of its own, Iosevka's collection as the four faces cut
+// out of it. Where a family has no file, or the
 // directory cannot be made, the set has no directory, and typst reads
 // every font as before, so a machine without the families still gets a
 // PDF.
@@ -99,6 +108,7 @@ func findPDFFonts(list func(family string) ([]byte, error)) pdfFontSet {
 			return pdfFontSet{}
 		}
 	}
+	files = withCutFaces(files)
 	dir, err := os.MkdirTemp("", progName+"-fonts-")
 	if err != nil {
 		logErr("E%d: typst reads every font for a PDF, since it cannot link the fonts: %v", errnoOf(err), err)
@@ -115,7 +125,23 @@ func findPDFFonts(list func(family string) ([]byte, error)) pdfFontSet {
 		}
 	}
 	logInfo("typst reads %d font files for a PDF, of %s", len(files), strings.Join(pdfFamilies, " and "))
-	return pdfFontSet{dir: dir, draws: mergeSpans(draws)}
+	return pdfFontSet{dir: dir, files: files, draws: mergeSpans(draws)}
+}
+
+// withCutFaces puts the four faces of pdfMono in the place of the
+// collection they come in. Where they cannot be cut or kept, the
+// collection stays, and a PDF only takes longer.
+func withCutFaces(files []string) []string {
+	for i, file := range files {
+		faces, err := cutFaces(file)
+		if err == nil {
+			return slices.Concat(files[:i], faces, files[i+1:])
+		}
+		if !errors.Is(err, errNoFaces) {
+			logErr("E%d: typst reads all of %s for a PDF, since its faces cannot be cut out: %v", errnoOf(err), file, err)
+		}
+	}
+	return files
 }
 
 // parseCharset reads fc-list's charset, hex code points and spans of
