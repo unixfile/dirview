@@ -189,45 +189,24 @@ type webRepo struct {
 	fetchEnd chan struct{} // closed when the fetch under way ends
 	failed   string        // why the last fetch failed, or ""
 	used     time.Time
-	named    shownCommit // the worktree's commit as the header names it, read once per worktree
 }
 
-// shownCommit is how a repo's header names the commit its worktree holds.
-type shownCommit struct {
-	dir, label, addr, title string
-}
-
-// status is what a page of the repo says in its header: the commit shown,
-// and a fetch under way or failed. The commit is named as the crumbs of a
-// version name it, by its stardate with its hash and time on hover, and
-// links this page in that version, so the address keeps naming it after
-// the next fetch. When the copy was fetched shows only once a fetch has
-// failed: a visit fetches a copy over five minutes old, so a page without
-// a failure always shows a current copy.
-func (r *webRepo) status(ctx context.Context, prefix, urlPath string) template.HTML {
+// status is what a page of the repo says in its header: a fetch under
+// way, or a fetch that failed with when the copy was fetched. A visit
+// fetches a copy over five minutes old, so a page without a failure
+// always shows a current copy and its header says nothing. The version
+// shown is the timeline's to name.
+func (r *webRepo) status() template.HTML {
 	r.mu.Lock()
-	dir, named, fetched, tried, fetching, failed := r.tree.dir, r.named, r.fetched, r.tried, r.fetching, r.failed
+	fetched, tried, fetching, failed := r.fetched, r.tried, r.fetching, r.failed
 	r.mu.Unlock()
-	if named.dir != dir {
-		hash := strings.TrimPrefix(filepath.Base(dir), ".wt-")
-		named = shownCommit{dir: dir, label: hash[:7], addr: hash, title: hash[:7]}
-		if c, stars, err := findCommit(ctx, dir, hash); err == nil {
-			named.label, named.addr, named.title = stars.label(&c), stars.addr(&c), c.short+" "+exact(c.date)
-			r.mu.Lock()
-			r.named = named
-			r.mu.Unlock()
-		}
-	}
-	esc := template.HTMLEscapeString
-	href := (&url.URL{Path: versionPrefix(prefix, "@"+named.addr) + strings.TrimPrefix(urlPath, prefix)}).String()
-	s := "@ <a href=\"" + esc(href) + "\" title=\"" + esc(named.title) + "\">" + esc(named.label) + "</a>"
 	switch {
 	case fetching:
-		s += " · fetching"
+		return "fetching"
 	case failed != "":
-		s += " · fetched " + clock(fetched) + " · fetch at " + clock(tried) + " failed"
+		return template.HTML("fetched " + clock(fetched) + " · fetch at " + clock(tried) + " failed")
 	}
-	return template.HTML(s)
+	return ""
 }
 
 // webJob is what one visit set going: a probe for the repo the path lies

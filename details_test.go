@@ -92,7 +92,7 @@ func TestDetailsOfAVersion(t *testing.T) {
 // file carries the time of its checkout.
 func TestDetailsOfACachedRepo(t *testing.T) {
 	s, tr, _ := serveTree(t)
-	tr.web = &webRepo{key: "github.com/a/b", tree: tr, named: shownCommit{dir: tr.dir, label: "abc1234", addr: "abc1234"}}
+	tr.web = &webRepo{key: "github.com/a/b", tree: tr}
 	body := get(s.handler(), "/a/?details=t").Body.String()
 	for _, want := range []string{
 		`<span class="lead num size">23</span> <span class="lead num age"></span> <a href="b.go">`,

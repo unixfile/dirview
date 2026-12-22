@@ -193,7 +193,7 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 		p.Recents = t.base.prefixURL()
 	}
 	if t.web != nil {
-		p.NoStop, p.Status = true, t.web.status(r.Context(), t.prefix, r.URL.Path)
+		p.NoStop, p.Status = true, t.web.status()
 	}
 	if t.web != nil || t.base != nil && t.base.web != nil {
 		p.Nav, p.NavPath = true, navPath(r)

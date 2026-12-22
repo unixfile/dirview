@@ -1,6 +1,7 @@
 package dirview
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"os"
@@ -60,11 +61,13 @@ func TestWebRootTakesARepo(t *testing.T) {
 // local tree's page keeps its crumbs.
 func TestWebPagesHoldTheNavigationBox(t *testing.T) {
 	f := newForge(t, nil)
-	f.repo(t, "acct/docs", map[string]string{"README.md": "# Docs\n", "guide/a.md": "Guide\n"})
+	hash := f.repo(t, "acct/docs", map[string]string{"README.md": "# Docs\n", "guide/a.md": "Guide\n"})
 	w := testWeb(t, defaultDisk)
 	repo := f.host + "/acct/docs/"
 	read(t, w, "/"+repo)
-	for _, p := range []string{repo + "guide/a.md", repo + "guide/", repo + "README.md?log", f.host + "/acct/nope/x.md"} {
+	// A version's page holds the version in its path, eg docs@261222.6/.
+	star := f.host + "/acct/docs@" + stardatesIn(context.Background(), w.repos[f.host+"/acct/docs"].tree.dir).byHash[hash] + "/"
+	for _, p := range []string{repo + "guide/a.md", repo + "guide/", repo + "README.md?log", f.host + "/acct/nope/x.md", star + "guide/a.md"} {
 		path, _, _ := strings.Cut(p, "?")
 		body := webGet(w, "/"+p).Body.String()
 		box := `<form class="go" action="/" method="get"><input type="text" name="repo" value="` + path + `"`

@@ -137,7 +137,7 @@ func read(t *testing.T, w *web, path string) *httptest.ResponseRecorder {
 func TestWebReadsARepoOnTheVisit(t *testing.T) {
 	f := newForge(t, nil)
 	first := f.repo(t, "acct/docs", map[string]string{"README.md": "# Old\n", "guide/a.md": "Guide text\n"})
-	head := f.repo(t, "acct/docs", map[string]string{"README.md": "# New\n"})
+	f.repo(t, "acct/docs", map[string]string{"README.md": "# New\n"})
 	w := testWeb(t, defaultDisk)
 	path := "/" + f.host + "/acct/docs/guide/a.md"
 
@@ -156,21 +156,17 @@ func TestWebReadsARepoOnTheVisit(t *testing.T) {
 	if n := len(w.srv.list()); n != 1 {
 		t.Errorf("%d trees serve one repo", n)
 	}
-	// The header names the commit by its stardate, and says nothing of
-	// the fetch until one fails.
+	// The header names no commit, since the timeline does, and says
+	// nothing of the fetch until one fails.
 	r := w.repos[f.host+"/acct/docs"]
-	star := stardatesIn(context.Background(), r.tree.dir).byHash[head]
-	if star == "" {
-		t.Fatal("the repo's head has no stardate")
-	}
-	if body := rec.Body.String(); !strings.Contains(body, `@ <a href="/`+f.host+`/acct/docs@`+star+`/guide/a.md" title="`+head[:7]+` `) || !strings.Contains(body, `">`+star+"</a></span>") {
-		t.Errorf("no stardate in the header:\n%s", body)
+	if body := rec.Body.String(); strings.Contains(body, `class="age"`) {
+		t.Errorf("the header says something while fetches work:\n%s", body)
 	}
 	r.mu.Lock()
 	fetched := r.fetched
 	r.fetched, r.tried, r.failed = time.Now(), time.Now(), "no route"
 	r.mu.Unlock()
-	if body := webGet(w, path).Body.String(); !strings.Contains(body, star+"</a> · fetched "+clock(time.Now())+" · fetch at ") {
+	if body := webGet(w, path).Body.String(); !strings.Contains(body, `<span class="age">fetched `+clock(time.Now())+" · fetch at ") {
 		t.Errorf("a failed fetch hides when the copy was fetched:\n%s", body)
 	}
 	r.mu.Lock()

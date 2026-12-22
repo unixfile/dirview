@@ -37,7 +37,7 @@ func TestWebRefreshes(t *testing.T) {
 	r.mu.Lock()
 	dir := r.tree.dir
 	r.mu.Unlock()
-	if !strings.Contains(body, "two") || !strings.Contains(body, ">"+stardatesIn(context.Background(), dir).byHash[head]+"</a>") {
+	if !strings.Contains(body, "two") || !strings.Contains(body, "timeline, current, "+stardatesIn(context.Background(), dir).byHash[head]+" ·") {
 		t.Fatalf("not refreshed:\n%s", body)
 	}
 	if exists(old) {
