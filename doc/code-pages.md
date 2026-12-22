@@ -55,7 +55,7 @@ Fills alternate inward between a light shade and the page's colour, so depth sho
 
 A box is a link to its lines. The box under the pointer is tinted. A click marks it and the boxes in it and puts its lines in the address, eg `#L482-L520`; a click on the marked box clears both.
 
-When the file is committed and unchanged since, the address also names that commit's version, eg `@261024.22/server.go?scopes#L3-L26`. The link then keeps pointing at the same lines after the file changes. Only the address moves: the page's links, eg raw and tree, still open the current file, and a live reload goes back to it.
+When the file is committed and unchanged since, the address also names that commit's version, eg `@261024.22/server.go?scopes#L3-L26`. The link then keeps pointing at the same lines after the file changes. On the web address the navigation box follows, so it names the version too. Only the address moves: the page's links, eg raw and tree, still open the current file, and a live reload goes back to it.
 
 In the same corner, flat goes back to the plain page.
 

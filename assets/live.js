@@ -2042,6 +2042,14 @@
 			if (line && line.matches("pre.numberSource code > span")) line.classList.add("marked");
 		}
 	};
+	// The navigation box holds the page's path, so it follows the
+	// address when a range pins it to a version, and back.
+	const followAddress = () => {
+		const go = document.querySelector("header form.go > input");
+		if (!go) return;
+		const root = new URL(go.form.action).pathname;
+		if (location.pathname.startsWith(root)) go.value = decodeURIComponent(location.pathname.slice(root.length));
+	};
 	const pin = (hash) => {
 		const d = document.querySelector("details.latest");
 		if (!d || d.dataset.here || pinnedFrom) return;
@@ -2058,6 +2066,7 @@
 				}
 				pinnedFrom = location.pathname;
 				history.replaceState(history.state, "", li.dataset.also + location.search + hash);
+				followAddress();
 			})
 			.catch(() => {});
 	};
@@ -2072,6 +2081,7 @@
 			pinnedFrom = null;
 		}
 		history.replaceState(history.state, "", path + location.search + hash);
+		followAddress();
 		scrollTo(x, y);
 		showRange();
 		if (hash) pin(hash);
