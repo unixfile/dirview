@@ -1254,6 +1254,10 @@
 		if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented) return;
 		const b = box();
 		const inBox = !!b && e.target === b;
+		if (b && e.key === "Escape" && e.target.matches("header form.go > input")) {
+			e.preventDefault();
+			return b.focus({ preventScroll: true });
+		}
 		if (!inBox && e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
 		if (inBox && e.key === "Tab" && e.shiftKey) {
 			const go = document.querySelector("header form.go > input");

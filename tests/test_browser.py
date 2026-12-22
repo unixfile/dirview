@@ -350,6 +350,20 @@ def test_escape_closes_the_palette(origin, page):
     assert page.evaluate("""[!!document.querySelector("ul.palette"), document.querySelector("input.search").value]""") == [False, ""]
 
 
+# Shift+Tab in the search box enters the navigation box, which keeps what
+# is typed; Escape there returns to the search box and stays on the page.
+def test_escape_leaves_the_navigation_box(origin, page):
+    page.goto(origin + PAGE, wait_until="load")
+    page.click("input.search")
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("End")
+    page.keyboard.type("x")
+    assert page.input_value("header form.go > input") == PAGE[1:] + "x"
+    page.keyboard.press("Escape")
+    assert page.evaluate("""document.activeElement.matches("input.search")""")
+    assert page.url == origin + PAGE
+
+
 # The names view offers the details view's sorts, and a command's letters
 # in order find it: -t finds ls -lt.
 def test_the_palette_sorts_from_the_names_view(servers, page):
