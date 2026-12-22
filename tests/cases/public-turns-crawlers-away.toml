@@ -1,0 +1,19 @@
+# A crawler starts no read: robots.txt asks it to read nothing, a path no
+# forge host can have answers 404 at once, and a client that sends no
+# Sec-Fetch-Site, as this suite's does not, gets the confirm page.
+servers = ["public"]
+
+[[request]]
+path = "/robots.txt"
+status = 200
+contains = ["User-agent: *", "Disallow: /"]
+
+[[request]]
+path = "/sitemap.xml"
+status = 404
+contains = ["Not a forge: sitemap.xml"]
+
+[[request]]
+path = "/github.com/acct/r/"
+status = 200
+contains = ["A crawler starts no read here", "Read github.com/acct/r", "<form method=\"post\""]

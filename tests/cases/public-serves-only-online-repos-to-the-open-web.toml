@@ -4,10 +4,10 @@ servers = ["public"]
 
 [[request]]
 path = "/forge.invalid"
-status = 502
+status = 404
 absent = ["cache", "acct/r"]
 
 [[request]]
 path = "/forge.invalid/acct/nope"
-status = 502
+status = 404
 absent = ["cache"]

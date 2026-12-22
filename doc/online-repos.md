@@ -32,7 +32,7 @@ drvu first finds where the repo ends in the path. It asks `git ls-remote` on eve
 
 A URL that ends in `.git` redirects to the one without, so a repo has one URL.
 
-When another website links to a repo not yet cached, the browser marks the request as cross-site, and drvu asks before fetching anything. The page's read link keeps the link's fragment, eg the lines `#L10-L12` marks, and the page never reloads on its own, so nothing is fetched until you follow it. A URL typed, bookmarked or followed from a drvu page fetches at once. So no site can make your browser fill the disk.
+When another website links to a repo not yet cached, the browser marks the request as cross-site, and drvu asks before fetching anything. The page's read button keeps the link's fragment, eg the lines `#L10-L12` marks, and the page never reloads on its own, so nothing is fetched until you press it. A URL typed, bookmarked or followed from a drvu page fetches at once. So no site can make your browser fill the disk.
 
 ## The cache
 
@@ -90,6 +90,8 @@ No page has a stop or bug button, nothing opens a browser, and any Host header i
 `--disk` is required, since any visitor can make drvu clone. A clone, fetch or checkout stops once the repo outgrows it or after 10 minutes, so a forge that sends without end cannot fill the disk or hold a clone's place. A stop kills every git process the fetch started. git in the cache runs no automatic gc or maintenance, since a full repack of a large repo can hold the server at its memory limit for hours.
 
 A visitor can name any host, so drvu fetches only from hosts whose every address is on the open internet: never loopback, a private or link-local range, or carrier-grade NAT. git connects only to the addresses checked and follows no redirect, and listings check each address they connect to. A repo's `.git` is hidden, and a link out of a repo is refused without saying where it leads, whatever marker lies there.
+
+Crawlers start no reads. `/robots.txt` asks every crawler to read nothing. A path whose host ends in a label that is no top-level domain, eg `/sitemap.xml` or `/apple-touch-icon.png`, gets a 404 at once, before a lookup and before it counts against the visitor; the list of top-level domains is IANA's, built in. A request without `Sec-Fetch-Site`, which browsers send and crawlers, curl and scripts do not, gets the page another site's link gets, which fetches nothing until its read button is pressed. The button posts, so it works where a browser sends no `Sec-Fetch-Site`, eg over plain http to a public address; a crawler submits no form, and a post from another site is refused. A repo already in the cache opens for any client. Behind `--base`, the proxy's own `/robots.txt` is the one crawlers read.
 
 The limits aim at a bot that makes drvu clone without end, not at a reader. A repo already in the cache opens at any time. A visit to an uncached path starts a read: a probe, a clone or a listing.
 

@@ -116,14 +116,16 @@ func (w *web) serveJob(rw http.ResponseWriter, r *http.Request, j *webJob, key s
 	w.render(rw, r, status, "reading "+key, webCrumbs(key), "reading", body.String())
 }
 
-// serveConfirm asks before a download that another site set going.
-func (w *web) serveConfirm(rw http.ResponseWriter, r *http.Request, key string) {
+// serveConfirm asks before a download that another site or a crawler set
+// going, and says why. Its button posts to the page's path, which starts
+// the read.
+func (w *web) serveConfirm(rw http.ResponseWriter, r *http.Request, key, why string) {
 	esc := template.HTMLEscapeString
 	u := (&url.URL{Path: rooted("/" + key)}).String()
-	body := fmt.Sprintf("<p class=\"own\">Another site sent you here, so nothing is fetched yet. <a href=\"%s\">Read %s</a> fetches it from %s into the cache.</p>\n",
-		esc(u), esc(key), esc(webScheme+"://"+key))
+	body := fmt.Sprintf("<form method=\"post\" action=\"%s\"><p class=\"own\">%s, so nothing is fetched yet. <button class=\"read\">Read %s</button> fetches it from %s into the cache.</p></form>\n",
+		esc(u), esc(why), esc(key), esc(webScheme+"://"+key))
 	// The page runs the script, which carries the link's fragment, eg
-	// #L10-L12, onto the read link, but holds no stream: a reload must
+	// #L10-L12, onto the form's action, but holds no stream: a reload must
 	// not fetch what the user has not asked for.
 	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true, Nav: true, NavPath: navPath(r)})
 }

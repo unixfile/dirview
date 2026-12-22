@@ -2355,12 +2355,12 @@
 	}, true);
 
 	// A link another site sent to a repo not yet read lands on a page
-	// that asks first; its read link keeps the link's fragment, eg the
-	// lines it marks.
+	// that asks first; its read button keeps the link's fragment, eg the
+	// lines it marks, which the redirect after the post carries on.
 	document.addEventListener("DOMContentLoaded", () => {
 		if (kind() !== "confirm" || !location.hash) return;
-		const a = document.querySelector("main a");
-		if (a) a.href = a.href.split("#")[0] + location.hash;
+		const f = document.querySelector("main form");
+		if (f) f.action = f.action.split("#")[0] + location.hash;
 	});
 
 	// A commit page shows its plain diff at once and asks for the semantic

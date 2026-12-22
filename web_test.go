@@ -116,8 +116,11 @@ func testWeb(t *testing.T, limit int64) *web {
 }
 
 // webGet asks the web address for path.
+// webGet asks as a browser does for a URL typed in, with Sec-Fetch-Site
+// none; hdr can set it to another value, or to "" for a client that sends
+// none.
 func webGet(w *web, path string, hdr ...string) *httptest.ResponseRecorder {
-	return get(w.srv.handler(), path, append([]string{"Host", "127.31.1.2"}, hdr...)...)
+	return get(w.srv.handler(), path, append([]string{"Host", "127.31.1.2", "Sec-Fetch-Site", "none"}, hdr...)...)
 }
 
 // read visits path, which starts reading its repo, and waits for the page.
@@ -302,6 +305,9 @@ func TestWebAsksWhenAnotherSiteSends(t *testing.T) {
 	if body := rec.Body.String(); !strings.Contains(body, `<script data-live="">`) {
 		t.Errorf("confirm page script: %s", body)
 	}
+	if rec := do(w.srv.handler(), "POST", "/"+f.host+"/acct/r", "Host", "127.31.1.2", "Sec-Fetch-Site", "cross-site"); rec.Code != http.StatusForbidden || len(w.jobs) != 0 {
+		t.Errorf("another site's post: %d, %d jobs", rec.Code, len(w.jobs))
+	}
 	if rec := webGet(w, "/"+f.host+"/acct/r/", "Sec-Fetch-Site", "same-origin"); rec.Code != http.StatusAccepted {
 		t.Errorf("same-origin: %d", rec.Code)
 	}
@@ -322,7 +328,7 @@ func TestWebPublic(t *testing.T) {
 	reachable = func(netip.Addr) bool { return true }
 	t.Cleanup(func() { reachable = open })
 	get := func(path string) *httptest.ResponseRecorder {
-		return get(w.srv.handler(), path, "Host", "visitor.example.org")
+		return get(w.srv.handler(), path, "Host", "visitor.example.org", "Sec-Fetch-Site", "none")
 	}
 	rec := get("/" + f.host + "/acct/r/")
 	if rec.Code != http.StatusAccepted || strings.Contains(rec.Body.String(), w.root) ||
@@ -408,6 +414,7 @@ func TestWebPublicLimits(t *testing.T) {
 	from := func(addr, path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", path, nil)
 		req.RemoteAddr = addr
+		req.Header.Set("Sec-Fetch-Site", "none")
 		rec := httptest.NewRecorder()
 		w.srv.handler().ServeHTTP(rec, req)
 		return rec
@@ -449,6 +456,7 @@ func TestWebSecondReadWaitsAndAVisitJoins(t *testing.T) {
 		req := httptest.NewRequest("GET", path, nil)
 		req.RemoteAddr = "203.0.113.9:4000"
 		req.Host = "127.31.1.2"
+		req.Header.Set("Sec-Fetch-Site", "none")
 		rec := httptest.NewRecorder()
 		w.srv.handler().ServeHTTP(rec, req)
 		return rec
@@ -514,6 +522,10 @@ func TestWebPublicReach(t *testing.T) {
 	publicNet.Store(true)
 	t.Cleanup(func() { publicNet.Store(false) })
 	clear(reachCache)
+	// localhost stands for a forge's name here, so it passes as a
+	// top-level domain, which it is not.
+	tlds()["localhost"] = true
+	t.Cleanup(func() { delete(tlds(), "localhost") })
 	_, port, _ := net.SplitHostPort(f.host)
 	for _, p := range []string{"/" + f.host + "/acct/r/", "/localhost:" + port + "/acct/r/", "/169.254.169.254/latest/meta-data", "/[::1]:" + port + "/acct/r/"} {
 		if rec := read(t, w, p); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not on the open internet") {
@@ -607,5 +619,102 @@ func TestWebFaviconStartsNoRead(t *testing.T) {
 		if rec.Code != http.StatusNotFound || jobs != 0 || visitors != 0 {
 			t.Errorf("public %v: %d, %d jobs, %d visitors\n%s", public, rec.Code, jobs, visitors, rec.Body)
 		}
+	}
+}
+
+// A public server answers at once a path whose first segment no forge host
+// can have, since its last label is no top-level domain: no lookup, no
+// read, nothing counted against the visitor. A cached repo still opens.
+func TestWebPublicTurnsAwayHostsWithoutATLD(t *testing.T) {
+	w := testWeb(t, defaultDisk)
+	w.public, w.srv.public = true, true
+	for _, p := range []string{"/sitemap.xml", "/apple-touch-icon.png", "/.well-known/security.txt", "/wp-login.php",
+		"/localhost:8080/acct/r", "/forge.invalid/acct/r"} {
+		rec := webGet(w, p)
+		w.mu.Lock()
+		jobs, visitors := len(w.jobs), len(w.visitors)
+		w.mu.Unlock()
+		if rec.Code != http.StatusNotFound || jobs != 0 || visitors != 0 {
+			t.Errorf("%s: %d, %d jobs, %d visitors\n%s", p, rec.Code, jobs, visitors, rec.Body)
+		}
+	}
+}
+
+func TestForgeHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"github.com": true, "codeberg.org": true, "git.example.co.uk": true, "x.zip": true, "github.com.": true,
+		"github.com:443": true, "127.0.0.1:8080": true, "93.184.215.14": true, "[2001:db8::1]:443": true, "[2001:db8::1]": true,
+		"xn--p1ai": true, "git.xn--p1ai": true,
+		"robots.txt": false, "sitemap.xml": false, "favicon.png": false, ".well-known": false, "forge.invalid": false,
+		"git.home.lan": false, "localhost:8080": false, "a.": false, "": false,
+	} {
+		if got := forgeHost(host); got != want {
+			t.Errorf("%q: %v, want %v", host, got, want)
+		}
+	}
+}
+
+// A public server serves robots.txt that asks every crawler to read
+// nothing; a reader's server has none.
+func TestWebPublicRobots(t *testing.T) {
+	w := testWeb(t, defaultDisk)
+	w.public, w.srv.public = true, true
+	rec := webGet(w, "/robots.txt", "Sec-Fetch-Site", "")
+	if rec.Code != http.StatusOK || rec.Body.String() != "User-agent: *\nDisallow: /\n" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+		t.Errorf("public: %d %q %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+	w2 := testWeb(t, defaultDisk)
+	if rec := webGet(w2, "/robots.txt", "Sec-Fetch-Site", "cross-site"); strings.Contains(rec.Body.String(), "Disallow") {
+		t.Errorf("a reader's server serves robots.txt: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A crawler, curl or a script sends no Sec-Fetch-Site, and neither does a
+// browser over plain http to a public address. On a public server such a
+// visit gets the confirm page and starts no read. The page's button posts,
+// which starts the read and sends the browser to the reading page; a post
+// from another site starts nothing. A reader's server reads at once for
+// any client.
+func TestWebPublicAsksAClientThatIsNoBrowser(t *testing.T) {
+	f := newForge(t, nil)
+	f.repo(t, "acct/r", map[string]string{"README.md": "x\n"})
+	w := testWeb(t, defaultDisk)
+	w.public, w.srv.public = true, true
+	jobs := func(w *web) (int, int) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return len(w.jobs), len(w.visitors)
+	}
+	rec := webGet(w, "/"+f.host+"/acct/r/", "Sec-Fetch-Site", "")
+	if n, v := jobs(w); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "A crawler starts no read here") || n != 0 || v != 0 {
+		t.Fatalf("no Sec-Fetch-Site: %d, %d jobs, %d visitors\n%s", rec.Code, n, v, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `<form method="post" action="/`+f.host+`/acct/r">`) {
+		t.Errorf("confirm page lacks the read button:\n%s", rec.Body)
+	}
+	post := func(origin string) *httptest.ResponseRecorder {
+		return do(w.srv.handler(), "POST", "/"+f.host+"/acct/r", "Host", "127.31.1.2", "Origin", origin)
+	}
+	if rec := post("http://elsewhere.example"); rec.Code != http.StatusForbidden {
+		t.Errorf("another site's post: %d", rec.Code)
+	}
+	if n, _ := jobs(w); n != 0 {
+		t.Error("another site's post started a read")
+	}
+	rec = post("http://127.31.1.2")
+	if n, _ := jobs(w); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/"+f.host+"/acct/r" || n != 1 {
+		t.Fatalf("the button's post: %d to %q, %d jobs", rec.Code, rec.Header().Get("Location"), n)
+	}
+	if rec := read(t, w, "/"+f.host+"/acct/r/README.md"); rec.Code != http.StatusOK {
+		t.Errorf("the repo after the post: %d\n%s", rec.Code, rec.Body)
+	}
+	// A second press, eg from a tab left open, goes to the cached repo.
+	if rec := post("http://127.31.1.2"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/"+f.host+"/acct/r" {
+		t.Errorf("a post to a cached repo: %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	f.repo(t, "acct/s", map[string]string{"README.md": "x\n"})
+	w2 := testWeb(t, defaultDisk)
+	if rec := webGet(w2, "/"+f.host+"/acct/s/", "Sec-Fetch-Site", ""); rec.Code != http.StatusAccepted {
+		t.Errorf("a reader's server, no Sec-Fetch-Site: %d\n%s", rec.Code, rec.Body)
 	}
 }

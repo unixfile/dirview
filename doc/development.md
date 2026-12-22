@@ -25,3 +25,7 @@ The help text is written in docopt notation. `make test` checks it with docopt-n
 ## Fonts
 
 `make fonts` cuts the embedded fonts from STIX Two Text 2.13 and Iosevka 34.9.1, pinned by SHA-256 in `assets/fonts/subset.py`, and writes `assets/fonts.css`. It needs the network and `uv`. Its output is committed, so a build needs neither.
+
+## Top-level domains
+
+`drvu-public` answers 404 at once to a path whose host ends in no top-level domain, eg `/robots.txt`. It knows them from IANA's list, embedded from `assets/tlds.txt`. `make tlds` fetches the list again; run it before a release. It needs the network and `curl`. Its output is committed, so a build needs neither.

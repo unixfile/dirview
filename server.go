@@ -253,6 +253,10 @@ func (s *server) handler() http.Handler {
 	}
 	mux.HandleFunc("GET "+ownPath+"live", s.handleLive)
 	mux.HandleFunc("GET /", s.handlePath)
+	// The web address's confirm page posts to start a read.
+	if s.web != nil {
+		mux.HandleFunc("POST /", s.handlePath)
+	}
 	return s.logged(guard(mux, s.shared || s.public))
 }
 

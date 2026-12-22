@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
+.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -30,6 +30,14 @@ syntax:
 # build needs neither the network nor fontTools.
 fonts:
 	uv run --no-project --with 'fonttools[woff]==4.68.0' --with brotli==1.2.1 python3 assets/fonts/subset.py
+
+# tlds fetches IANA's list of top-level domains into assets/tlds.txt,
+# which the binaries embed: drvu-public answers 404 at once to a path whose
+# host ends in no top-level domain. Run it before a release. Its output is
+# committed, so a build needs no network.
+tlds:
+	curl -fsS -o assets/tlds.txt.new https://data.iana.org/TLD/tlds-alpha-by-domain.txt
+	mv assets/tlds.txt.new assets/tlds.txt
 
 # run serves this directory from build/ with --debug, on port 8080 beside
 # an installed server on port 80. A server already there is replaced by

@@ -251,6 +251,12 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 		w.forget(t.web)
 		t = nil
 	}
+	// A post is the confirm page's button. Once the repo is cached, eg read
+	// in another tab meanwhile, it goes to the page.
+	if t != nil && r.Method == http.MethodPost {
+		http.Redirect(rw, r, (&url.URL{Path: r.URL.Path}).String(), http.StatusSeeOther)
+		return
+	}
 	if t != nil {
 		w.serveRepo(rw, r, t)
 		return
@@ -271,6 +277,13 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 	// a public server would count against the visitor's reads.
 	if p == "/favicon.ico" {
 		w.fail(rw, r, http.StatusNotFound, "No icon is served here")
+		return
+	}
+	// A public server asks crawlers to read nothing: each path of a repo
+	// not yet cached would start a read.
+	if p == "/robots.txt" && w.public {
+		rw.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(rw, "User-agent: *\nDisallow: /\n")
 		return
 	}
 	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
@@ -307,6 +320,10 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 		return
 	}
 	if w.cached(unversioned(segs)) != "" {
+		if r.Method == http.MethodPost {
+			http.Redirect(rw, r, (&url.URL{Path: r.URL.Path}).String(), http.StatusSeeOther)
+			return
+		}
 		if t := w.srv.byPrefix(r.URL.Path + "/"); t != nil {
 			http.Redirect(rw, r, t.prefixURL(), http.StatusFound)
 			return
@@ -315,6 +332,14 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 			w.serveRepo(rw, r, t)
 			return
 		}
+	}
+	// On a public server a path no forge host can have, eg /robots.txt or
+	// /apple-touch-icon.png, answers at once, before a lookup or a read
+	// that counts against the visitor. A reader's server reads hosts on
+	// the user's own network too, whose names may end in any label.
+	if w.public && !forgeHost(host) {
+		w.fail(rw, r, http.StatusNotFound, "Not a forge: "+segs[0]+", whose last label is no top-level domain. Name a host and a path, eg /github.com/junegunn/fzf")
+		return
 	}
 	key := strings.Join(segs, "/")
 	w.mu.Lock()
@@ -328,24 +353,52 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 		l = nil
 	}
 	w.mu.Unlock()
+	// The confirm page's button posts here. It starts the read and sends
+	// the browser to the reading page, which joins it. A crawler submits
+	// no form, and another site's form fails the origin check. A browser
+	// sends no Sec-Fetch-Site over plain http to a public address, so the
+	// button, not a link, is what starts a read there.
+	if r.Method == http.MethodPost {
+		if !sameOrigin(r) {
+			w.fail(rw, r, http.StatusForbidden, "Another site cannot start a read here")
+			return
+		}
+		if l == nil && j == nil && w.begin(rw, r, key, segs) == nil {
+			return
+		}
+		http.Redirect(rw, r, (&url.URL{Path: rooted("/" + key)}).String(), http.StatusSeeOther)
+		return
+	}
 	switch {
 	case l != nil:
 		w.serveListing(rw, r, l)
 	case j != nil:
 		w.serveJob(rw, r, j, key)
 	case r.Header.Get("Sec-Fetch-Site") == "cross-site":
-		w.serveConfirm(rw, r, key)
+		w.serveConfirm(rw, r, key, "Another site sent you here")
+	// Browsers send Sec-Fetch-Site; crawlers, curl and scripts do not, so
+	// on a public server they start no read.
+	case w.public && r.Header.Get("Sec-Fetch-Site") == "":
+		w.serveConfirm(rw, r, key, "A crawler starts no read here")
 	default:
-		j, refused, wait := w.start(key, segs, visitor(r))
-		if j == nil {
-			logInfo("refused %s to %s: %s", key, visitor(r), refused)
-			rw.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-			w.render(rw, r, http.StatusTooManyRequests, "too many reads", webCrumbs(key), "error",
-				"<pre class=\"error\">"+template.HTMLEscapeString(refused)+"</pre>")
-			return
+		if j := w.begin(rw, r, key, segs); j != nil {
+			w.serveJob(rw, w.srv.withLive(r), j, key)
 		}
-		w.serveJob(rw, w.srv.withLive(r), j, key)
 	}
+}
+
+// begin starts the read for the URL path key, whose segments are segs, or
+// joins one, and returns its job. Over the visitor's limit it answers 429
+// and returns nil.
+func (w *web) begin(rw http.ResponseWriter, r *http.Request, key string, segs []string) *webJob {
+	j, refused, wait := w.start(key, segs, visitor(r))
+	if j == nil {
+		logInfo("refused %s to %s: %s", key, visitor(r), refused)
+		rw.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		w.render(rw, r, http.StatusTooManyRequests, "too many reads", webCrumbs(key), "error",
+			"<pre class=\"error\">"+template.HTMLEscapeString(refused)+"</pre>")
+	}
+	return j
 }
 
 // visitor is who asks, for a public server's limits: the peer's address
