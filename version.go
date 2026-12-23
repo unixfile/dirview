@@ -253,6 +253,14 @@ func (t *tree) versionURL(s *stardates, c *commit, rest string) string {
 type commitFS struct {
 	dir, rev string
 	when     time.Time
+	ctx      context.Context // ends the gits it starts; nil lets them finish
+}
+
+func (c commitFS) context() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
 }
 
 // gitEntry is one name in a listing from git ls-tree.
@@ -274,11 +282,11 @@ func (c commitFS) list(name string) ([]gitEntry, error) {
 		spec, treeRev = "./"+name+"/", c.rev+":"+name
 	}
 	if inCache(c.dir) {
-		if err := fetchMissing(context.Background(), c.dir, treeRev, name, c.rev); err != nil {
+		if err := fetchMissing(c.context(), c.dir, treeRev, name, c.rev); err != nil {
 			return nil, err
 		}
 	}
-	out, err := git(context.Background(), c.dir, "ls-tree", "-l", "-z", c.rev, "--", spec)
+	out, err := git(c.context(), c.dir, "ls-tree", "-l", "-z", c.rev, "--", spec)
 	if err != nil {
 		return nil, err
 	}
@@ -327,8 +335,11 @@ func fetchMissing(ctx context.Context, dir, tree, name, rev string) error {
 	_, err = gitIn(ctx, dir, strings.NewReader(strings.Join(missing, "\n")+"\n"),
 		"-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags", "--no-write-fetch-head",
 		"--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin")
+	if err != nil {
+		return err
+	}
 	logInfo("fetched %d files of %s at %s in %s in %d ms", len(missing), name, rev[:12], tildePath(dir), time.Since(start).Milliseconds())
-	return err
+	return nil
 }
 
 // entry finds name in its directory's listing.
@@ -352,7 +363,7 @@ func (c commitFS) blob(obj string) ([]byte, error) {
 	if v, ok := gitCache.get(key); ok {
 		return v.([]byte), nil
 	}
-	b, err := git(context.Background(), c.dir, "cat-file", "blob", obj)
+	b, err := git(c.context(), c.dir, "cat-file", "blob", obj)
 	if err != nil {
 		return nil, err
 	}

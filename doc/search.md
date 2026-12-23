@@ -21,7 +21,7 @@ Enter jumps to the first match in the whole page. Below, after a gap and dimmed,
 
 The query stays in the URL as `?q=`, so Back from a result or a reload shows the results again.
 
-Hidden files are searched too, but not the stores machines write, such as `.git`, `.venv` or `.cache`, nor files over the code page limit. A search stops after half a second and says so. A share searches only what it serves.
+Hidden files are searched too, but not the stores machines write, such as `.git`, `.venv` or `.cache`, nor files over the code page limit. A search stops after half a second and says so. In an old version git reads one file at a time, so a search there covers less in its time. A share searches only what it serves.
 
 ## Keys
 

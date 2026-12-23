@@ -2,12 +2,15 @@ package dirview
 
 import (
 	"context"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A version serves the tree as it was in one commit: files, listings and
@@ -149,5 +152,51 @@ func TestVersionOnTheName(t *testing.T) {
 	}
 	if rec := get(h, "/notes@nothing/"); rec.Code != 404 || strings.Contains(rec.Body.String(), "~/notes") && !strings.Contains(rec.Body.String(), "not found") {
 		t.Errorf("a name that is no version: %d", rec.Code)
+	}
+}
+
+// A search of a version runs one git at a time and ends with its time,
+// since on a public server any visitor may start one, and each git may
+// fetch from a forge.
+func TestVersionSearchBoundsGit(t *testing.T) {
+	s, dir := repoTree(t)
+	many := filepath.Join(dir, "many")
+	os.MkdirAll(many, 0o755)
+	for i := range 3 * maxRun {
+		os.WriteFile(filepath.Join(many, fmt.Sprintf("f%03d.txt", i)), fmt.Appendf(nil, "needle %d\n", i), 0o644)
+	}
+	commitAll(t, dir, "many files")
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _, err := s.trees[0].atVersion(context.Background(), "@"+strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.ReadDir(v.fsys, "many"); err != nil {
+		t.Fatal(err)
+	}
+	// This git takes 5 s for a file and notes each start.
+	real, _ := exec.LookPath("git")
+	bin, log := t.TempDir(), filepath.Join(t.TempDir(), "started")
+	script := "#!/bin/sh\ncase \" $* \" in *' cat-file '*) echo x >> '" + log + "'; sleep 5 ;; esac\nexec '" + real + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	start := time.Now()
+	res := v.search(ctx, "many", "needle")
+	if took := time.Since(start); took > 4*time.Second {
+		t.Errorf("the search took %v, past its time of 1 s", took)
+	}
+	started, _ := os.ReadFile(log)
+	if n := strings.Count(string(started), "x"); n != 1 {
+		t.Errorf("%d gits started, want 1", n)
+	}
+	if !res.Cut {
+		t.Error("the answer does not say it was cut")
 	}
 }

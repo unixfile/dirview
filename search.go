@@ -121,12 +121,17 @@ func (t *tree) webHit(q string) *hit {
 // shallow one. What git ignores waits until every other entry is done.
 func (t *tree) search(ctx context.Context, dir, q string) found {
 	lq := strings.ToLower(strings.TrimSpace(q))
-	s := searcher{t: t, ctx: ctx, dir: dir, lq: lq, needle: []byte(lq), contents: len(lq) >= minContentQuery,
+	s := searcher{t: t, fsys: t.fsys, workers: runtime.GOMAXPROCS(0), ctx: ctx,
+		dir: dir, lq: lq, needle: []byte(lq), contents: len(lq) >= minContentQuery,
 		fold: newFolder([]byte(lq)), ignored: map[string]bool{}, res: found{Names: []hit{}, Lines: []hit{}}}
 	if lq == "" {
 		return s.res
 	}
-	entries, err := fs.ReadDir(t.fsys, dir)
+	if c, ok := s.fsys.(commitFS); ok {
+		c.ctx = ctx
+		s.fsys, s.workers = c, 1
+	}
+	entries, err := fs.ReadDir(s.fsys, dir)
 	if err != nil {
 		s.res.Cut = true
 		return s.res
@@ -144,6 +149,8 @@ func (t *tree) search(ctx context.Context, dir, q string) found {
 // searcher holds one search's state as it walks.
 type searcher struct {
 	t        *tree
+	fsys     fs.FS // the tree's; a version's ends its gits with ctx
+	workers  int   // one per CPU, or one for a version, where each file read may start a git
 	ctx      context.Context
 	dir      string
 	lq       string
@@ -243,7 +250,7 @@ func (s *searcher) walk(level []searchEntry) {
 	}
 }
 
-// scan reads batch on one worker per CPU: each directory's entries, and
+// scan reads batch on s.workers workers: each directory's entries, and
 // each file's matching lines while the level can still show lines. A
 // worker takes a run of entries that share a directory, so it opens that
 // directory once for the run.
@@ -259,7 +266,7 @@ func (s *searcher) scan(batch []searchEntry) []scanned {
 	runs = append(runs, len(batch))
 	var next atomic.Int64
 	var wg sync.WaitGroup
-	workers := min(runtime.GOMAXPROCS(0), len(runs)-1)
+	workers := min(s.workers, len(runs)-1)
 	for len(s.bufs) < workers {
 		s.bufs = append(s.bufs, nil)
 	}
@@ -267,7 +274,7 @@ func (s *searcher) scan(batch []searchEntry) []scanned {
 		wg.Go(func() {
 			buf := s.bufs[w]
 			defer func() { s.bufs[w] = buf }()
-			o := s.t.opener()
+			o := s.opener()
 			defer o.close()
 			for {
 				r := int(next.Add(1) - 1)
@@ -333,14 +340,16 @@ func (s *searcher) scanDir(o *dirOpener, p string, sc *scanned) {
 // share, a public tree and a version.
 type dirOpener struct {
 	t    *tree
+	fsys fs.FS
 	fast bool
 	dir  string
 	root *os.Root
 }
 
-func (t *tree) opener() *dirOpener {
-	_, plain := t.fsys.(treeFS)
-	return &dirOpener{t: t, fast: plain && t.root != nil && !t.shared && !t.public}
+func (s *searcher) opener() *dirOpener {
+	t := s.t
+	_, plain := s.fsys.(treeFS)
+	return &dirOpener{t: t, fsys: s.fsys, fast: plain && t.root != nil && !t.shared && !t.public}
 }
 
 func (o *dirOpener) open(p string) (fs.File, error) {
@@ -356,7 +365,7 @@ func (o *dirOpener) open(p string) (fs.File, error) {
 			}
 		}
 	}
-	return o.t.fsys.Open(p)
+	return o.fsys.Open(p)
 }
 
 func (o *dirOpener) close() {
