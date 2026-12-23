@@ -78,12 +78,37 @@ func cutFaces(file string) ([]string, error) {
 			return nil, err
 		}
 	}
-	// The rename fails where another server came first; its copy serves.
-	if err := os.Rename(tmp, dir); err != nil && !allFiles(out) {
+	// A crash after the rename must not lose a face's name either.
+	if err := syncDir(tmp); err != nil {
 		return nil, err
+	}
+	// The rename fails where another server came first; its copy serves. A
+	// copy that lacks a face, eg after a cleaner's run, makes way.
+	if err := os.Rename(tmp, dir); err != nil && !allFiles(out) {
+		old, err := os.MkdirTemp(root, ".old-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(old)
+		if err := os.Rename(dir, filepath.Join(old, "faces")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		if err := os.Rename(tmp, dir); err != nil && !allFiles(out) {
+			return nil, err
+		}
 	}
 	logInfo("cut the four faces a PDF uses out of %s into %s", file, dir)
 	return out, nil
+}
+
+// syncDir writes the names in dir to the disk.
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 // allFiles reports whether every path leads to a regular file.

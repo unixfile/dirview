@@ -215,3 +215,25 @@ func TestPDFFontsLinkTheCutFaces(t *testing.T) {
 		t.Errorf("without a cache, links %s, want %s", got, want)
 	}
 }
+
+// A cache that lost a face, eg to a cleaner, is cut again in place.
+func TestCutFacesMendsAGap(t *testing.T) {
+	dir := useFaceDir(t)
+	src := filepath.Join(t.TempDir(), "Iosevka.ttc")
+	os.WriteFile(src, testCollection(iosevkaFaces), 0o644)
+	first, err := cutFaces(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(first[3])
+	again, err := cutFaces(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !allFiles(again) {
+		t.Errorf("faces still missing: %q", again)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("left beside the faces: %v", left)
+	}
+}
