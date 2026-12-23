@@ -28,19 +28,21 @@
   --shadow: light-dark(#a8a8a8, #050505);
   --light: light-dark(#ffffff, #3a3a3a);
   --shade: light-dark(#ebebeb, #111111);
-  /* The syntax colours. Code needs few: strings in one colour, a
-     function's name where it is defined in another, comments muted,
-     keywords bold in the text colour, the rest text. Errors keep their
-     red. A palette sets the three colours of its own; the rules for code
-     spans give the rest the text or the muted colour. */
+  /* The syntax colours: strings, types, numbers and a function's name
+     where it is defined have one each, comments are muted, keywords bold
+     in the text colour, the rest text. Errors keep their red. A palette
+     sets the colours of its own; the rules for code spans give the rest
+     the text or the muted colour. */
   --syn-alert: light-dark(#ff0000, #ff6b6b);
   --syn-string: light-dark(#4070a0, #8fb3d9);
   --syn-function: light-dark(#8a4b08, #e0a060);
+  --syn-type: light-dark(#2c7355, #85c7a3);
+  --syn-number: light-dark(#7b4b9e, #c5a3de);
 }
 /* green is a palette of its own, picked only in the menu: green text on
    near black, soft rather than bright, so a long read does not glare.
-   Strings are a yellow green, function names a pale teal and comments
-   muted, as on the other palettes; diffs and the danger colour keep
+   Strings are a yellow green, function names a pale teal, types a soft
+   blue, numbers amber and comments muted, as on the other palettes; diffs and the danger colour keep
    their red, since it carries meaning. Its button in the menu wears it too. A later
    palette is another block like this one and a button. */
 :root[data-theme="green"], span.menus details.theme button[data-theme="green"] {
@@ -63,6 +65,8 @@
   --syn-alert: #ff6b6b;
   --syn-string: #c8dc8a;
   --syn-function: #7fd4c4;
+  --syn-type: #8fb8e0;
+  --syn-number: #e0b878;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -923,12 +927,16 @@ pre > code.sourceCode > span > a:first-child:hover::before { text-decoration: un
 /* Spans of other classes keep the text colour. */
 code span.al { color: var(--syn-alert); font-weight: bold; } /* Alert */
 code span.an { color: var(--muted); } /* Annotation */
+code span.bn { color: var(--syn-number); } /* BaseN */
 code span.cf { font-weight: bold; } /* ControlFlow */
 code span.ch { color: var(--syn-string); } /* Char */
 code span.co { color: var(--muted); } /* Comment */
 code span.cv { color: var(--muted); } /* CommentVar */
+code span.dt { color: var(--syn-type); } /* DataType */
+code span.dv { color: var(--syn-number); } /* DecVal */
 code span.do { color: var(--muted); } /* Documentation */
 code span.er { color: var(--syn-alert); font-weight: bold; } /* Error */
+code span.fl { color: var(--syn-number); } /* Float */
 code span.fu { color: var(--syn-function); } /* Function, where it is defined */
 code span.in { color: var(--muted); } /* Information */
 code span.kw { font-weight: bold; } /* Keyword */
