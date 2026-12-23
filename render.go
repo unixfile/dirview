@@ -46,8 +46,8 @@ var markdown = goldmark.New(
 // nothing; such a link gets the class broken and a title that says so.
 // web, when given, is where the web address serves, eg
 // http://127.31.1.2:8080 or "" on the web address itself; a link to a
-// repo on a forge, or a file in one, is followed by a mark that reads it
-// there.
+// repo on a forge, or a file in one, reads it there, and a mark after it
+// leads to the forge.
 func renderMarkdown(src []byte, missing func(dest string) bool, web *string) (template.HTML, error) {
 	doc := markdown.Parser().Parse(text.NewReader(src))
 	markAlerts(doc, src)
@@ -146,15 +146,13 @@ func renderAlertLabel(w util.BufWriter, src []byte, node ast.Node, entering bool
 	return ast.WalkContinue, nil
 }
 
-// webMark follows a link to a forge with a link that reads it on the web
-// address, or, on the web address, a link that reads it there with one
-// back to the forge.
+// webMark follows a link that reads a forge's repo on the web address
+// with one to the forge.
 type webMark struct {
 	ast.BaseInline
-	href, key string
-	// forge, when set, names the forge the mark leads to, eg github, and
-	// key is the host it opens, eg raw.githubusercontent.com.
-	forge string
+	href  string
+	host  string // the host href opens, eg raw.githubusercontent.com
+	forge string // the forge's name, eg github
 }
 
 var kindWebMark = ast.NewNodeKind("WebMark")
@@ -162,10 +160,11 @@ var kindWebMark = ast.NewNodeKind("WebMark")
 func (n *webMark) Kind() ast.NodeKind         { return kindWebMark }
 func (n *webMark) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// markWeb puts a webMark after each link, bare URLs included, that names a
-// repo on a forge or a file in one. On the web address itself, base is ""
-// and the link turns around: it reads the repo there, so a reader in an
-// online repo stays in drvu, and the mark leads to the forge.
+// markWeb turns each link, bare URLs included, that names a repo on a
+// forge or a file in one, to read it on the web address at base, and puts
+// a webMark after it that leads to the forge. From another address the
+// link says where it leads, and names its page's origin to the web
+// address, which starts a first read only for a click from there.
 func markWeb(doc ast.Node, src []byte, base string) {
 	type found struct {
 		link ast.Node
@@ -200,10 +199,6 @@ func markWeb(doc ast.Node, src []byte, base string) {
 	// left it.
 	for _, f := range links {
 		n, parent := f.link, f.link.Parent()
-		if base != "" {
-			parent.InsertAfter(parent, n, &webMark{href: f.href, key: f.key})
-			continue
-		}
 		switch l := n.(type) {
 		case *ast.Link:
 			l.Destination = []byte(f.href)
@@ -214,22 +209,24 @@ func markWeb(doc ast.Node, src []byte, base string) {
 			parent.ReplaceChild(parent, n, link)
 			n = link
 		}
+		if l := n.(*ast.Link); strings.HasPrefix(base, "http://") {
+			l.SetAttributeString("referrerpolicy", []byte("origin"))
+			if len(l.Title) == 0 {
+				l.SetAttributeString("title", []byte("read "+f.key+" in "+progName))
+			}
+		}
 		forge, _, _ := strings.Cut(f.key, ".")
-		parent.InsertAfter(parent, n, &webMark{href: f.u.String(), key: strings.ToLower(f.u.Hostname()), forge: forge})
+		parent.InsertAfter(parent, n, &webMark{href: f.u.String(), host: strings.ToLower(f.u.Hostname()), forge: forge})
 	}
 }
 
-// renderWebMark writes the mark after the link: the program's name, or on
-// the web address the forge's, eg github.
+// renderWebMark writes the mark after the link: the forge's name, eg
+// github.
 func renderWebMark(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if entering {
 		m := node.(*webMark)
 		esc := template.HTMLEscapeString
-		if m.forge != "" {
-			w.WriteString(`<a class="web" href="` + esc(m.href) + `" title="open on ` + esc(m.key) + `">` + esc(m.forge) + `</a>`)
-			return ast.WalkContinue, nil
-		}
-		w.WriteString(`<a class="web" href="` + esc(m.href) + `" title="read ` + esc(m.key) + ` in ` + progName + `">` + progName + `</a>`)
+		w.WriteString(`<a class="web" href="` + esc(m.href) + `" title="open on ` + esc(m.host) + `">` + esc(m.forge) + `</a>`)
 	}
 	return ast.WalkContinue, nil
 }

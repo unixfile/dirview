@@ -212,29 +212,33 @@ func TestWikiLinks(t *testing.T) {
 	}
 }
 
-// A link to a forge's repo, bare or not, is followed by a mark that reads
-// it on the web address; other links are not.
+// A link to a forge's repo, bare or not, reads it on the web address, says
+// so unless it has a title, and is followed by a mark that leads to the
+// forge; other links stay as written, and so do all without a web address.
 func TestWebMarks(t *testing.T) {
 	base := "http://127.31.1.2:8080"
-	src := "[fzf](https://github.com/junegunn/fzf/blob/master/README.md#usage), https://github.com/junegunn/fzf and [x](https://example.com/a/b)\n"
+	src := "[fzf](https://github.com/junegunn/fzf/blob/master/README.md#usage), https://github.com/junegunn/fzf, [t](https://github.com/a/b \"own\"), [i](https://github.com/a/b/issues/1) and [x](https://example.com/a/b)\n"
 	h, err := renderMarkdown([]byte(src), nil, &base)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(h)
-	if n := strings.Count(s, `class="web"`); n != 2 {
-		t.Errorf("%d marks, want 2: %s", n, s)
+	if n := strings.Count(s, `class="web"`); n != 3 {
+		t.Errorf("%d marks, want 3: %s", n, s)
 	}
 	for _, want := range []string{
-		`fzf</a><a class="web" href="http://127.31.1.2:8080/github.com/junegunn/fzf/README.md#usage" title="read github.com/junegunn/fzf in ` + progName + `">` + progName + `</a>`,
-		`https://github.com/junegunn/fzf</a><a class="web" href="http://127.31.1.2:8080/github.com/junegunn/fzf/"`,
+		`<a href="http://127.31.1.2:8080/github.com/junegunn/fzf/README.md#usage" referrerpolicy="origin" title="read github.com/junegunn/fzf in ` + progName + `">fzf</a><a class="web" href="https://github.com/junegunn/fzf/blob/master/README.md#usage" title="open on github.com">github</a>`,
+		`<a href="http://127.31.1.2:8080/github.com/junegunn/fzf/" referrerpolicy="origin" title="read github.com/junegunn/fzf in ` + progName + `">https://github.com/junegunn/fzf</a><a class="web" href="https://github.com/junegunn/fzf"`,
+		`<a href="http://127.31.1.2:8080/github.com/a/b/" title="own" referrerpolicy="origin">t</a>`,
+		`<a href="https://github.com/a/b/issues/1">i</a>`,
+		`<a href="https://example.com/a/b">x</a>`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %s in %s", want, s)
 		}
 	}
-	if h, _ := renderMarkdown([]byte(src), nil, nil); strings.Contains(string(h), `class="web"`) {
-		t.Errorf("marks without a web address: %s", h)
+	if h, _ := renderMarkdown([]byte(src), nil, nil); strings.Contains(string(h), `class="web"`) || !strings.Contains(string(h), `<a href="https://github.com/junegunn/fzf">`) {
+		t.Errorf("turned without a web address: %s", h)
 	}
 }
 

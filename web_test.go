@@ -284,6 +284,32 @@ func TestUnversioned(t *testing.T) {
 	}
 }
 
+// A click on a link in the user's own docs starts a first read, though the
+// default address is another site to the browser. A load without a click,
+// another site's click and a public server still ask.
+func TestWebReadsOnAClickFromHome(t *testing.T) {
+	f := newForge(t, nil)
+	f.repo(t, "acct/r", map[string]string{"README.md": "x\n"})
+	w := testWeb(t, defaultDisk)
+	w.srv.homeURL = "http://127.31.1.1:8080" + basePath
+	visit := func(referer, user string) int {
+		return webGet(w, "/"+f.host+"/acct/r/", "Sec-Fetch-Site", "cross-site", "Referer", referer, "Sec-Fetch-User", user).Code
+	}
+	for _, c := range [][2]string{{"http://127.31.1.1:8080/", ""}, {"https://example.com/", "?1"}, {"", "?1"}, {"http://127.31.1.1:80800/", "?1"}} {
+		if code := visit(c[0], c[1]); code != http.StatusOK || len(w.jobs) != 0 {
+			t.Errorf("referer %q, user %q: %d, %d jobs", c[0], c[1], code, len(w.jobs))
+		}
+	}
+	w.public = true
+	if code := visit("http://127.31.1.1:8080/", "?1"); code != http.StatusOK || len(w.jobs) != 0 {
+		t.Errorf("public: %d, %d jobs", code, len(w.jobs))
+	}
+	w.public = false
+	if code := visit("http://127.31.1.1:8080/", "?1"); code != http.StatusAccepted {
+		t.Errorf("a click from home: %d", code)
+	}
+}
+
 // Another site cannot make the browser download a repo.
 func TestWebAsksWhenAnotherSiteSends(t *testing.T) {
 	f := newForge(t, nil)

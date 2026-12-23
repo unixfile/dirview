@@ -355,7 +355,7 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 		w.serveListing(rw, r, l)
 	case j != nil:
 		w.serveJob(rw, r, j, key)
-	case r.Header.Get("Sec-Fetch-Site") == "cross-site":
+	case r.Header.Get("Sec-Fetch-Site") == "cross-site" && !w.fromHome(r):
 		w.serveConfirm(rw, r, key, "Another site sent you here")
 	// Browsers send Sec-Fetch-Site; crawlers, curl and scripts do not, so
 	// on a public server they start no read.
@@ -366,6 +366,19 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 			w.serveJob(rw, w.srv.withLive(r), j, key)
 		}
 	}
+}
+
+// fromHome reports whether the user clicked a link on the default address
+// to come here. The two addresses are separate sites to a browser. No page
+// can forge Referer or Sec-Fetch-User, and an image or a script in a doc
+// is no click.
+func (w *web) fromHome(r *http.Request) bool {
+	home := w.srv.homeURL
+	if home == "" || w.public || r.Header.Get("Sec-Fetch-User") != "?1" {
+		return false
+	}
+	h, err := url.Parse(home)
+	return err == nil && r.Header.Get("Referer") == h.Scheme+"://"+h.Host+"/"
 }
 
 // begin starts the read for the URL path key, whose segments are segs, or
