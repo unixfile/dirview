@@ -97,6 +97,10 @@ func (t *tree) serve(w http.ResponseWriter, r *http.Request) {
 		t.serveState(w, r, name)
 		return
 	}
+	if _, ok := r.URL.Query()["status"]; ok && t.web != nil {
+		t.web.serveStatus(w, r)
+		return
+	}
 	if _, ok := r.URL.Query()["timeline"]; ok {
 		t.serveTimeline(w, r, name, info.IsDir())
 		return

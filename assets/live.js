@@ -322,6 +322,7 @@
 				sel = null;
 				if (held) hold();
 				backlinks();
+				fillStatus();
 				measureBars();
 				if (columnar()) kept = place();
 				url = live.dataset.live;
@@ -382,8 +383,10 @@
 		if (results) results.remove();
 		unfilter();
 		const main = document.querySelector("main");
-		if (main && main.hidden) {
+		if (main && (main.hidden || main.classList.contains("searched"))) {
 			main.hidden = false;
+			if (main.classList.contains("searched")) kept = left;
+			main.classList.remove("searched");
 			mount();
 			if (columnar()) keepPlace();
 		}
@@ -621,6 +624,7 @@
 			p.textContent = "nothing on this page";
 			main.after(p);
 		}
+		fitTables();
 		placeResults();
 		if (window.Highlight && CSS.highlights) CSS.highlights.set("search", new Highlight(...ranges));
 	};
@@ -749,6 +753,7 @@
 						e.preventDefault();
 						opener.remove();
 						ignored.hidden = false;
+						if (listed()) measureBars();
 						select(ignored.querySelector("a"));
 					});
 					opener.append(li);
@@ -1497,7 +1502,12 @@
 				el.style.removeProperty(el === m ? "columns" : el === listing ? "width" : "display");
 				if (!el.style.length) el.removeAttribute("style");
 			}
-			b.style.setProperty("--measure", Math.min(Math.ceil(widest) + 1, b.clientWidth) + "px");
+			// A search's lines of text would make one column of the page's
+			// width, so results stop at a doc's column: the page's width at
+			// the entries' type.
+			const small = parseFloat(getComputedStyle(listing.querySelector("ul.listing > li:not(.cmds)") || listing).fontSize) / (0.7 * parseFloat(bs.fontSize));
+			const cap = listing.matches("div.found") ? pageW * Math.min(1, small) : b.clientWidth;
+			b.style.setProperty("--measure", Math.min(Math.ceil(widest) + 1, cap) + "px");
 		}
 		const cs = getComputedStyle(b);
 		const w = listing ? document.documentElement.clientWidth : b.clientWidth;
@@ -1525,7 +1535,8 @@
 		const pageW = parseFloat(getComputedStyle(document.body).getPropertyValue("--page-w")) || 0;
 		if (!pageW) return;
 		const views = listing.querySelector(":scope > li.cmds");
-		const rows = [...listing.children].filter((li) => !li.matches(".cmds"));
+		const all = listing.matches("ul") ? [...listing.children] : [...listing.querySelectorAll("li, p")];
+		const rows = all.filter((el) => !el.matches(".cmds") && el.getClientRects().length);
 		if (!views && !rows.length) return;
 		const foot = views ? views.getBoundingClientRect().bottom : rows[0].getBoundingClientRect().top;
 		const mr = g.m.getBoundingClientRect();
@@ -1534,7 +1545,7 @@
 		for (let c = 1; c * g.step < pageW; c++) {
 			while (i < rows.length && colOf(g, rows[i]) < c) i++;
 			if (i >= rows.length || colOf(g, rows[i]) !== c) break;
-			const gap = document.createElement("li");
+			const gap = document.createElement(rows[i].matches("li") ? "li" : "div");
 			gap.className = "head-gap";
 			gap.setAttribute("aria-hidden", "true");
 			gap.style.height = h + "px";
@@ -1542,7 +1553,7 @@
 		}
 	};
 	const dropGaps = () => {
-		for (const gap of document.querySelectorAll("ul.listing > li.head-gap")) gap.remove();
+		for (const gap of document.querySelectorAll("main .head-gap")) gap.remove();
 	};
 
 	// Column view: a doc's main is a strip of columns one window high that
@@ -1559,12 +1570,13 @@
 	// listing, and a flat code page while two of its columns fit at the
 	// code's smallest type.
 	const strip = () => document.querySelector("body.cols > main");
-	// While a listing's search hides main, its results scroll down as a
-	// page does, so the view is not columnar then.
+	// While a search's results stand in for main out of column view, main
+	// is hidden, so the view is not columnar then.
 	const columnar = () => document.documentElement.classList.contains("columns") && !!strip() && !strip().hidden;
 	// listed is a listing's list of entries in column view, which sets its
 	// columns by the entries' width.
-	const listed = () => (columnar() && document.body.classList.contains("dir") && strip().querySelector("ul.listing")) || null;
+	// During a search it is the results, which stand in for the entries.
+	const listed = () => (columnar() && document.body.classList.contains("dir") && (strip().querySelector(":scope > div.found") || strip().querySelector("ul.listing"))) || null;
 	// The masthead is the build stamp and the header. In column view they
 	// head the first column, so they move into main and scroll away with
 	// it; out of it, and while the page prints, they go back above the
@@ -1725,15 +1737,31 @@
 	});
 	// placeResults keeps a doc's search lines where the view can show
 	// them: in column view at main's end, in its columns, else after main.
+	// A listing's results stand in for its entries: in column view inside
+	// main, in its columns, which keeps the view on while a query is typed;
+	// else before main, which is hidden, as a list that scrolls down. left
+	// is the reader's place in the listing, for when the search ends.
+	let left = null;
 	const placeResults = () => {
 		const m = strip();
 		if (!m) return;
+		const instead = !filters() && !!document.querySelector("div.found");
+		if (instead) {
+			const cols = document.documentElement.classList.contains("columns");
+			if (cols && !m.classList.contains("searched")) left = kept;
+			m.hidden = !cols;
+			m.classList.toggle("searched", cols);
+			mount();
+		}
 		const lines = [...document.querySelectorAll("body > p.unfound, body > div.found, main > p.unfound, main > div.found")];
-		// A listing's search hides main and shows its results in its
-		// place, as a list that scrolls down.
 		if (m.hidden) m.before(...lines);
 		else if (columnar()) m.append(...lines);
 		else m.after(...lines);
+		if (!instead || m.hidden) return;
+		m.scrollLeft = lastX = 0;
+		aim = null;
+		measureBars();
+		setAway();
 	};
 	// In column view the script holds text together where a column ends,
 	// and spends white space at a column's foot to do it:
@@ -1765,8 +1793,33 @@
 	// gap would print as blank space and a cut paragraph as two.
 	const keepsWidows = !!(window.CSS && CSS.supports && CSS.supports("widows", "2"));
 	const wholes = new WeakMap();
+	// A table whose words do not fit its column would lie over the next
+	// one, so it takes a smaller type, down to 11px, and past that breaks
+	// its words. fitTables sets it and unholdText undoes it.
+	const fitted = new Set();
+	const fitTables = () => {
+		if (!columnar() || printing || !document.body.classList.contains("doc")) return;
+		const m = strip();
+		for (const t of m.querySelectorAll("table")) {
+			const width = () => (t.getClientRects()[0] || { width: 0 }).width;
+			const p = t.parentElement, ps = getComputedStyle(p);
+			const room = p === m ? parseFloat(ps.columnWidth) : (p.getClientRects()[0] || { width: 0 }).width - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+			const w = width();
+			if (!w || room <= 0 || w <= room + 1) continue;
+			fitted.add(t);
+			const px = parseFloat(getComputedStyle(t).fontSize);
+			t.style.fontSize = Math.max(Math.min(px, 11), Math.floor(((px * room) / w) * 10) / 10) + "px";
+			if (width() > room + 1) t.classList.add("tight");
+		}
+	};
 	// An element put back has no class attribute left, as it came, since a live update tells blocks apart by their markup.
 	function unholdText() {
+		for (const t of fitted) {
+			t.style.removeProperty("font-size");
+			t.classList.remove("tight");
+			for (const a of ["style", "class"]) if (!t.getAttribute(a)) t.removeAttribute(a);
+		}
+		fitted.clear();
 		for (const t of document.querySelectorAll("main :is(p.cut-tail, div.keep-gap)")) t.remove();
 		for (const el of document.querySelectorAll("main :is(.cut-head, .keep-whole)")) {
 			if (el.matches(".cut-head")) el.replaceChildren(...wholes.get(el));
@@ -1841,6 +1894,7 @@
 	};
 	function holdText() {
 		unholdText();
+		fitTables();
 		if (!columnar() || searching() || printing || !document.body.classList.contains("doc")) return;
 		const m = strip();
 		const cs = getComputedStyle(m);
@@ -2401,6 +2455,24 @@
 			.catch(() => {});
 	};
 	document.addEventListener("DOMContentLoaded", fillState);
+	// A repo's page on the web address that says fetching asks ?status,
+	// which answers once the fetch has ended: with nothing, or with why
+	// it failed. A fetch that brought a new commit reloads the page too.
+	const fillStatus = () => {
+		const s = document.querySelector("header span.age[data-status]");
+		if (!s) return;
+		fetch(s.dataset.status, { cache: "no-store" })
+			.then((r) => (r.ok ? r.text() : Promise.reject()))
+			.then((word) => {
+				if (!s.isConnected) return;
+				if (word === "fetching") return fillStatus();
+				s.removeAttribute("data-status");
+				s.textContent = word;
+				if (!word) s.remove();
+			})
+			.catch(() => {});
+	};
+	document.addEventListener("DOMContentLoaded", fillStatus);
 	document.addEventListener("pointerover", (e) => {
 		const d = e.target.closest && e.target.closest("details.latest");
 		if (d) versions(d).catch(() => {});

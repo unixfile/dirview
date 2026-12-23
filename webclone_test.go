@@ -45,6 +45,48 @@ func TestWebRefreshes(t *testing.T) {
 	}
 }
 
+// A page rendered during a fetch says fetching and carries ?status, which
+// answers once the fetch ends, with nothing when it worked and brought no
+// new commit, and with why when it failed.
+func TestWebStatusAnswersWhenTheFetchEnds(t *testing.T) {
+	f := newForge(t, nil)
+	f.repo(t, "acct/r", map[string]string{"README.md": "one\n"})
+	w := testWeb(t, defaultDisk)
+	path := "/" + f.host + "/acct/r/README.md"
+	read(t, w, path)
+	r := w.repos[f.host+"/acct/r"]
+	end := make(chan struct{})
+	r.mu.Lock()
+	r.fetching, r.fetchEnd, r.fetched = true, end, time.Now()
+	r.mu.Unlock()
+	if body := webGet(w, path).Body.String(); !strings.Contains(body, `<span class="age" data-status="?status">fetching</span>`) {
+		t.Fatalf("the page does not say fetching:\n%s", body)
+	}
+	got := make(chan string)
+	go func() { got <- webGet(w, path+"?status").Body.String() }()
+	select {
+	case s := <-got:
+		t.Fatalf("?status answered %q while the fetch ran", s)
+	case <-time.After(100 * time.Millisecond):
+	}
+	r.mu.Lock()
+	r.fetching, r.fetchEnd = false, nil
+	r.mu.Unlock()
+	close(end)
+	if s := <-got; s != "" {
+		t.Errorf("after a fetch that worked, ?status says %q", s)
+	}
+	r.mu.Lock()
+	r.failed, r.tried = "no route", time.Now()
+	r.mu.Unlock()
+	if s := webGet(w, path+"?status").Body.String(); !strings.HasPrefix(s, "fetched ") || !strings.HasSuffix(s, " failed") {
+		t.Errorf("after a fetch that failed, ?status says %q", s)
+	}
+	if body := webGet(w, path).Body.String(); strings.Contains(body, "data-status") {
+		t.Errorf("a page without a fetch asks ?status:\n%s", body)
+	}
+}
+
 // A clone waits for a slot, and says so on its page.
 func TestWebCloneWaitsForASlot(t *testing.T) {
 	f := newForge(t, nil)

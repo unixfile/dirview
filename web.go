@@ -204,12 +204,41 @@ func (r *webRepo) status() template.HTML {
 	r.mu.Unlock()
 	switch {
 	case fetching:
-		return "fetching"
+		return fetchingStatus
 	case failed != "":
 		return template.HTML("fetched " + clock(fetched) + " · fetch at " + clock(tried) + " failed")
 	}
 	return ""
 }
+
+// fetchingStatus is a repo's status while a fetch runs.
+const fetchingStatus template.HTML = "fetching"
+
+// serveStatus answers ?status once the fetch under way has ended, or after
+// statusWait: the repo's status then, or nothing where a page would say
+// nothing. The page's header showed fetching when it was rendered, and a
+// fetch that brings no new commit changes nothing else on it.
+func (r *webRepo) serveStatus(w http.ResponseWriter, req *http.Request) {
+	r.mu.Lock()
+	end := r.fetchEnd
+	r.mu.Unlock()
+	if end != nil {
+		wait := time.NewTimer(statusWait)
+		defer wait.Stop()
+		select {
+		case <-end:
+		case <-wait.C:
+		case <-req.Context().Done():
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	io.WriteString(w, string(r.status()))
+}
+
+// statusWait bounds one ?status; the script asks again.
+const statusWait = 30 * time.Second
 
 // webJob is what one visit set going: a probe for the repo the path lies
 // in, then its clone or the listing of the path. Its steps are what the

@@ -68,23 +68,24 @@ type page struct {
 	// Columns marks a page that column view can lay out: a doc, a
 	// listing, a flat code page or a syntax tree. Cells is a code page's
 	// column in cells, its longest line and a line's number, or 0.
-	Columns bool
-	Cells   int
-	Body    template.HTML
-	Raw     bool
-	PDF     bool          // a link to the page as PDF, beside raw
-	Feed    string        // the URL of the page's RSS feed, which the head and the header name, or ""
-	Tree    string        // prefix the stop button withdraws, or "" for every tree
-	Search  string        // the tree's URL, which answers ?search=, or "" off a tree
-	Recents string        // the tree whose pages a search lists as recent; a version's is its tree's
-	Status  template.HTML // the server's age, on the index, or a repo's commit on the web address
-	Style   template.CSS  // the stylesheet inline, for a page the server may not outlive
-	Stopped bool
-	Bug     bool   // the bug button at the page's foot
-	Shared  bool   // a shared server's page, which has no button
-	NoStop  bool   // a page on the web address, which has no button
-	Live    string // the URL of the page's live reload stream, or ""
-	Fixed   bool   // a version, which never changes, or a page that must not reload: the script runs but holds no stream
+	Columns  bool
+	Cells    int
+	Body     template.HTML
+	Raw      bool
+	PDF      bool          // a link to the page as PDF, beside raw
+	Feed     string        // the URL of the page's RSS feed, which the head and the header name, or ""
+	Tree     string        // prefix the stop button withdraws, or "" for every tree
+	Search   string        // the tree's URL, which answers ?search=, or "" off a tree
+	Recents  string        // the tree whose pages a search lists as recent; a version's is its tree's
+	Status   template.HTML // the server's age, on the index, or a repo's commit on the web address
+	Fetching bool          // Status says a fetch runs, so the script asks ?status for its end
+	Style    template.CSS  // the stylesheet inline, for a page the server may not outlive
+	Stopped  bool
+	Bug      bool   // the bug button at the page's foot
+	Shared   bool   // a shared server's page, which has no button
+	NoStop   bool   // a page on the web address, which has no button
+	Live     string // the URL of the page's live reload stream, or ""
+	Fixed    bool   // a version, which never changes, or a page that must not reload: the script runs but holds no stream
 	// Keep lets the browser store the page and ask with its ETag whether it
 	// changed: a page no Stop button can leave dead, or one of a commit.
 	Keep bool
@@ -217,6 +218,7 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 	}
 	if t.web != nil {
 		p.NoStop, p.Status = true, t.web.status()
+		p.Fetching = p.Status == fetchingStatus
 	}
 	if t.web != nil || t.base != nil && t.base.web != nil {
 		p.Nav, p.NavPath = true, navPath(r)

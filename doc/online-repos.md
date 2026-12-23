@@ -50,7 +50,7 @@ Delete the directory any time; drvu fetches what it needs again.
 
 A visit to a repo fetched over five minutes ago serves the cached commit at once and fetches in the background. A feed request is the exception: it waits for the fetch, see `doc/history.md`. When the branch moved, drvu builds the new commit's worktree beside the old one and swaps the link, so no page sees a half-updated tree. Open pages reload onto the new commit.
 
-The timeline names the commit shown. The header gives no fetch time while fetches work, since a visit fetches any copy over five minutes old. It says `fetching` while a fetch runs. When a fetch fails, the page keeps the commit it has and the header says when the copy was fetched and when the fetch failed, eg `fetched 09:12 · fetch at 17:17 failed`.
+The timeline names the commit shown. The header gives no fetch time while fetches work, since a visit fetches any copy over five minutes old. It says `fetching` while a fetch runs, and an open page drops the word when the fetch ends. When a fetch fails, the page keeps the commit it has and the header says when the copy was fetched and when the fetch failed, eg `fetched 09:12 · fetch at 17:17 failed`.
 
 A fetch takes the branches and tags. It leaves out GitHub's pull request refs, which would fill a large repo's cache with commits nobody asked for.
 

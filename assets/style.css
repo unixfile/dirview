@@ -159,6 +159,9 @@ header nav > *, .seg { display: inline-block; max-width: 100%; overflow-wrap: an
 }
 header > span, span.menus { display: inline-flex; gap: 1em; align-items: baseline; flex: none; }
 header > span { margin-left: auto; }
+/* With no status and no button the header's right side is empty; its gap
+   would leave the navigation box narrower than the search box. */
+header > span:empty { display: none; }
 header > span.menus + span { margin-left: 0; }
 /* The tools, the page's views, its pdf, column view, copy, share, the
    colour mode and leet, have a line of their own right above the search
@@ -581,6 +584,9 @@ body.copying main .own, body.copying main div.view, body.copying main div.backli
 body.copying main li.log, body.copying main li.cmds, body.copying main li.flags, body.copying main li:has(> a[href="../"]), body.copying main li:has(> a[href="../?details"]), body.copying main i.scope, body.copying main div.semantic, body.copying main p.coin { display: none; }
 /* Search results: the path is the program's and mono, a matching line is
    the file's and stays mono too, in the muted colour. */
+/* In column view a listing's search results stand in main, in place of
+   the entries; see placeResults in live.js. */
+main.searched > :not(header, p.built, div.found) { display: none; }
 div.found .line { color: var(--muted); font-size: 0.8em; hyphens: none; }
 div.found p.note { color: var(--muted); font-size: 0.8em; margin-top: 0.8em; }
 /* A page the box filters keeps its matching lines stacked, each with its
@@ -678,7 +684,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    cols away, and the
    page keeps one column as without the view. Its view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   and its type is the page's. Its head heads the first column, as a doc's does, at the
+   and its type is that of a doc's columns. Its head, in the page's type, heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
    search hides the columns it stands above its results. The strip
    starts at the window's left margin, its columns 2em apart as ls packs
@@ -728,6 +734,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.cols main p.cut-head { margin-bottom: 0; text-align-last: justify; }
 :root.columns body.cols main p.cut-tail { margin-top: 0; }
 :root.columns body.cols main :is(img, div.graph svg) { max-height: var(--cols-h, 80dvh); }
+:root.columns body.cols main table.tight { overflow-wrap: anywhere; }
 :root.columns body.cols main div.sourceCode, :root.columns body.cols main pre { overflow: visible; }
 :root.columns body.cols main pre, :root.columns body.cols main pre > code.sourceCode { white-space: pre-wrap; word-break: break-all; }
 /* A code page: its column is as wide as its longest line and a line's
@@ -744,7 +751,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.code.cols:not(:has(> main[hidden])) > div.search { width: min(var(--head-w), 100vw - 2em); }
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
-/* A listing: the page's type, and a strip the script fits to the
+/* A listing: the type of a doc's columns, and a strip the script fits to the
    entries. It starts at the window's left margin, the body's padding
    from the window's edge, however wide it is. --lead is how far left of
    the page it starts. The strip's stand-in without the script spans the
@@ -753,6 +760,13 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
   --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
 :root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
 :root.columns body.dir.cols main ul.listing { margin: 0; }
+/* The entries take the type of a doc's columns, so more columns fit; the
+   head, the views row included, keeps the page's. */
+@media (width >= 1028px) {
+:root.columns body.dir.cols main ul.listing { font-size: max(0.7 * clamp(16px, 1.5vw, 38px), 14px); }
+:root.columns body.dir.cols main ul.listing > li.cmds { font-size: max(0.7 * clamp(16px, 3vw, 38px), 14px); }
+}
+:root.columns body.dir.cols main div.found ul + ul, :root.columns body.dir.cols main div.found ul.wider { margin-top: 1.4em; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 /* A listing's head has the page's width in column view, as in one
    column: the build stamp, the header, the timeline line, the views row
@@ -765,7 +779,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.dir.cols:not(:has(> main[hidden])) > div.search { width: min(var(--page-w, 100%), 100vw - 2em); }
 /* A gap lies over the head's part in its column, so the pointer passes
    through it to the head's links. */
-:root.columns body.dir.cols main ul.listing > li.head-gap { pointer-events: none; }
+:root.columns body.dir.cols main .head-gap { pointer-events: none; }
 /* Column view sets names, as ls does: an account's repo descriptions
    would widen every column to the longest. The link's title keeps them. */
 :root.columns body.dir.cols main ul.listing .desc { display: none; }

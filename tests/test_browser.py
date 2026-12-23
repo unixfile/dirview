@@ -833,15 +833,30 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=row / 2 + ROUNDING) and name2 != name
     wide.keyboard.press("ArrowLeft")
     assert at()[2] == name
-    # A search hides the columns and shows the header above its results;
-    # a resize meanwhile lays the columns out again once Escape brings
-    # them back, as wide as before.
+    # A search's results take the entries' place in the columns, so typing
+    # does not turn the view off, as bug report 29 asked: the header stays,
+    # the results fill more than one column under and beside it, and each
+    # column under the head starts below it. A resize meanwhile lays the
+    # columns out again once Escape brings the entries back, as wide as
+    # before.
+    wide.set_viewport_size({"width": 1920, "height": 700})
+    wide.wait_for_timeout(400)
     wide.keyboard.type("file-1")
-    wide.wait_for_selector("div.found")
-    assert wide.evaluate("""(() => {
-        const h = document.querySelector("body > header");
-        return !!h && getComputedStyle(h).visibility === "visible" && h.getBoundingClientRect().bottom <= document.querySelector("div.found").getBoundingClientRect().top;
+    wide.wait_for_selector("main > div.found")
+    found = wide.evaluate("""(() => {
+        const m = document.querySelector("main"), h = document.querySelector("main > header").getBoundingClientRect();
+        const rows = [...m.querySelectorAll("div.found li:not(.head-gap)")].map((li) => li.getBoundingClientRect());
+        const row = document.querySelector("div.search").getBoundingClientRect();
+        return { rows: rows.length, lefts: [...new Set(rows.map((r) => Math.round(r.left)))], head: h.width,
+            clear: rows.every((r) => r.left >= h.right || r.top >= row.bottom - 1), listing: m.querySelector(":scope > ul.listing").offsetParent === null,
+            pageScrolls: document.scrollingElement.scrollHeight > innerHeight };
     })()""")
+    assert found["rows"] >= 30 and len(found["lefts"]) >= 2 and found["clear"] and found["listing"] and not found["pageScrolls"], found
+    assert found["head"] == pytest.approx(one, abs=ROUNDING), found
+    wide.click("span.menus button.columns")
+    assert wide.evaluate("""document.querySelector("main").hidden && !!document.querySelector("body > div.found") && !!document.querySelector("body > header")""")
+    wide.click("span.menus button.columns")
+    assert wide.evaluate("""!document.querySelector("main").hidden && !!document.querySelector("main > div.found") && !!document.querySelector("main > header")""")
     wide.set_viewport_size({"width": 1800, "height": 1200})
     wide.wait_for_timeout(400)
     wide.set_viewport_size({"width": 1920, "height": 1200})
@@ -849,6 +864,11 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     wide.keyboard.press("Escape")
     wide.wait_for_timeout(100)
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
+    assert wide.evaluate("""!document.querySelector("div.found") && !document.querySelector("main.searched") && document.querySelector("main > ul.listing").offsetParent !== null""")
+    # The entries take the type of a doc's columns, 0.7 of 1.5vw, and the
+    # views row keeps the page's.
+    sizes = wide.evaluate("""["li:not(.cmds) a", "li.cmds a"].map((q) => parseFloat(getComputedStyle(document.querySelector("ul.listing " + q)).fontSize))""")
+    assert sizes == [pytest.approx(0.7 * 28.8, abs=0.1), pytest.approx(0.7 * 38, abs=0.1)], sizes
 
 
 # A listing of short names takes columns as narrow as its names; the
@@ -1452,3 +1472,54 @@ def test_a_bug_report_carries_the_tab_s_steps(servers, page):
         page.click("button.bug")
     page.wait_for_selector("p.bug input")
     assert [len(form["step"]) for form in sent if "step" in form] == [5, 20], sent
+
+
+# In column view a table stays in its column, as bug report 32 asked: one
+# too wide for it takes a smaller type, and one too wide at 11px breaks
+# its words. Out of column view both come back as they were.
+def test_a_wide_table_stays_in_its_column(servers, wide):
+    server = servers("default")
+    url = long_doc(server, "cols-table")
+    row = lambda cells: "| " + " | ".join(cells) + " |\n"
+    table = lambda cells: row(cells) + row(["---"] * len(cells)) + row(cells) * 3
+    doc = server.home / "tree" / "cols-table" / "README.md"
+    doc.write_text("# Tables\n\n" + table(["one", "two"]) + "\n" + table(["fourteen-chars"] * 9) + "\n" + table(["x" * 60] * 6) + "\n" + doc.read_text())
+    measure = """[...document.querySelectorAll("main table")].map((t) => [(t.getClientRects()[0] || { width: 0 }).width, parseFloat(getComputedStyle(document.querySelector("main")).columnWidth), parseFloat(getComputedStyle(t).fontSize), t.outerHTML.split(">")[0]])"""
+    wide.goto(url + "README.md", wait_until="load")
+    before = wide.evaluate(measure)
+    wide.click("span.menus button.columns")
+    got = wide.evaluate(measure)
+    assert all(w <= col + ROUNDING for w, col, _, _ in got), got
+    assert got[0][3] == "<table" and 11 < got[1][2] < got[0][2] and got[2][2] == 11, got
+    wide.keyboard.type("fourteen")
+    wide.wait_for_selector("main > div.found", state="attached")
+    assert all(w <= col + ROUNDING for w, col, _, _ in wide.evaluate(measure) if w), wide.evaluate(measure)
+    wide.keyboard.press("Escape")
+    wide.click("span.menus button.columns")
+    assert [[w, px, tag] for w, _, px, tag in wide.evaluate(measure)] == [[w, px, tag] for w, _, px, tag in before]
+
+
+# The navigation box is as wide as the search box under it, as bug report
+# 31 asked: a header with no status keeps no gap for one.
+def test_the_navigation_box_is_as_wide_as_the_search_box(origin, page):
+    page.goto(origin + "/forge.invalid/acct/r/", wait_until="load")
+    page.wait_for_function("!document.querySelector('header span.age[data-status]')")
+    got = page.evaluate("""["header form.go > input", "input.search"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; })""")
+    assert got[0] == pytest.approx(got[1], abs=ROUNDING), got
+
+
+# A page that says fetching stops saying so when the fetch ends, as bug
+# report 30 asked, though no new commit came to reload it.
+def test_a_page_stops_saying_fetching(origin, page):
+    answers = ["fetching", ""]
+    page.route("**/*status", lambda route: route.fulfill(status=200, content_type="text/plain", body=answers.pop(0)))
+
+    def serve(route):
+        answer = route.fetch()
+        body = re.sub(r"(</nav>\s*<span>)", r'\1<span class="age" data-status="?status">fetching</span>', answer.text(), count=1)
+        route.fulfill(response=answer, body=body)
+
+    page.route("**/acct/r/", serve)
+    page.goto(origin + "/forge.invalid/acct/r/", wait_until="load")
+    page.wait_for_function("!document.querySelector('header span.age')")
+    assert not answers
