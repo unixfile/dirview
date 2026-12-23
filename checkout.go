@@ -251,12 +251,12 @@ func repoKey(remote string) string {
 		}
 	default:
 		// scp's form, [user@]host:path, where the colon comes before
-		// any slash.
-		at := strings.LastIndex(remote, "@")
+		// any slash. The path may hold an @ too, eg a version's.
 		colon := strings.Index(remote, ":")
 		if colon < 0 || strings.Contains(remote[:colon], "/") {
 			return ""
 		}
+		at := strings.LastIndex(remote[:colon], "@")
 		host, p = remote[at+1:colon], remote[colon+1:]
 		if strings.Contains(host, "@") || host == "" {
 			return ""

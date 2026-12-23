@@ -9,6 +9,9 @@ http://github.com:80/unixfile/keyval	github.com/unixfile/keyval
 https://token@github.com/unixfile/keyval	github.com/unixfile/keyval
 git@github.com:unixfile/keyval.git	github.com/unixfile/keyval
 github.com:unixfile/keyval	github.com/unixfile/keyval
+git@github.com:junegunn/fzf@26ff936	github.com/junegunn/fzf@26ff936
+a.org:b@c	a.org/b@c
+@:x	-
 ssh://git@github.com/unixfile/keyval.git	github.com/unixfile/keyval
 ssh://git@github.com:2222/unixfile/keyval.git	github.com/unixfile/keyval
 git+ssh://git@github.com/unixfile/keyval	github.com/unixfile/keyval
