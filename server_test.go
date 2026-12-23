@@ -91,6 +91,72 @@ func TestCacheHeaders(t *testing.T) {
 	}
 }
 
+// A page of a version or a commit answers 304 to its own ETag, since no
+// Stop button can leave it wrong for long; an error page there does not.
+func TestVersionAndCommitPagesRevalidate(t *testing.T) {
+	s, dir := repoTree(t)
+	h := s.handler()
+	first := head(t, dir, "HEAD~1")
+	at := "/@" + stardatesIn(t.Context(), dir).byHash[first] + "/"
+	for _, p := range []string{at, at + "index.md", at + "a/b.go", at + "?log", "/?commit=" + first, "/a/b.go?commit=" + first} {
+		checkRevalidates(t, h, p)
+	}
+	for _, p := range []string{"/", "/index.md", "/a/b.go", "/?log", at + "missing", "/?commit=0000000"} {
+		checkNotStored(t, h, p)
+	}
+}
+
+// Every page of a public server revalidates, and a changed file is sent
+// whole under a new ETag. Its error pages are not stored.
+func TestPublicPagesRevalidate(t *testing.T) {
+	s, dir := repoTree(t)
+	s.public, s.trees[0].public = true, true
+	h := s.handler()
+	for _, p := range []string{"/", "/a/b.go", "/?log"} {
+		checkRevalidates(t, h, p)
+	}
+	tag := checkRevalidates(t, h, "/index.md")
+	os.WriteFile(filepath.Join(dir, "index.md"), []byte("# Changed\n"), 0o644)
+	rec := get(h, "/index.md", "If-None-Match", tag)
+	if rec.Code != http.StatusOK || rec.Header().Get("ETag") == tag || !strings.Contains(rec.Body.String(), "Changed") {
+		t.Errorf("a changed file: status %d, ETag %q, was %q", rec.Code, rec.Header().Get("ETag"), tag)
+	}
+	checkNotStored(t, h, "/missing")
+}
+
+// The web address's own pages, eg its root, revalidate on a public server
+// alone.
+func TestWebRootRevalidatesInPublic(t *testing.T) {
+	w := testWeb(t, defaultDisk)
+	checkNotStored(t, w.srv.handler(), "/")
+	w.public, w.srv.public = true, true
+	checkRevalidates(t, w.srv.handler(), "/")
+}
+
+// checkRevalidates asks for path twice, the second time with the first
+// answer's ETag, which it returns.
+func checkRevalidates(t *testing.T, h http.Handler, path string) string {
+	t.Helper()
+	rec := get(h, path)
+	tag := rec.Header().Get("ETag")
+	if cc := rec.Header().Get("Cache-Control"); rec.Code != http.StatusOK || tag == "" || cc != "no-cache" || rec.Body.Len() == 0 {
+		t.Errorf("%s: status %d, ETag %q, Cache-Control %q, %d bytes", path, rec.Code, tag, cc, rec.Body.Len())
+		return tag
+	}
+	if rec := get(h, path, "If-None-Match", tag); rec.Code != http.StatusNotModified || rec.Body.Len() != 0 || rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Errorf("%s again: status %d, Cache-Control %q, %d bytes", path, rec.Code, rec.Header().Get("Cache-Control"), rec.Body.Len())
+	}
+	return tag
+}
+
+func checkNotStored(t *testing.T, h http.Handler, path string) {
+	t.Helper()
+	rec := get(h, path)
+	if cc, tag := rec.Header().Get("Cache-Control"), rec.Header().Get("ETag"); cc != "no-store" || tag != "" {
+		t.Errorf("%s: status %d, Cache-Control %q, ETag %q", path, rec.Code, cc, tag)
+	}
+}
+
 func TestStopRefusesOtherSites(t *testing.T) {
 	s, _, _ := serveTree(t)
 	stopped := make(chan struct{}, 1)

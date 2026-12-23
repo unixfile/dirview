@@ -102,6 +102,6 @@ Docs, code pages, listings and search work there as on the tree itself, read fro
 
 The top line names the commit that last changed the page as of that version, stardate first as in histories, and opens the same timeline with that version marked. At the line's right end, commit opens the commit's page. Only the timeline's first row leads to the page as it is. The line stays on one row beside commit: a subject too long for it ends in an ellipsis, and hover shows it whole. The breadcrumbs and the tab title carry the hash, eg `drvu @ 5430ac3`.
 
-A version never changes, so it has no live reload, no Delete lock button and no path to copy, and its docs list no backlinks.
+A version never changes, so the browser keeps its pages, see `doc/speed.md`. It has no live reload, no Delete lock button and no path to copy, and its docs list no backlinks.
 
 Shares and the web address have no versions. A page whose history lies in a nested repo, or behind a link, lists its commits but no versions, since the tree's versions do not hold it.

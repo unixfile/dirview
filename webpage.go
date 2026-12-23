@@ -27,7 +27,7 @@ func webCrumbs(key string) []crumb {
 }
 
 func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, title string, crumbs []crumb, kind string, body string) {
-	render(rw, r, status, page{Title: title, Crumbs: crumbs, Kind: kind, Body: template.HTML(body), NoStop: true, Nav: true, NavPath: navPath(r)})
+	render(rw, r, status, page{Title: title, Crumbs: crumbs, Kind: kind, Body: template.HTML(body), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
 
 // navPath is the page's path as the navigation box holds it, without the
@@ -63,7 +63,7 @@ func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
 	if u := w.srv.homeURL; u != "" && !w.public {
 		fmt.Fprintf(&body, "<p class=\"own\">Trees: <a href=\"%s/\">%s/</a></p>\n", esc(u), esc(strings.TrimPrefix(u, "http://")))
 	}
-	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true})
+	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true, Keep: w.public})
 }
 
 // portFirst matches a host's port, and not scp's path, after the colon in
@@ -145,7 +145,7 @@ func (w *web) serveConfirm(rw http.ResponseWriter, r *http.Request, key, why str
 	// The page runs the script, which carries the link's fragment, eg
 	// #L10-L12, onto the form's action, but holds no stream: a reload must
 	// not fetch what the user has not asked for.
-	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true, Nav: true, NavPath: navPath(r)})
+	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
 
 // serveListing lists a host's or account's repos, and names its source.
@@ -205,5 +205,5 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		return
 	}
 	// A listing lays out in columns as a tree's directory does.
-	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r)})
+	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }

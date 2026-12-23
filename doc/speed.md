@@ -10,6 +10,12 @@ The server reads HEAD from the repo's files, and a history is kept under the com
 
 The cache holds only what someone has visited, with one exception. When a tree joins, the server asks git in the background for what its listing and its README show, since those open first. The log says how long that took.
 
+## The browser's copies
+
+The browser keeps a page of a version or a commit, and on `drvu-public` every page. It asks each time whether its copy still holds, by an ETag that hashes the page. An unchanged page answers 304 without a body, so a reload of a 600 KB code page transfers only headers. The server still renders the page to compare it.
+
+Other pages and error pages are never kept, so Back after a stop shows that the server is gone. Back to a kept page can show the browser's copy, though its server is gone.
+
 ## Slow histories
 
 In a large repo git can take a second for a history, because it reads every commit back to the ones that touched the path.

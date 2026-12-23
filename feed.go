@@ -2,8 +2,6 @@ package dirview
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/xml"
 	"fmt"
 	"html/template"
@@ -89,10 +87,8 @@ func (t *tree) serveFeed(w http.ResponseWriter, r *http.Request, name string, di
 		b.WriteString("</description>\n</item>\n")
 	}
 	b.WriteString("</channel>\n</rss>\n")
-	sum := sha256.Sum256(b.Bytes())
 	w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
-	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:12])+`"`)
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b.Bytes()))
+	serveTagged(w, r, b.Bytes())
 }
 
 // linkOrigin is the scheme and host r reached, eg http://127.31.1.1, for links

@@ -2,6 +2,8 @@ package dirview
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -83,6 +85,9 @@ type page struct {
 	NoStop  bool   // a page on the web address, which has no button
 	Live    string // the URL of the page's live reload stream, or ""
 	Fixed   bool   // a version, which never changes, or a page that must not reload: the script runs but holds no stream
+	// Keep lets the browser store the page and ask with its ETag whether it
+	// changed: a page no Stop button can leave dead, or one of a commit.
+	Keep bool
 	// Forge is, for a page of a repo on the web address, the forge's own
 	// permanent URL for it, which the share button copies; ForgeLines is
 	// how that forge marks lines.
@@ -176,11 +181,26 @@ func render(w http.ResponseWriter, r *http.Request, status int, p page) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if p.Keep && status == http.StatusOK && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		w.Header().Set("Cache-Control", "no-cache")
+		serveTagged(w, r, b.Bytes())
+		return
+	}
 	// no-store keeps rendered pages out of the back/forward cache, so Back
 	// after Stop shows the server is gone instead of a dead snapshot.
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	w.Write(b.Bytes())
+}
+
+// serveTagged answers with b under an ETag that hashes it, or with 304
+// when the client holds the same bytes. The hash is of the finished
+// answer, since a page also depends on the build, the server's flags and
+// the stardates, which no commit names.
+func serveTagged(w http.ResponseWriter, r *http.Request, b []byte) {
+	sum := sha256.Sum256(b)
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:12])+`"`)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 // render gives the page this tree's Delete lock button, unless the tree is
@@ -207,6 +227,7 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 	if t.at != nil {
 		p.NoStop, p.Fixed = true, true
 	}
+	p.Keep = t.public || t.at != nil || p.Kind == "commit"
 	if status == http.StatusOK {
 		p.Search = searchURL(r.URL.Path)
 		p.Forge, p.ForgeLines = t.forgeLink(r, p.Kind)
