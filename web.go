@@ -814,10 +814,13 @@ func (w *web) version(h io.Writer, urlPath string) {
 	if l := w.lists[key]; l != nil {
 		fmt.Fprintf(h, "list %p\n", l)
 	}
-	keys := make([]string, 0, len(w.repos))
-	for k := range w.repos {
-		keys = append(keys, k)
+	// The page's own repo counts, so a page opens it once it is read. Any
+	// other would reload the front page while a visitor types in its box,
+	// and tell of others' reads.
+	segs := unversioned(strings.Split(key, "/"))
+	for i := range segs {
+		if k := strings.Join(segs[:i+1], "/"); w.repos[k] != nil {
+			fmt.Fprintf(h, "repo %s\n", k)
+		}
 	}
-	slices.Sort(keys)
-	io.WriteString(h, strings.Join(keys, "\n"))
 }

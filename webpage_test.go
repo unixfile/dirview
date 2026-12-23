@@ -108,3 +108,26 @@ func TestWebBoxRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// The state of a page no tree serves changes when its own repo enters or
+// leaves the cache, and not when another does: a reload would clear what
+// a visitor types in the front page's box, and tell of others' reads.
+func TestWebPageStateIgnoresOtherRepos(t *testing.T) {
+	w := testWeb(t, defaultDisk)
+	state := func(p string) string {
+		var b strings.Builder
+		w.version(&b, p)
+		return b.String()
+	}
+	pages := []string{"/", "/github.com/acct", "/github.com/acct/r", "/github.com/acct/r/x.md", "/github.com/acct/r@26ff936/x.md", "/github.com/acct/other"}
+	before := map[string]string{}
+	for _, p := range pages {
+		before[p] = state(p)
+	}
+	w.repos["github.com/acct/r"] = &webRepo{key: "github.com/acct/r"}
+	for i, p := range pages {
+		if changed, want := state(p) != before[p], i >= 2 && i <= 4; changed != want {
+			t.Errorf("%s: state changed %v, want %v", p, changed, want)
+		}
+	}
+}
