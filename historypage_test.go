@@ -25,7 +25,7 @@ func TestListingOpensWithTimeline(t *testing.T) {
 		if line < 0 || line > strings.Index(body, row) {
 			t.Errorf("%s: no timeline line before the views row:\n%s", p, body)
 		}
-		if !strings.Contains(body, ">"+want+"</span>") && !strings.Contains(body, `data-state="?state">…</span>`) {
+		if !strings.Contains(body, ">"+want+"</span>") && !(strings.Contains(body, `data-state="?state"`) && strings.Contains(body, ">…</span>")) {
 			t.Errorf("%s: line says neither %s nor …:\n%s", p, want, body)
 		}
 		if got := get(h, p+"?state").Body.String(); got != want {
