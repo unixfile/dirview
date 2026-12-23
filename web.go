@@ -60,6 +60,7 @@ type web struct {
 	jobs   map[string]*webJob  // by URL path: what a visit set going
 	repos  map[string]*webRepo // by key, eg github.com/junegunn/fzf
 	lists  map[string]*listing // by the URL path of a host or account
+	finds  map[string]*listing // by account and words: what ?find found
 	busy   map[string]bool     // keys being cloned or fetched, which trim leaves
 	kicked time.Time
 
@@ -174,7 +175,7 @@ func newWeb(ctx context.Context, root string, limit int64) (*web, error) {
 	}
 	cacheRoot = real
 	w := &web{root: real, limit: limit, ctx: ctx, jobs: map[string]*webJob{}, repos: map[string]*webRepo{},
-		lists: map[string]*listing{}, busy: map[string]bool{}, visitors: map[netip.Prefix][]*webJob{}}
+		lists: map[string]*listing{}, finds: map[string]*listing{}, busy: map[string]bool{}, visitors: map[netip.Prefix][]*webJob{}}
 	w.srv = newServer()
 	w.srv.web = w
 	return w, nil
@@ -354,6 +355,15 @@ func (w *web) serve(rw http.ResponseWriter, r *http.Request, t *tree) {
 	key := strings.Join(segs, "/")
 	w.mu.Lock()
 	l := w.lists[key]
+	if q := r.URL.Query(); r.Method == http.MethodGet && (q.Has("search") || q.Has("find")) {
+		w.mu.Unlock()
+		if q.Has("search") {
+			w.serveListSearch(rw, l, key, q.Get("search"))
+		} else {
+			w.serveFind(rw, r, key, q.Get("find"))
+		}
+		return
+	}
 	if j := w.jobs[key]; j != nil && !j.ended.IsZero() && time.Since(j.ended) > 30*time.Second {
 		delete(w.jobs, key)
 	}

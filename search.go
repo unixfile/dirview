@@ -76,6 +76,10 @@ type found struct {
 	Cut   bool  `json:"cut"`   // stopped at the time budget or the hit limits
 	// Web reads the query on the web address, when it is a forge's URL.
 	Web *hit `json:"web,omitempty"`
+	// Wider leads to a search of a whole account, from a listing of part
+	// of it; Note says what was searched, where it is no files.
+	Wider *hit   `json:"wider,omitempty"`
+	Note  string `json:"note,omitempty"`
 }
 
 // serveSearch answers ?search=q below name: names that hold q, and lines

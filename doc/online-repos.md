@@ -77,6 +77,8 @@ A listing that neither gives is a 404, never the cache, so no page shows what wa
 
 A GitHub account lists its 300 most recently pushed repos. One with more says how many it holds, eg "300 most recently pushed of 8543 repos" for microsoft; any other repo opens by its name in the box. Listing all 8543 would take 86 calls, more than the hour allows, and four calls take about 3 s. In column view the listing sets names only, as `ls` does, and each repo's description shows when the pointer rests on its name.
 
+The search box on a listing filters the repos it lists, by name, and asks nobody. Where a GitHub account holds more than it lists, the results end with a link, eg `search all of microsoft on GitHub`. Opening it sends your words to GitHub and lists the account's repos with them in the name, 100 at most, forks included. GitHub allows 10 such searches a minute without a login, so an answer is kept for an hour. `drvu-public` offers no such link, since its visitors would share those 10.
+
 ## On the open web
 
 `drvu-public --disk=SIZE -a ADDR` serves online repos to anyone who reaches the address, eg through Caddy in front of it. It serves no tree from the machine and no other address, and it runs in the foreground for a service manager. `--share=HOST` binds a public address directly instead. `--base=/drvu` puts every URL below `/drvu`, for a proxy that gives drvu only that part of a domain; the proxy passes the path on whole. On start it prints its root URL, base included, and on stderr a repo's URL below it, eg `http://127.0.0.1:8080/github.com/junegunn/fzf/`. `drvu-public --help` ends with examples for a proxy, a proxy with a base and no proxy.

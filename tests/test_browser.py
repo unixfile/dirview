@@ -1523,3 +1523,20 @@ def test_a_page_stops_saying_fetching(origin, page):
     page.goto(origin + "/forge.invalid/acct/r/", wait_until="load")
     page.wait_for_function("!document.querySelector('header span.age')")
     assert not answers
+
+
+# Where an account is listed in part, the box's results end with a link
+# that searches all of it, and Enter opens the link when nothing listed
+# matches. The page asks nothing beyond its own server before that.
+def test_a_listing_in_part_links_the_wider_search(servers, page):
+    root = long_doc(servers("default"), "wider")
+    answer = {"names": [], "lines": [], "files": 0, "cut": False, "note": "300 repos", "wider": {"href": root + "main.go", "path": "search all of big on GitHub"}}
+    page.route("**/*search=*", lambda route: route.fulfill(json=answer))
+    page.goto(root, wait_until="load")
+    page.focus("input.search")
+    page.keyboard.type("zz")
+    page.wait_for_selector("div.found")
+    got = page.evaluate("""[...document.querySelectorAll("div.found li, div.found p")].map((el) => el.textContent)""")
+    assert got == ["search all of big on GitHub", "nothing found, searched 300 repos"], got
+    page.keyboard.press("Enter")
+    page.wait_for_url("**/main.go")

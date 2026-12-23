@@ -759,7 +759,14 @@
 					opener.append(li);
 					results.append(opener, ignored);
 				}
-				line("note", (any ? "" : "nothing found, ") + "searched " + res.files + " files" + (res.cut ? ", stopped early" : ""));
+				// An account listed in part offers a search of all of it, which
+				// asks the forge only when the reader opens it.
+				if (res.wider) {
+					const ul = list(false);
+					ul.append(row(res.wider.href, res.wider.path));
+					results.append(ul);
+				}
+				line("note", (any ? "" : "nothing found, ") + "searched " + (res.note || res.files + " files") + (res.cut ? ", stopped early" : ""));
 				const main = document.querySelector("main");
 				const old = document.querySelector("div.found");
 				if (old) old.replaceWith(results);

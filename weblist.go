@@ -23,6 +23,7 @@ type listing struct {
 	repos  []listed
 	order  string // the order the source listed in, eg "most recently pushed", or ""
 	total  int    // the repos the account holds, when more than repos, or 0
+	find   string // the words a search of the account asked for, or ""
 	short  string // why the count failed for a listing cut at the source's pages, or ""
 }
 
@@ -253,4 +254,106 @@ func (w *web) ask(src listSource) ([]listed, error) {
 		}
 	}
 	return out, nil
+}
+
+// serveListSearch answers ?search=q on an account's listing: the listed
+// repos whose names hold q. Where the listing holds part of a GitHub
+// account, the answer also links ?find, which asks GitHub. Nothing typed
+// leaves the machine before the reader opens that link. A public server
+// offers no such search, since its visitors would share one quota.
+func (w *web) serveListSearch(rw http.ResponseWriter, l *listing, key, q string) {
+	if l == nil {
+		http.Error(rw, "nothing is listed at "+key, http.StatusNotFound)
+		return
+	}
+	res := found{Names: []hit{}, Lines: []hit{}, Note: strconv.Itoa(len(l.repos)) + " repos"}
+	lq := strings.ToLower(strings.TrimSpace(q))
+	for _, e := range l.repos {
+		if name := strings.TrimPrefix(e.key, key+"/"); lq != "" && strings.Contains(strings.ToLower(name), lq) {
+			res.Names = append(res.Names, hit{Href: (&url.URL{Path: rooted("/" + e.key + "/")}).String(), Path: name + "/"})
+		}
+	}
+	if words := findWords(q); words != "" && w.findable(key) && (l.total > len(l.repos) || l.short != "") {
+		u := url.URL{Path: rooted("/" + key), RawQuery: url.Values{"find": {words}}.Encode()}
+		res.Wider = &hit{Href: u.String(), Path: "search all of " + strings.TrimPrefix(key, "github.com/") + " on GitHub"}
+	}
+	rw.Header().Set("Content-Type", "application/json")
+	rw.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(rw).Encode(res)
+}
+
+// findable reports whether ?find may search the account at key.
+func (w *web) findable(key string) bool {
+	return !w.public && strings.HasPrefix(key, "github.com/") && strings.Count(key, "/") == 1
+}
+
+// findWords reduces a query to the words a repo's name can hold, in lower
+// case, so none of it reads as GitHub's search syntax, eg user:x, -x or OR.
+func findWords(q string) string {
+	words := strings.FieldsFunc(strings.ToLower(q), func(c rune) bool {
+		return !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune("._-", c))
+	})
+	var out []string
+	for _, word := range words {
+		if word = strings.TrimLeft(word, "-"); word != "" {
+			out = append(out, word)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// serveFind answers ?find=q on a GitHub account: its repos with q in the
+// name, by GitHub's search, forks included. GitHub allows 10 such searches a minute
+// without a token, so an answer is kept as long as a listing is, and
+// another site's link asks nothing.
+func (w *web) serveFind(rw http.ResponseWriter, r *http.Request, key, q string) {
+	words := findWords(q)
+	if words == "" || !w.findable(key) {
+		http.Redirect(rw, r, (&url.URL{Path: rooted("/" + key)}).String(), http.StatusSeeOther)
+		return
+	}
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" && !w.fromHome(r) {
+		w.fail(rw, r, http.StatusForbidden, "Another site cannot start a search here")
+		return
+	}
+	id := key + " " + words
+	w.mu.Lock()
+	for k, l := range w.finds {
+		if time.Since(l.at) > listFresh {
+			delete(w.finds, k)
+		}
+	}
+	l := w.finds[id]
+	w.mu.Unlock()
+	if l == nil {
+		l = &listing{at: time.Now(), source: "GitHub's search", find: words}
+		query := url.Values{"q": {"user:" + strings.TrimPrefix(key, "github.com/") + " " + words + " in:name fork:true"}, "per_page": {"100"}}
+		l.asked = githubAPI + "/search/repositories?" + query.Encode()
+		var err error
+		l.repos, err = w.ask(listSource{name: l.source, url: l.asked, pages: 1, parse: func(b []byte, _ *string) ([]listed, error) {
+			var v struct {
+				Total_count int
+				Items       []struct{ Full_name, Description string }
+			}
+			if err := json.Unmarshal(b, &v); err != nil {
+				return nil, errors.New("not a list of repos")
+			}
+			l.total = v.Total_count
+			var out []listed
+			for _, m := range v.Items {
+				out = append(out, listed{key: "github.com/" + m.Full_name, desc: m.Description})
+			}
+			return out, nil
+		}})
+		if err != nil {
+			logErr("search of %s by GitHub failed: %v", key, err)
+			w.fail(rw, r, http.StatusBadGateway, "GitHub's search failed: "+err.Error()+". It allows 10 searches a minute")
+			return
+		}
+		logInfo("found %d repos at %s by %s", len(l.repos), key, l.source)
+		w.mu.Lock()
+		w.finds[id] = l
+		w.mu.Unlock()
+	}
+	w.serveListing(rw, r, l)
 }

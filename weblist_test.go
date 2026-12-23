@@ -1,6 +1,7 @@
 package dirview
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -124,6 +125,17 @@ func TestWebListsALargeAccount(t *testing.T) {
 			}
 			b.WriteString("]")
 			w.Write([]byte(b.String()))
+		case "/api/search/repositories":
+			switch q := r.URL.Query().Get("q"); q {
+			case "user:big r84 in:name fork:true":
+				w.Write([]byte(`{"total_count":111,"items":[{"full_name":"big/r8400","description":"far down"}]}`))
+			case "user:big none in:name fork:true":
+				w.Write([]byte(`{"total_count":0,"items":[]}`))
+			case "user:big limit in:name fork:true":
+				http.Error(w, "limit", http.StatusForbidden)
+			default:
+				t.Errorf("GitHub was asked %q", q)
+			}
 		case "/api/users/small/repos":
 			w.Write([]byte(`[{"full_name":"small/one","description":"just one"}]`))
 		default:
@@ -152,6 +164,71 @@ func TestWebListsALargeAccount(t *testing.T) {
 		t.Errorf("asked %d times, want three pages and a count: %v", n, asked)
 	}
 
+	// The listing's box filters the listed repos and asks GitHub nothing;
+	// a link beside its hits searches the whole account.
+	if !strings.Contains(body, `data-search="/github.com/big/"`) || strings.Contains(body, "data-recents") {
+		t.Errorf("no search box, or one with recents:\n%s", body)
+	}
+	search := func(path string) (res found) {
+		t.Helper()
+		if err := json.Unmarshal(webGet(w, path).Body.Bytes(), &res); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		return res
+	}
+	res := search("/github.com/big/?search=R29")
+	if len(res.Names) != 11 || res.Names[0].Href != "/github.com/big/r29/" || res.Names[0].Path != "r29/" || res.Note != "300 repos" {
+		t.Errorf("search of the listing: %+v", res)
+	}
+	if res.Wider == nil || res.Wider.Href != "/github.com/big?find=r29" || res.Wider.Path != "search all of big on GitHub" {
+		t.Errorf("no way to the whole account: %+v", res.Wider)
+	}
+	count := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(asked)
+	}
+	if count() != n {
+		t.Errorf("the listing's search asked GitHub: %v", asked[n:])
+	}
+	// ?find asks once per words, whatever syntax the query holds.
+	for _, q := range []string{"r84", "+R84+", "%22r84%22"} {
+		rec = webGet(w, "/github.com/big?find="+q)
+		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, "1 of 111 repos with r84 in the name") || !strings.Contains(body, `href="/github.com/big/r8400/"`) {
+			t.Errorf("find %s: %d\n%s", q, rec.Code, body)
+		}
+	}
+	if got := count(); got != n+1 {
+		t.Errorf("three finds of one name asked %d times, want 1", got-n)
+	}
+	if rec = webGet(w, "/github.com/big?find=none"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "No repo of big has none in its name.") {
+		t.Errorf("find of nothing: %d\n%s", rec.Code, rec.Body)
+	}
+	if rec = webGet(w, "/github.com/big?find=limit"); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "10 searches a minute") {
+		t.Errorf("a refused find: %d\n%s", rec.Code, rec.Body)
+	}
+	at := count()
+	req := httptest.NewRequest("GET", "/github.com/big?find=other", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	cross := httptest.NewRecorder()
+	w.serve(cross, req, nil)
+	if cross.Code != http.StatusForbidden {
+		t.Errorf("another site's find: %d", cross.Code)
+	}
+	// A public server's visitors would share one quota, so it has none.
+	w.public = true
+	if rec := webGet(w, "/github.com/big?find=other"); rec.Code != http.StatusSeeOther {
+		t.Errorf("a public find: %d", rec.Code)
+	}
+	if res := search("/github.com/big/?search=r29"); res.Wider != nil || len(res.Names) != 11 {
+		t.Errorf("a public search: %+v", res)
+	}
+	w.public = false
+	if got := count(); got != at {
+		t.Errorf("refused finds asked GitHub %d times", got-at)
+	}
+	n = at
+
 	rec = read(t, w, "/github.com/hidden")
 	if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, "300 most recently pushed repos, of a count that failed: 404 Not Found") {
 		t.Errorf("a failed count: %d\n%s", rec.Code, body)
@@ -169,6 +246,19 @@ func TestWebListsALargeAccount(t *testing.T) {
 	for _, u := range asked[n:] {
 		if u == "/api/users/small" {
 			t.Errorf("a small account asked for its count: %v", asked[n:])
+		}
+	}
+}
+
+// A query keeps only words a repo's name can hold, so none of it is
+// GitHub's search syntax.
+func TestFindWords(t *testing.T) {
+	for q, want := range map[string]string{
+		"Terminal": "terminal", " a  b ": "a b", "user:x y": "user x y", "-fork vs-code": "fork vs-code",
+		"A OR B": "a or b", "é": "", ".net_core": ".net_core", "--": "",
+	} {
+		if got := findWords(q); got != want {
+			t.Errorf("findWords(%q) = %q, want %q", q, got, want)
 		}
 	}
 }

@@ -155,7 +155,9 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 	key := strings.Trim(p, "/")
 	var body strings.Builder
 	status := http.StatusOK
-	if len(l.repos) == 0 {
+	if len(l.repos) == 0 && l.find != "" {
+		fmt.Fprintf(&body, "<p class=\"own\">No repo of %s has %s in its name.</p>\n", esc(strings.TrimPrefix(key, "github.com/")), esc(l.find))
+	} else if len(l.repos) == 0 {
 		status = http.StatusNotFound
 		fmt.Fprintf(&body, "<pre class=\"error\">No repo answers at %s, and nothing lists one there.</pre>\n", esc(webScheme+"://"+key))
 	} else {
@@ -189,6 +191,10 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		}
 		count := fmt.Sprintf("%d repos", len(l.repos))
 		switch {
+		case l.find != "" && l.total > len(l.repos):
+			count = fmt.Sprintf("%d of %d repos with %s in the name", len(l.repos), l.total, l.find)
+		case l.find != "":
+			count = fmt.Sprintf("%d repos with %s in the name", len(l.repos), l.find)
 		case l.total > len(l.repos):
 			count = fmt.Sprintf("%d %s of %d repos", len(l.repos), l.order, l.total)
 		case l.short != "":
@@ -200,10 +206,10 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 	if len(l.failed) > 0 {
 		body.WriteString("<p class=\"own\">" + failed + esc(strings.Join(l.failed, "; ")) + ".</p>\n")
 	}
-	if len(l.repos) == 0 {
+	if len(l.repos) == 0 && l.find == "" {
 		w.render(rw, r, status, key, webCrumbs(key), "index", body.String())
 		return
 	}
 	// A listing lays out in columns as a tree's directory does.
-	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
+	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Search: rooted("/" + key + "/"), Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
