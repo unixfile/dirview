@@ -10,11 +10,11 @@ The index at `/` on the default address links the web address. Every page on the
 
 The index at `/` names the web address, but a reader seldom sees the index, so two ways in lie where a reader already is.
 
-A link in a doc to a repo on GitHub, GitLab, Codeberg or Bitbucket, or to a file or directory in one, opens the same repo or file on the web address, and says so on hover. A small mark after it, raised like a footnote mark, names the forge, eg github, and opens the forge's page. This holds in your own docs and on the web address alike. On a share links go where they say, since its readers cannot reach your web address.
+A link in a doc to a repo on GitHub, GitLab, Codeberg or Bitbucket, or to a file or directory in one, opens the same repo or file on the web address, and says so on hover. This holds in your own docs and on the web address alike. On a share links go where they say, since its readers cannot reach your web address.
 
 The first click on a repo waits while drvu fetches it. A link on another site asks before it fetches; a click in your own docs does not.
 
-A link to a forge page that is not a file, eg an issue or an account, goes to the forge and gets no mark. A link to a file's bare bytes counts as a link to the file, eg on raw.githubusercontent.com. A link pinned to a commit by its hash opens that version, eg `fzf@26ff936`. A branch or tag drops, since the web address serves the commit it fetched. The copy button leaves the mark out.
+A link to a forge page that is not a file, eg an issue or an account, goes to the forge. A link to a file's bare bytes counts as a link to the file, eg on raw.githubusercontent.com. A link pinned to a commit by its hash opens that version, eg `fzf@26ff936`. A branch or tag drops, since the web address serves the commit it fetched.
 
 A forge URL typed or pasted into the search box, with or without `https://`, adds a result above the others, under "online". Enter opens it, since it comes first.
 
@@ -59,6 +59,8 @@ A fetch takes the branches and tags. It leaves out GitHub's pull request refs, w
 A repo here has versions as a local tree has: `@` and a commit below the repo's address, eg `/github.com/junegunn/fzf@b412a45/main.go`, shows the repo as it was then, and its pages, history and share button link them. The clone holds every commit and tree, so a version's listings come at once; its files are fetched from the forge as a page first needs them.
 
 The share button here copies the forge's own link at the commit the page shows, eg `https://github.com/junegunn/fzf/blob/<commit>/main.go#L10-L12`, since a link to this address opens only on this machine. Lines take the forge's form: `#L10-L12` on GitHub and Codeberg, `#L10-12` on GitLab and `#lines-10:12` on Bitbucket. A host drvu knows no link form for gets the page's own address.
+
+The header links the forge by name, eg `github`: the same file, directory or commit there, at the commit the page shows, with the lines you marked. The repo's root, and a page the forge has no like of, eg a search, lead to the repo's front page, where its issues and releases are. A repo on a host other than GitHub, GitLab, Codeberg and Bitbucket has no such link.
 
 When you have a checkout of the repo, the header links `checkout`: the same page in your checkout, on the default address, with its uncommitted changes and branches. A file the checkout lacks leads to the checkout's root. A file you have not pushed is a 404 here, and its link opens it in the checkout. drvu finds the checkout by the origin URL in its git config, in https, ssh or scp form; a URL from an include or `insteadOf` goes unseen. It looks inside the trees the default address serves, at most three levels below a tree's root, eg `github.com/owner/repo` below `~/scratch`. It looks nowhere else, so a checkout no tree holds gets no link. A scan runs beside the pages and again a minute after the last, so a new clone or a tree just served gets its link on a later page. `drvu-public` has no link.
 

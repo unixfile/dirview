@@ -46,8 +46,7 @@ var markdown = goldmark.New(
 // nothing; such a link gets the class broken and a title that says so.
 // web, when given, is where the web address serves, eg
 // http://127.31.1.2:8080 or "" on the web address itself; a link to a
-// repo on a forge, or a file in one, reads it there, and a mark after it
-// leads to the forge.
+// repo on a forge, or a file in one, reads it there.
 func renderMarkdown(src []byte, missing func(dest string) bool, web *string) (template.HTML, error) {
 	doc := markdown.Parser().Parse(text.NewReader(src))
 	markAlerts(doc, src)
@@ -146,29 +145,14 @@ func renderAlertLabel(w util.BufWriter, src []byte, node ast.Node, entering bool
 	return ast.WalkContinue, nil
 }
 
-// webMark follows a link that reads a forge's repo on the web address
-// with one to the forge.
-type webMark struct {
-	ast.BaseInline
-	href  string
-	host  string // the host href opens, eg raw.githubusercontent.com
-	forge string // the forge's name, eg github
-}
-
-var kindWebMark = ast.NewNodeKind("WebMark")
-
-func (n *webMark) Kind() ast.NodeKind         { return kindWebMark }
-func (n *webMark) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
-
 // markWeb turns each link, bare URLs included, that names a repo on a
-// forge or a file in one, to read it on the web address at base, and puts
-// a webMark after it that leads to the forge. From another address the
-// link says where it leads, and names its page's origin to the web
-// address, which starts a first read only for a click from there.
+// forge or a file in one, to read it on the web address at base; the page
+// there links the forge. From another address the link says where it
+// leads, and names its page's origin to the web address, which starts a
+// first read only for a click from there.
 func markWeb(doc ast.Node, src []byte, base string) {
 	type found struct {
 		link ast.Node
-		u    *url.URL
 		key  string
 		href string
 	}
@@ -191,7 +175,7 @@ func markWeb(doc ast.Node, src []byte, base string) {
 			return ast.WalkSkipChildren, nil
 		}
 		if key, p := webPath(u); p != "" {
-			links = append(links, found{n, u, key, base + (&url.URL{Path: p, Fragment: u.Fragment}).String()})
+			links = append(links, found{n, key, base + (&url.URL{Path: p, Fragment: u.Fragment}).String()})
 		}
 		return ast.WalkSkipChildren, nil
 	})
@@ -215,20 +199,7 @@ func markWeb(doc ast.Node, src []byte, base string) {
 				l.SetAttributeString("title", []byte("read "+f.key+" in "+progName))
 			}
 		}
-		forge, _, _ := strings.Cut(f.key, ".")
-		parent.InsertAfter(parent, n, &webMark{href: f.u.String(), host: strings.ToLower(f.u.Hostname()), forge: forge})
 	}
-}
-
-// renderWebMark writes the mark after the link: the forge's name, eg
-// github.
-func renderWebMark(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
-	if entering {
-		m := node.(*webMark)
-		esc := template.HTMLEscapeString
-		w.WriteString(`<a class="web" href="` + esc(m.href) + `" title="open on ` + esc(m.host) + `">` + esc(m.forge) + `</a>`)
-	}
-	return ast.WalkContinue, nil
 }
 
 // relativePath is the path a relative link names, unescaped, or "" for a
@@ -249,7 +220,6 @@ type nodeRenderer struct{}
 func (nodeRenderer) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
 	r.Register(ast.KindFencedCodeBlock, renderFence)
 	r.Register(east.KindTaskCheckBox, renderCheckBox)
-	r.Register(kindWebMark, renderWebMark)
 	r.Register(kindAlertLabel, renderAlertLabel)
 }
 

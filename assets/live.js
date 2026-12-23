@@ -1953,6 +1953,12 @@
 		const a = e.target.closest && e.target.closest("span.menus > a.origin");
 		if (a && /^#L\d+(-L\d+)?$/.test(location.hash)) a.hash = location.hash;
 	});
+	// So does the link to the forge, in the forge's form; a click after
+	// the mark is cleared drops them again.
+	document.addEventListener("click", (e) => {
+		const a = e.target.closest && e.target.closest("span.menus > a.forge");
+		if (a) a.hash = a.dataset.lines && /^#L\d+(-L\d+)?$/.test(location.hash) ? forgeLines(location.hash, a.dataset.lines) : "";
+	});
 
 	// A line's number marks the line and puts it in the address, eg #L42;
 	// clicking the marked line's number again clears both. An empty

@@ -87,6 +87,9 @@ type page struct {
 	// permanent URL for it, which the share button copies; ForgeLines is
 	// how that forge marks lines.
 	Forge, ForgeLines string
+	// ForgePage is where the header's link to that forge leads, on every
+	// page of the repo, and ForgeName its text, eg github.
+	ForgePage, ForgeName string
 	// Checkout is, for a page of a repo on the web address, the same page
 	// in the user's checkout of the repo, and CheckoutDir that checkout's
 	// directory, or "" where no served tree holds one.
@@ -208,6 +211,7 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 		p.Search = searchURL(r.URL.Path)
 		p.Forge, p.ForgeLines = t.forgeLink(r, p.Kind)
 	}
+	p.ForgePage, p.ForgeName = t.forgePage(t.name(r.URL.Path), p.Forge)
 	// Any page links the checkout, a missing one too, since a file not
 	// yet pushed is in the checkout alone.
 	p.Checkout, p.CheckoutDir = t.checkoutLink(r)

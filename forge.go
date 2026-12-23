@@ -125,6 +125,31 @@ var forgeStyles = map[string]forgeStyle{
 	"bitbucket.org": {"/src/", "/src/", "/commits/", "bitbucket"},
 }
 
+// forgePage is where the header's link to the forge leads, and the forge's
+// name, eg github: the page's permanent URL, link, or the repo's front
+// page for its root and for a page the forge has no like of; "" outside a
+// repo on a known forge.
+func (t *tree) forgePage(name, link string) (href, forge string) {
+	repo := t.web
+	if t.base != nil {
+		repo = t.base.web
+	}
+	if repo == nil {
+		return "", ""
+	}
+	host, _, _ := strings.Cut(repo.key, "/")
+	st, ok := forgeStyles[host]
+	if !ok {
+		return "", ""
+	}
+	front := "https://" + repo.key
+	if link == "" || name == "." && t.at == nil && !strings.HasPrefix(link, front+st.commit) {
+		link = front
+	}
+	forge, _, _ = strings.Cut(host, ".")
+	return link, forge
+}
+
 // forgeLink is the forge's own permanent URL for the page of kind that r
 // asks of t, a repo on the web address or a version of one, and how the
 // forge marks lines; "" where the forge or the page has none. A file or

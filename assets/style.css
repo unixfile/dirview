@@ -198,7 +198,7 @@ span.menus details.theme button:focus-visible, span.menus details.pdf a:focus-vi
   span.menus > a:focus-visible, span.menus button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 :root[data-theme="dark"] button[data-theme="dark"], :root[data-theme="light"] button[data-theme="light"],
   :root[data-theme="green"] button[data-theme="green"], :root:not([data-theme]) button[data-theme="system"] { box-shadow: inset 0 0 0 1px var(--text); }
-/* The header's tool links, raw, rss, checkout and origin, look like the pdf
+/* The header's tool links, raw, rss, checkout, origin and the forge's, look like the pdf
    and colour-mode menus' summaries: small, in the muted colour, text
    colour on hover. The header already sets mono without ligatures.
    They keep their underline, so they still read as links. */
@@ -249,7 +249,7 @@ pre, code, header, div.search, .own, ul.listing, p.built, div.found p, p.unfound
 /* Mono shows each character as typed: Iosevka's ligatures, eg <= drawn
    as one sign, are off wherever mono is set. Serif text keeps its own. */
 pre, code, header, div.search, .own, ul.listing, p.built, div.found p, p.unfound, table.gone,
-p.bug, main a.web, ul.decls, p.coin, p.reason, .lead, div.view, div.syntax { font-variant-ligatures: none; }
+p.bug, ul.decls, p.coin, p.reason, .lead, div.view, div.syntax { font-variant-ligatures: none; }
 /* Code is smaller than the body, so no page needs to be wider than the
    doc's measure. The program's own blocks are half the body size. It
    never drops below 11px, where small screens set the body at 16px. */
@@ -314,9 +314,6 @@ main a:hover { text-decoration-color: currentColor; }
 /* A link whose target is missing keeps its words and wears a dotted
    underline in the danger colour; its title names the missing path. */
 main a.broken { text-decoration-style: dotted; text-decoration-color: var(--danger); }
-/* The mark after a forge link reads that repo on the web address. */
-main a.web { font-family: "Iosevka", "Iosevka web", monospace; font-size: 0.6em; vertical-align: super; line-height: 0; margin-left: 0.2em; color: var(--muted); text-decoration: none; }
-main a.web:hover { color: inherit; }
 /* The confirm page's read button posts, so it is a button, drawn as the
    link beside it would be. */
 .own button.read { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); }
@@ -581,7 +578,7 @@ html.calm :is(div.search, div.view) { background-color: transparent; pointer-eve
    which the text would count as breaks, and a 404's coin. Line numbers are generated
    content, which the text never holds. */
 body.copying main .own, body.copying main div.view, body.copying main div.backlinks,
-body.copying main li.log, body.copying main li.cmds, body.copying main li.flags, body.copying main li:has(> a[href="../"]), body.copying main li:has(> a[href="../?details"]), body.copying main i.scope, body.copying main a.web, body.copying main div.semantic, body.copying main p.coin { display: none; }
+body.copying main li.log, body.copying main li.cmds, body.copying main li.flags, body.copying main li:has(> a[href="../"]), body.copying main li:has(> a[href="../?details"]), body.copying main i.scope, body.copying main div.semantic, body.copying main p.coin { display: none; }
 /* Search results: the path is the program's and mono, a matching line is
    the file's and stays mono too, in the muted colour. */
 div.found .line { color: var(--muted); font-size: 0.8em; hyphens: none; }

@@ -109,3 +109,44 @@ func TestForgeLink(t *testing.T) {
 		t.Errorf("an unknown forge: %q", got)
 	}
 }
+
+// The header of every page of a repo on the web address links the forge:
+// the page there, or the repo's front page for the root, for a page the
+// forge has no like of and for a missing one. A tree of the user's own and
+// a repo on an unknown host have no link.
+func TestHeaderLinksTheForge(t *testing.T) {
+	needGit(t)
+	s, tr, dir := serveTree(t)
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	commitAll(t, dir, "one")
+	out, _ := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	head := strings.TrimSpace(string(out))
+	if body := get(s.handler(), "/a/b.go").Body.String(); strings.Contains(body, `class="forge"`) {
+		t.Error("a tree of the user's own links a forge")
+	}
+	for _, c := range []struct{ key, path, want string }{
+		{"github.com/a/b", "/a/b.go", "https://github.com/a/b/blob/" + head + "/a/b.go"},
+		{"github.com/a/b", "/a/", "https://github.com/a/b/tree/" + head + "/a"},
+		{"github.com/a/b", "/", "https://github.com/a/b"},
+		{"codeberg.org/a/b", "/", "https://codeberg.org/a/b"},
+		{"github.com/a/b", "/?commit=" + head, "https://github.com/a/b/commit/" + head},
+		{"github.com/a/b", "/index.md?log", "https://github.com/a/b"},
+		{"github.com/a/b", "/gone.md", "https://github.com/a/b"},
+		{"git.suckless.org/dwm", "/a/b.go", ""},
+	} {
+		tr.web = &webRepo{key: c.key}
+		body := get(s.handler(), c.path).Body.String()
+		name, _, _ := strings.Cut(c.key, ".")
+		link := `<a class="forge" href="` + c.want + `"`
+		if c.want == "" && strings.Contains(body, `class="forge"`) || c.want != "" && (!strings.Contains(body, link) || !strings.Contains(body, ">"+name+"</a>")) {
+			t.Errorf("%s%s: want %q in\n%s", c.key, c.path, c.want, body)
+		}
+	}
+	tr.web = &webRepo{key: "github.com/a/b"}
+	tr.at = &commit{hash: head}
+	if got, _ := tr.forgePage(".", "https://github.com/a/b/tree/"+head); got != "https://github.com/a/b/tree/"+head {
+		t.Errorf("a version's root: %q", got)
+	}
+}
