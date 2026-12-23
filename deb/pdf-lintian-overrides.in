@@ -1,0 +1,5 @@
+# typst's own release, a static binary with no manual page.
+@PACKAGE@-pdf: statically-linked-binary [usr/bin/typst]
+@PACKAGE@-pdf: no-manual-page [usr/bin/typst]
+@PACKAGE@-pdf: embedded-library * [usr/bin/typst]
+@PACKAGE@-pdf: shared-library-lacks-prerequisites [usr/bin/typst]

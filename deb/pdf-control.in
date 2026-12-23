@@ -1,0 +1,15 @@
+Package: @PACKAGE@-pdf
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: unixfile <unixfile@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: fontconfig
+Enhances: @PACKAGE@
+Conflicts: typst
+Section: text
+Priority: optional
+Homepage: https://github.com/unixfile/@PACKAGE@
+Description: typst and the fonts @NAME@ saves PDFs with
+ @NAME@ saves a Markdown page as PDF when it finds typst and the fonts STIX
+ Two Text and Iosevka. Debian does not package typst, so this package
+ carries typst's own release and the four faces of each font a PDF uses.

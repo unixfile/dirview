@@ -28,5 +28,10 @@ FROM build AS test
 ENV REQUIRE_TOOLS=1
 RUN make test && make blackbox
 
+# The PDF package is built apart from the tests, which do not need its
+# downloads.
+FROM build AS pdf
+RUN make deb-pdf
+
 FROM scratch AS debs
-COPY --from=build /src/build/*.deb /
+COPY --from=pdf /src/build/*.deb /

@@ -1,0 +1,114 @@
+#!/bin/sh
+# pdf-files gathers what the PDF package carries from upstream releases, at
+# the versions TOOLS names, and checks each download against deb/pdf-sums.
+set -eu
+
+root=$(cd "${0%/*}/.." && pwd)
+
+usage() {
+	cat <<EOT
+Gather typst and the PDF's fonts for the package that carries them.
+
+Usage:
+  pdf-files ARCH CACHE STAGE
+  pdf-files -h | --help
+  pdf-files -V | --version
+
+ARCH is amd64 or arm64. CACHE keeps the downloads, so a later build needs
+no network. STAGE is the package's root: typst goes to usr/bin, the fonts
+to usr/share/fonts and typst's own licence and notice beside STAGE's docs.
+
+Options:
+  -h --help     Show this help.
+  -V --version  Show the source and version.
+EOT
+}
+
+error() {
+	errmsg "$@"
+	exit "$1"
+}
+
+errmsg() {
+	local code="$1"
+	shift
+	printf 'E%s: %s\n' "$code" "$*" >&2
+}
+
+usage_error() {
+	errmsg 22 "$*"
+	usage >&2
+	exit 22
+}
+
+# release prints the version TOOLS gives a tool.
+release() {
+	awk -v name="$1" '$1 == name { print $4 }' "$root/TOOLS"
+}
+
+# fetch puts a URL in the cache as a name and checks its sum. A file that
+# is there and right is not fetched again.
+fetch() {
+	local name="$1" url="$2" sum=
+	sum=$(awk -v name="$name" '$2 == name { print $1 }' "$root/deb/pdf-sums")
+	[ -n "$sum" ] || error 2 "deb/pdf-sums has no sum for $name; after a new version in TOOLS, add one"
+	if [ -f "$cache/$name" ] && printf '%s  %s\n' "$sum" "$cache/$name" | sha256sum --check --status; then
+		return
+	fi
+	curl -fsSL --retry 3 -o "$cache/$name.new" "$url" || error 113 "cannot fetch $url"
+	printf '%s  %s\n' "$sum" "$cache/$name.new" | sha256sum --check --status ||
+		error 74 "$url does not match its sum in deb/pdf-sums"
+	mv "$cache/$name.new" "$cache/$name"
+}
+
+main() {
+	local arch=x86_64 typst='' iosevka='' stix='' name='' ttf='' otf='' doc='' f=''
+	case ${1-} in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-V | --version)
+		"$root/ci/tools" -V
+		exit 0
+		;;
+	-?*) usage_error "unknown flag: $1" ;;
+	*) ;;
+	esac
+	[ $# -eq 3 ] || usage_error "want ARCH, CACHE and STAGE"
+	case $1 in
+	amd64) ;;
+	arm64) arch=aarch64 ;;
+	*) error 95 "typst has no release this package takes for $1" ;;
+	esac
+	cache=$2
+	typst=$(release typst)
+	iosevka=$(release Iosevka)
+	stix=$(release STIX-Two-Text)
+	# The fonts lie in directories of the package's own name, so no font
+	# package holds the same path.
+	name=$(awk '$1 == "module" { print $2 }' "$root/go.mod")
+	name=${name##*/}-pdf
+	ttf=$3/usr/share/fonts/truetype/$name
+	otf=$3/usr/share/fonts/opentype/$name
+	doc=$3/usr/share/doc/$name
+	mkdir -p "$cache" "$3/usr/bin" "$ttf" "$otf" "$doc"
+
+	f=typst-$typst-$arch.tar.xz
+	fetch "$f" "https://github.com/typst/typst/releases/download/v$typst/typst-$arch-unknown-linux-musl.tar.xz"
+	tar -xJf "$cache/$f" -C "$3/usr/bin" --strip-components=1 "typst-$arch-unknown-linux-musl/typst"
+	tar -xJOf "$cache/$f" "typst-$arch-unknown-linux-musl/NOTICE" | gzip -9n >"$doc/typst-NOTICE.gz"
+
+	f=iosevka-$iosevka.zip
+	fetch "$f" "https://github.com/be5invis/Iosevka/releases/download/v$iosevka/PkgTTF-Unhinted-Iosevka-$iosevka.zip"
+	unzip -q -o -j -d "$ttf" "$cache/$f" \
+		Iosevka-Regular.ttf Iosevka-Italic.ttf Iosevka-Bold.ttf Iosevka-BoldItalic.ttf
+
+	for f in Regular Italic Bold BoldItalic; do
+		fetch "STIXTwoText-$f-$stix.otf" \
+			"https://raw.githubusercontent.com/stipub/stixfonts/v$stix/fonts/static_otf/STIXTwoText-$f.otf"
+		cp "$cache/STIXTwoText-$f-$stix.otf" "$otf/STIXTwoText-$f.otf"
+	done
+}
+
+main "$@"

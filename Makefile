@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax install-deb uninstall-deb
+.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax deb-pdf install-deb uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -202,6 +202,31 @@ deb-syntax:
 		-e "s/@SIZE@/$$(du -sk $(SYNSTAGE)/usr | cut -f1)/" deb/syntax-control.in > $(SYNSTAGE)/DEBIAN/control
 	chmod -R u=rwX,go=rX $(SYNSTAGE)
 	dpkg-deb --root-owner-group --build $(SYNSTAGE) $(SYNDEB)
+
+# deb-pdf packages typst's release and the PDF's two fonts as PACKAGE-pdf,
+# since Debian packages neither typst nor, before forky, the fonts. The
+# downloads stay in PDFCACHE and are checked against deb/pdf-sums, so only
+# the first build needs the network. The main package works without it.
+PDFSTAGE := build/deb-pdf
+PDFCACHE := build/pdf-files
+PDFDEB := build/$(PACKAGE)-pdf_$(VERSION)_$(ARCH).deb
+PDFDOC := $(PDFSTAGE)/usr/share/doc/$(PACKAGE)-pdf
+
+deb-pdf:
+	rm -rf $(PDFSTAGE)
+	deb/pdf-files $(ARCH) $(PDFCACHE) $(PDFSTAGE)
+	mkdir -p $(PDFSTAGE)/DEBIAN $(PDFSTAGE)/usr/share/lintian/overrides
+	{ sed '/^@EXPAT@$$/,$$d; s/@NAME@/$(NAME)/g; s/@PACKAGE@/$(PACKAGE)/g' deb/pdf-copyright.in; sed '1,4d; s/^$$/./; s/^/ /' LICENSE; \
+	  printf '\nLicense: OFL-1.1-STIX\n'; sed 's/^[[:space:]]*$$/./; s/^/ /' assets/fonts/STIXTwoText-OFL.txt; \
+	  printf '\nLicense: OFL-1.1-Iosevka\n'; sed 's/^[[:space:]]*$$/./; s/^/ /' assets/fonts/Iosevka-OFL.txt; } > $(PDFDOC)/copyright
+	sed 's/@PACKAGE@/$(PACKAGE)/g' deb/pdf-lintian-overrides.in > $(PDFSTAGE)/usr/share/lintian/overrides/$(PACKAGE)-pdf
+	printf '$(PACKAGE)-pdf (%s) unstable; urgency=low\n\n  * Build of commit %s.\n\n -- %s  %s\n' \
+		'$(VERSION)' "$$(git rev-parse --short HEAD)" "$$(sed -n 's/^Maintainer: //p' deb/control.in)" \
+		"$$(git log -1 --format=%cD)" | gzip -9n > $(PDFDOC)/changelog.gz
+	sed -e 's/@NAME@/$(NAME)/g' -e 's/@PACKAGE@/$(PACKAGE)/g' -e 's/@VERSION@/$(VERSION)/g' -e 's/@ARCH@/$(ARCH)/' \
+		-e "s/@SIZE@/$$(du -sk $(PDFSTAGE)/usr | cut -f1)/" deb/pdf-control.in > $(PDFSTAGE)/DEBIAN/control
+	chmod -R u=rwX,go=rX $(PDFSTAGE)
+	dpkg-deb --root-owner-group --build $(PDFSTAGE) $(PDFDEB)
 
 # install-deb installs both packages through apt, which pulls in git.
 # --reinstall replaces a build of the same commit, which apt would skip as

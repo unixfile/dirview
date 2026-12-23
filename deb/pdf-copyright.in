@@ -1,0 +1,31 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: @PACKAGE@
+Source: https://github.com/unixfile/@PACKAGE@
+
+Files: *
+Copyright: 2026 unixfile
+License: Expat
+
+Files: usr/bin/typst
+Copyright: The Typst Project Developers
+License: Apache-2.0
+Comment: typst's release binary, unchanged, from
+ https://github.com/typst/typst. The licences of what it carries are in
+ typst-NOTICE.gz beside this file.
+
+Files: usr/share/fonts/opentype/@PACKAGE@-pdf/*
+Copyright: 2001-2021 The STIX Fonts Project Authors
+License: OFL-1.1-STIX
+Comment: from https://github.com/stipub/stixfonts, unchanged.
+
+Files: usr/share/fonts/truetype/@PACKAGE@-pdf/*
+Copyright: 2015-2026 Renzhi Li
+License: OFL-1.1-Iosevka
+Comment: from https://github.com/be5invis/Iosevka, unchanged.
+
+License: Apache-2.0
+ On Debian systems, the full text of the Apache License, Version 2.0 is
+ in /usr/share/common-licenses/Apache-2.0.
+
+License: Expat
+@EXPAT@
