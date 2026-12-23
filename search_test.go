@@ -1,15 +1,20 @@
 package dirview
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
 	"unicode/utf8"
 )
 
@@ -294,5 +299,64 @@ func TestSearchWeb(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &res)
 	if res.Web != nil {
 		t.Errorf("web hit for a word: %+v", res.Web)
+	}
+}
+
+// slowFS answers an entry whose name starts with slow only after wait.
+type slowFS struct {
+	fs.FS
+	wait time.Duration
+}
+
+func (f slowFS) Open(name string) (fs.File, error) {
+	if strings.HasPrefix(path.Base(name), "slow") {
+		time.Sleep(f.wait)
+	}
+	return f.FS.Open(name)
+}
+
+// A search whose time runs out while one file is slow to read keeps what
+// it found beside it, and says it was cut.
+func TestSearchKeepsWhatItFoundInTime(t *testing.T) {
+	files := fstest.MapFS{"slow.txt": {Data: []byte("needle\n")}}
+	for i := range 2 * maxRun {
+		files[fmt.Sprintf("a%03d.txt", i)] = &fstest.MapFile{Data: []byte("nothing\n")}
+	}
+	files["a000.txt"].Data = []byte("a needle\n")
+	files["zneedle.txt"] = &fstest.MapFile{Data: []byte("nothing\n")}
+	tr := &tree{dir: t.TempDir(), prefix: "/", at: &commit{}, fsys: slowFS{files, 300 * time.Millisecond}}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	res := tr.search(ctx, ".", "needle")
+	if !res.Cut {
+		t.Error("the answer does not say it was cut")
+	}
+	if len(res.Lines) == 0 || res.Lines[0].Path != "a000.txt" {
+		t.Errorf("lines: %+v, want a000.txt's first", res.Lines)
+	}
+	if len(res.Names) != 1 || res.Names[0].Path != "zneedle.txt" {
+		t.Errorf("names: %+v, want zneedle.txt, whose name needs no read", res.Names)
+	}
+}
+
+// Text that holds the query's rarest letter in one case alone is read once
+// for the other, not once for each matching line.
+func TestSearchLinesInLinearTime(t *testing.T) {
+	f := newFolder([]byte("id"))
+	took := func(lines int) time.Duration {
+		b, best := bytes.Repeat([]byte("\"id\": 12345, \"x\": 1\n"), lines), time.Hour
+		for range 3 {
+			n, start := 0, time.Now()
+			f.lines(b, func(int, []byte) { n++ })
+			best = min(best, time.Since(start))
+			if n != lines {
+				t.Fatalf("%d lines, want %d", n, lines)
+			}
+		}
+		return best
+	}
+	// Eight times the lines take 64 times as long in quadratic time.
+	if small, large := took(5000), took(40000); large > 30*small {
+		t.Errorf("5000 lines took %v, 40000 took %v", small, large)
 	}
 }

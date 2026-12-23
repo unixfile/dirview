@@ -167,7 +167,17 @@ type searchEntry struct {
 
 // done reports whether the search must stop, and says so in its answer.
 func (s *searcher) done() bool {
-	if s.ctx.Err() != nil || len(s.res.Names)+len(s.res.Lines) >= maxSearchRows {
+	if s.ctx.Err() != nil {
+		s.res.Cut = true
+		return true
+	}
+	return s.full()
+}
+
+// full reports whether the answer holds all the rows it may, and says so
+// in it.
+func (s *searcher) full() bool {
+	if len(s.res.Names)+len(s.res.Lines) >= maxSearchRows {
 		s.res.Cut = true
 		return true
 	}
@@ -195,6 +205,8 @@ type scanned struct {
 // and so on down. An entry git ignores goes to deferred. Workers read a
 // batch of entries at a time; the walk then takes their answers in the
 // entries' order, so the answer is the one a walk on its own would give.
+// When the time runs out, the walk still takes the batch: what the workers
+// read, and the names of the rest, which need no read.
 func (s *searcher) walk(level []searchEntry) {
 	for s.depth = 0; len(level) > 0; s.depth++ {
 		s.names, s.lines = 0, 0
@@ -207,7 +219,7 @@ func (s *searcher) walk(level []searchEntry) {
 			level = level[len(batch):]
 			scans := s.scan(batch)
 			for i, e := range batch {
-				if s.done() {
+				if s.full() {
 					return
 				}
 				if s.ignored[e.path] {
@@ -216,7 +228,6 @@ func (s *searcher) walk(level []searchEntry) {
 				}
 				if !scans[i].ran {
 					s.res.Cut = true
-					return
 				}
 				s.take(e, &scans[i])
 				if e.d.IsDir() && scans[i].entries != nil {
@@ -671,32 +682,35 @@ func rarity(c byte) int {
 	return 40
 }
 
-// index returns where the needle first starts in b, ignoring case, or -1.
-func (f *folder) index(b []byte) int {
+// anchors is where the next lo and up lie in a text, at or after the
+// place last searched from: -2 before the first look, -1 when none is left.
+// Kept between calls of next, they let each case be read once per text.
+type anchors struct{ lo, up int }
+
+// next returns where the needle first starts in b at or after from,
+// ignoring case, or -1. a goes from one call to the next on the same b,
+// with from never falling.
+func (f *folder) next(b []byte, from int, a *anchors) int {
 	n := len(f.needle)
-	nl, nu := -2, -2 // the next lo and up at or after i; -2 to look, -1 none
-	if f.lo == f.up {
-		nu = -1
-	}
-	for i := 0; ; {
-		if nl != -1 && nl < i {
-			if nl = bytes.IndexByte(b[i:], f.lo); nl >= 0 {
-				nl += i
+	for i := from; ; {
+		if a.lo != -1 && a.lo < i {
+			if a.lo = bytes.IndexByte(b[i:], f.lo); a.lo >= 0 {
+				a.lo += i
 			}
 		}
-		if nu != -1 && nu < i {
-			if nu = bytes.IndexByte(b[i:], f.up); nu >= 0 {
-				nu += i
+		if a.up != -1 && a.up < i {
+			if a.up = bytes.IndexByte(b[i:], f.up); a.up >= 0 {
+				a.up += i
 			}
 		}
-		c := nl
-		if c < 0 || nu >= 0 && nu < c {
-			c = nu
+		c := a.lo
+		if c < 0 || a.up >= 0 && a.up < c {
+			c = a.up
 		}
 		if c < 0 {
 			return -1
 		}
-		if at := c - f.k; at >= 0 && at+n <= len(b) && f.equal(b[at:at+n]) {
+		if at := c - f.k; at >= from && at+n <= len(b) && f.equal(b[at:at+n]) {
 			return at
 		}
 		i = c + 1
@@ -719,12 +733,15 @@ func (f *folder) equal(b []byte) bool {
 // index from 0 and its text.
 func (f *folder) lines(b []byte, add func(int, []byte)) {
 	line, from := 0, 0 // line is the index of the line that starts at from
+	a := anchors{-2, -2}
+	if f.lo == f.up {
+		a.up = -1
+	}
 	for {
-		j := f.index(b[from:])
-		if j < 0 {
+		at := f.next(b, from, &a)
+		if at < 0 {
 			return
 		}
-		at := from + j
 		start := from
 		if n := bytes.Count(b[from:at], []byte{'\n'}); n > 0 {
 			line += n
