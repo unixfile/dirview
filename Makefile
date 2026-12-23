@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax deb-pdf install-deb uninstall-deb
+.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax deb-pdf install-deb install-all uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -244,6 +244,12 @@ install-deb: uninstall
 	wait $$build && [ $$auth -eq 0 ]
 	sudo env NEEDRESTART_MODE=l apt install --reinstall ./$(DEB) ./$(SYNDEB)
 	-/usr/bin/$(NAME) --restart --force
+
+# install-all sets up this machine and this user from the last commit: the
+# three packages, port 80, then make live, so the servers run that commit
+# and start at login. It ends by checking each part.
+install-all:
+	@ci/install-all ./$(DEB) ./$(SYNDEB) ./$(PDFDEB)
 
 uninstall-deb:
 	sudo apt remove $(PACKAGE) $(PACKAGE)-syntax

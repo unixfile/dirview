@@ -1,0 +1,131 @@
+#!/bin/sh
+# install-all sets up this machine and this user from the last commit.
+# make install-all runs it with the packages' paths.
+set -eu
+
+cd "${0%/*}/.."
+name=$(cat NAME)
+package=$(awk '$1 == "module" { print $2 }' go.mod)
+package=${package##*/}
+
+usage() {
+	cat <<EOT
+Install the packages, open port 80 and serve the last commit.
+
+Usage:
+  install-all DEB...
+  install-all -h | --help
+  install-all -V | --version
+
+DEB is a package's path as make builds it. make install-all passes all
+three.
+
+Options:
+  -h --help     Show this help.
+  -V --version  Show the source and version.
+EOT
+}
+
+error() {
+	errmsg "$@"
+	exit "$1"
+}
+
+errmsg() {
+	local code="$1"
+	shift
+	printf 'E%s: %s\n' "$code" "$*" >&2
+}
+
+usage_error() {
+	errmsg 22 "$*"
+	usage >&2
+	exit 22
+}
+
+# machine installs what every user of the computer shares. The packages
+# build while sudo asks for the password.
+machine() {
+	local build='' auth=0 port=''
+	make -s -j3 deb deb-syntax deb-pdf >/dev/null &
+	build=$!
+	sudo -v || auth=$?
+	wait "$build" || error 5 "a package did not build; see above"
+	[ "$auth" -eq 0 ] || error 1 "sudo refused, so nothing was installed"
+	sudo env NEEDRESTART_MODE=l apt install -y --reinstall "$@"
+
+	port=$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start)
+	if [ "$port" -le 80 ]; then
+		return
+	fi
+	if [ -x "$HOME/bin/setup-port-80" ]; then
+		"$HOME/bin/setup-port-80"
+	else
+		printf '%s\n' "port 80 stays closed to $name, since ~/bin/setup-port-80 is missing; it serves on 8080"
+	fi
+}
+
+# verify names each part that is missing and fails if one is.
+verify() {
+	local missing=0 family=''
+	if command -v typst >/dev/null; then
+		printf '%s\n' "typst: $(typst --version)"
+	else
+		errmsg 2 "typst is not on PATH"
+		missing=1
+	fi
+	for family in "STIX Two Text" Iosevka; do
+		if [ -n "$(fc-list ":family=$family")" ]; then
+			printf '%s\n' "font: $family"
+		else
+			errmsg 2 "no font $family"
+			missing=1
+		fi
+	done
+	if systemctl --user --quiet is-enabled "$name-dev"; then
+		printf '%s\n' "at login: $name-dev"
+	else
+		errmsg 2 "$name-dev is not enabled, so nothing serves after a login"
+		missing=1
+	fi
+	[ "$missing" -eq 0 ] || exit 2
+}
+
+steps() {
+	git diff --quiet HEAD || error 16 "uncommitted changes; commit, then make install-all"
+	machine "$@"
+	make -s live
+	verify
+	printf '%s\n' "installed $(git rev-parse --short HEAD)"
+}
+
+main() {
+	case ${1-} in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-V | --version)
+		ci/tools -V
+		exit 0
+		;;
+	-?*) usage_error "unknown flag: $1" ;;
+	'') usage_error "want the packages' paths; run make install-all" ;;
+	*) ;;
+	esac
+
+	# The output goes to the terminal and, whole, to the journal. The pipe
+	# hides the steps' exit code, so a file carries it.
+	tmp=$(mktemp -d)
+	trap 'rm -f "${tmp:?}/log" "${tmp:?}/code"; rmdir "${tmp:?}"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	(
+		trap 'echo $? >"${tmp:?}/code"' EXIT
+		steps "$@"
+	) 2>&1 | tee "${tmp:?}/log"
+	systemd-cat -t "$package-install-all" <"$tmp/log" || errmsg 5 "the journal did not take the output"
+	exit "$(cat "$tmp/code")"
+}
+
+main "$@"

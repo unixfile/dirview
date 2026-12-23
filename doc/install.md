@@ -1,5 +1,9 @@
 # Install
 
+`make install-all` sets up a machine and its user from the last commit, and is the one to run on a machine you read on. It asks for your password once and needs Go, a C compiler and no uncommitted changes. It installs the three Debian packages below, opens port 80 with `~/bin/setup-port-80` where that script exists, then runs `make live`, so every server moves to the commit and `drvu-dev` starts them at login. It ends by checking typst, the PDF's fonts and the unit. Run it again to update. The output also goes to the journal: `journalctl -t dirview-install-all`.
+
+The rest of this page covers the parts one by one.
+
 drvu needs git. [Tools](tools.md) lists every tool it can use, builds with or tests with, and `sudo ci/tools install` installs them.
 
 Saving a doc as PDF also needs typst. No Debian suite packages it, so the package `dirview-pdf`, below, carries it with the PDF's fonts. Without that package, `ci/tools install` puts a release binary in `/usr/local/bin`; `cargo install --locked typst-cli` builds one instead. The server must find it on its PATH, and the PDF's fonts, STIX Two Text and Iosevka, among the machine's fonts. With fontconfig's `fc-list`, typst reads those two fonts alone, which makes a save faster; see doc/pages.md.
@@ -14,7 +18,7 @@ Saving a doc as PDF also needs typst. No Debian suite packages it, so the packag
 
 `make deb-pdf` builds `dirview-pdf`, which carries typst's release binary and the four faces of STIX Two Text and Iosevka a PDF uses. Install it beside dirview with `sudo apt install ./build/dirview-pdf_*.deb` on each machine that saves PDFs. It is about 22 MB, so dirview only suggests it, and it conflicts with any other package named typst. The versions come from `TOOLS` and each download is checked against `deb/pdf-sums`; a new version in `TOOLS` needs its sum there. Downloads stay in `build/pdf-files`, so only the first build needs the network.
 
-`make install-deb` builds the first two packages while sudo asks for the password, then installs them with `sudo apt install`, which pulls in git. It first removes the `~/.local/bin` link from `make install`, which would otherwise shadow the package's binary. Run it again to replace an installed build, even of the same commit. `make uninstall-deb` removes both. Neither touches `dirview-pdf`.
+`make install-deb` builds the first two packages while sudo asks for the password, then installs them with `sudo apt install`, which pulls in git. It first removes the `~/.local/bin` link from `make install`, which would otherwise shadow the package's binary. Run it again to replace an installed build, even of the same commit. `make uninstall-deb` removes both. Neither touches `dirview-pdf`; `sudo apt remove dirview-pdf` removes it.
 
 Debian's needrestart lists the services that use old libraries after the install instead of asking which to restart. None of them is drvu.
 
