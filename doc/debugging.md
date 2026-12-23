@@ -8,9 +8,11 @@ A click files a numbered bug with the page attached, and the button says which, 
 
 Each report lands in `csi/bugs/` of the checkout the binary was built from, when `make build` built it there and that checkout has csi, so the bugs sit with drvu's own project. Otherwise, as for the package, it lands in `~/.local/state/drvu/bugs/`, or below `$XDG_STATE_HOME` when set:
 
-- `7.kv`: the report as keyval: the time, the page's URL, the note, the window's size and scroll as `view`, eg `1920x1200+0`, with ` columns+3537` after it when the page was in column view, scrolled 3537 px sideways, the browser as `ua`, the build, then the server: its `pid`, its binary as `exe`, `stale yes` if a rebuild has replaced that binary, its `addr`, when it `started`, its `command` line and each tree it serves as `tree.0`, `tree.1` and on, then each comment as `comment.0`, `comment.1` and on
+- `7.kv`: the report as keyval: the time, the page's URL, the note, the window's size and scroll as `view`, eg `1920x1200+0`, with ` columns+3537` after it when the page was in column view, scrolled 3537 px sideways, the browser as `ua`, the build, then the server: its `pid`, its binary as `exe`, `stale yes` if a rebuild has replaced that binary, its `addr`, when it `started`, its `command` line and each tree it serves as `tree.0`, `tree.1` and on, then the tab's last steps as `step.00`, `step.01` and on, then each comment as `comment.0`, `comment.1` and on
 - `7.html`: the page as it stood at the click, script changes included, with its stylesheet and no script, so it opens as you saw it
 - `next`: the number the next report gets. Numbers only grow, so a bug deleted once fixed never gives its number away
+
+The steps say what led to the report, so a vague one can be replayed. They are the tab's last 20, oldest first, each with its time in UTC: a page load, with whether it was a visit, a reload or Back and Forward; a click, with what it hit; and an address set in place, as a search or a fragment does. Key presses are not among them, but an address holds the search typed in the box. The browser keeps the steps per tab and per server address, and sends them only with a report.
 
 Each report and comment is also one line in the log. Find them with `journalctl --user -t drvu -g '^bug '`:
 

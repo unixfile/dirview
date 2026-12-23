@@ -995,6 +995,62 @@
 	// beside it takes a comment: Enter adds it, Escape or leaving the field
 	// drops it. A report with no selected text whose field closes without
 	// a comment is withdrawn, since it says nothing but the page.
+	// The report also carries the tab's trail, its last 20 steps, so a
+	// vague report can be replayed: each page load, each click with its
+	// target, and each address set in place, a search's or a fragment's,
+	// Back and Forward included. A run of address changes on one page, as
+	// typing in the box makes, keeps only its last. Key presses are not in
+	// it. The trail lives in sessionStorage, per tab and address, and only
+	// pages that hold the button keep one, so a share's visitor has none.
+	const trailKey = "trail";
+	const maxTrail = 20;
+	const trail = () => {
+		try {
+			const list = JSON.parse(sessionStorage.getItem(trailKey));
+			return Array.isArray(list) ? list : [];
+		} catch {
+			return [];
+		}
+	};
+	const step = (what) => {
+		const list = trail();
+		const last = list[list.length - 1] || "";
+		if (what.startsWith("address ") && last.split(" ")[1] === "address") list.pop();
+		list.push(new Date().toISOString() + " " + what);
+		try {
+			sessionStorage.setItem(trailKey, JSON.stringify(list.slice(-maxTrail)));
+		} catch {}
+	};
+	document.addEventListener("DOMContentLoaded", () => {
+		if (!document.querySelector("button.bug")) return;
+		const nav = performance.getEntriesByType("navigation")[0];
+		step("load " + location.href + " " + (nav ? nav.type : "unknown"));
+		addEventListener("pageshow", (e) => e.persisted && step("load " + location.href + " kept"));
+		let at = location.href;
+		const address = () => {
+			if (location.href === at) return;
+			at = location.href;
+			step("address " + at);
+		};
+		const replace = history.replaceState;
+		history.replaceState = function (...args) {
+			replace.apply(this, args);
+			address();
+		};
+		addEventListener("popstate", address);
+		addEventListener("hashchange", address);
+		// Capture sees a click before a handler can stop it or leave the page.
+		document.addEventListener(
+			"click",
+			(e) => {
+				if (!(e.target instanceof Element) || e.target.closest("p.bug")) return;
+				const el = e.target.closest("a, button, summary, input, select, label") || e.target;
+				const text = (el.textContent.trim() || el.getAttribute("aria-label") || el.title || el.placeholder || "").replace(/\s+/g, " ").slice(0, 60);
+				step("click " + el.tagName.toLowerCase() + " " + JSON.stringify(text) + (el.href ? " " + el.href : ""));
+			},
+			true,
+		);
+	});
 	const bugSaid = (b, word) => {
 		b.dataset.label ??= b.textContent;
 		b.textContent = word;
@@ -1047,6 +1103,7 @@
 			ua: navigator.userAgent,
 			page: "<!doctype html>\n" + page.outerHTML,
 		});
+		for (const t of trail()) body.append("step", t);
 		fetch(b.dataset.post, { method: "POST", body })
 			.then((r) => (r.ok ? r.text() : Promise.reject()))
 			.then(

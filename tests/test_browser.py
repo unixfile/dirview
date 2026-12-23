@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import urllib.parse
 
 import pytest
 
@@ -1407,3 +1408,47 @@ def test_a_version_s_top_line_stays_one_line(browser, tmp_path):
     assert got["align"] == "left" and got["cut"] and got["words"] == ["commit"], got
     assert got["height"] < 2 * got["line"], got
     assert got["right"] <= got["linksLeft"] + ROUNDING and abs(got["linksTop"] - got["top"]) < got["height"], got
+
+
+# A bug report carries the tab's last steps, oldest first: loads, clicks
+# and addresses set in place. The test servers run with --no-bug, so the
+# button is put in each page and the report is caught before it is sent.
+def test_a_bug_report_carries_the_tab_s_steps(servers, page):
+    root = long_doc(servers("default"), "trail")
+    button = '<p class="bug"><button class="bug" data-post="/bug-caught">report bug</button></p></body>'
+    sent = []
+
+    def serve(route):
+        if route.request.url.endswith("/bug-caught"):
+            sent.append(urllib.parse.parse_qs(route.request.post_data))
+            return route.fulfill(status=200, body="7")
+        if route.request.resource_type != "document":
+            return route.continue_()
+        answer = route.fetch()
+        return route.fulfill(response=answer, body=answer.text().replace("</body>", button))
+
+    page.route("**/*", serve)
+    page.goto(root, wait_until="load")
+    page.evaluate("""for (const q of ["a", "ab", "abc"]) history.replaceState(null, "", "?q=" + q)""")
+    page.evaluate("""history.replaceState(null, "", location.pathname)""")
+    page.click("main a[href$='README.md']")
+    page.wait_for_url("**/README.md")
+    page.wait_for_load_state("load")
+    page.go_back(wait_until="load")
+    page.click("button.bug")
+    page.wait_for_selector("p.bug input")
+    steps = [s.split(" ", 1)[1] for s in sent[0]["step"]]
+    assert steps[0] == f"load {root} navigate", steps
+    # Four address changes in a row leave one, and the bug button's own
+    # click is no step.
+    assert steps[1] == f"address {root}", steps
+    assert steps[2].startswith("click a ") and steps[2].endswith("README.md"), steps
+    assert steps[3] == f"load {root}README.md navigate", steps
+    assert steps[4] in (f"load {root} back_forward", f"load {root} kept"), steps
+    assert len(steps) == 5, steps
+    # The trail keeps 20 steps at most.
+    page.evaluate("for (let i = 0; i < 25; i++) document.querySelector('main').click()")
+    with page.expect_request(lambda r: r.url.endswith("/bug-caught") and "step=" in r.post_data):
+        page.click("button.bug")
+    page.wait_for_selector("p.bug input")
+    assert [len(form["step"]) for form in sent if "step" in form] == [5, 20], sent

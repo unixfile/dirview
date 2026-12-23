@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -143,6 +144,43 @@ func TestBugWithdraw(t *testing.T) {
 	log, _ := os.ReadFile(path)
 	if !strings.Contains(string(log), "bug 1 withdrawn: it holds no note and no comment") {
 		t.Errorf("log lacks the withdrawal:\n%s", log)
+	}
+}
+
+// A report carries the tab's last 20 steps in order, each on one line of
+// N.kv; a report without steps has no step key.
+func TestBugTrail(t *testing.T) {
+	useJournal(t, "")
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	dir := filepath.Join(state, progName, "bugs")
+	s, _, _ := serveTree(t)
+	h := s.handler()
+	var steps []string
+	for i := range 23 {
+		steps = append(steps, "2026-12-23T12:00:00.000Z load http://127.31.1.1:8080/"+strconv.Itoa(i)+" navigate")
+	}
+	steps[22] = "2026-12-23T12:00:01.000Z click button \"two\nlines\""
+	for _, c := range []struct {
+		steps []string
+		want  string
+	}{
+		{nil, ""},
+		{steps[:1], "step.00 " + steps[0] + "\n"},
+		{steps, "step.00 " + steps[3] + "\n"},
+		{steps, "step.19 2026-12-23T12:00:01.000Z click button \"two\\nlines\"\n"},
+	} {
+		n := postBug(h, url.Values{"url": {"x"}, "note": {"n"}, "page": {"x"}, "step": c.steps}, "same-origin").Body.String()
+		b, err := os.ReadFile(filepath.Join(dir, n+".kv"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(string(b), "\nstep."); got != min(len(c.steps), maxTrail) {
+			t.Errorf("%d steps sent, %d kept", len(c.steps), got)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("%d steps sent, report lacks %q:\n%s", len(c.steps), c.want, b)
+		}
 	}
 }
 

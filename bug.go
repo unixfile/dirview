@@ -20,8 +20,8 @@ const maxBug = 16 << 20
 // page's foot, or adds a comment to one. A report is one line in the log,
 // which `journalctl --user -t drvu -g '^bug '` finds; N.kv under the state
 // directory, as keyval: the time, URL, selected text as the note, the
-// window's size and scroll, the browser, the build and the server's
-// state from bugState; and N.html, the page as the reader saw it. It
+// window's size and scroll, the browser, the build, the server's state
+// from bugState and the tab's last steps from trail; and N.html, the page as the reader saw it. It
 // answers with the number. A comment names the number and is added to
 // the log and to N.kv. A withdrawal names the number and deletes a
 // report that holds no note and no comment; see withdrawBug.
@@ -69,14 +69,15 @@ func (s *server) handleBug(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	n, err := fileBug(dir, append([][2]string{
+	fields := append([][2]string{
 		{"time", time.Now().Format(time.RFC3339)},
 		{"url", r.PostFormValue("url")},
 		{"note", clip(r.PostFormValue("note"))},
 		{"view", r.PostFormValue("view")},
 		{"ua", r.PostFormValue("ua")},
 		{"build", buildCommit},
-	}, s.bugState()...))
+	}, s.bugState()...)
+	n, err := fileBug(dir, append(fields, trail(r.PostForm["step"])...))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		logErr("bug report not filed: %s", err)
@@ -121,6 +122,23 @@ func (s *server) bugState() [][2]string {
 	}
 	for i, t := range s.list() {
 		fields = append(fields, [2]string{"tree." + strconv.Itoa(i), t.dir})
+	}
+	return fields
+}
+
+// maxTrail is the steps a report keeps, as maxTrail in assets/live.js.
+const maxTrail = 20
+
+// trail is the tab's last steps before a report, oldest first, as step.00,
+// step.01 and on: page loads, clicks and address changes, each after its
+// time, so a session can replay what led to the report.
+func trail(steps []string) [][2]string {
+	if len(steps) > maxTrail {
+		steps = steps[len(steps)-maxTrail:]
+	}
+	var fields [][2]string
+	for i, step := range steps {
+		fields = append(fields, [2]string{fmt.Sprintf("step.%02d", i), clip(step)})
 	}
 	return fields
 }
