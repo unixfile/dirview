@@ -167,7 +167,7 @@ header > span { margin-left: auto; }
    would leave the navigation box narrower than the search box. */
 header > span:empty { display: none; }
 header > span.menus + span { margin-left: 0; }
-/* The tools, the page's views, its pdf, column view, copy, share, the
+/* The tools, the page's views, its pdf, column view, more, the
    colour mode and leet, have a line of their own right above the search
    box, at its right end, and belong to the search row: they stay at
    hand as it follows the page down, and fade with it. A page with no
@@ -186,22 +186,24 @@ header form { display: inline; }
    a button picks its side; green sets its own. The mode in force has a border in its own text colour. The
    modes are buttons, since they change a setting, drawn as text.
    A doc's pdf menu opens the same way and drops the pages a PDF comes
-   on, a4 and screen, as links, since each saves a file. */
-span.menus details:is(.theme, .pdf) { position: relative; color: var(--muted);
+   on, a4 and screen, as links, since each saves a file.
+   The more menu opens the same way and holds the tools a reader needs
+   least, copy and share, so the line does not name them. */
+span.menus details:is(.theme, .pdf, .more) { position: relative; color: var(--muted);
   font-family: "Iosevka", "Iosevka web", monospace; font-size: max(0.625em, 11px); font-variant-ligatures: none; }
-span.menus details:is(.theme, .pdf) > summary { cursor: pointer; white-space: nowrap; }
+span.menus details:is(.theme, .pdf, .more) > summary { cursor: pointer; white-space: nowrap; }
 span.menus details.theme > summary > span { display: none; }
 :root[data-theme="light"] summary > span[data-theme="light"], :root[data-theme="dark"] summary > span[data-theme="dark"],
   :root[data-theme="green"] summary > span[data-theme="green"], :root:not([data-theme]) summary > span[data-theme="system"] { display: inline; }
-span.menus details:is(.theme, .pdf) > summary:hover, span.menus details:is(.theme, .pdf)[open] > summary { color: var(--text); }
-span.menus details:is(.theme, .pdf) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column; white-space: nowrap;
+span.menus details:is(.theme, .pdf, .more) > summary:hover, span.menus details:is(.theme, .pdf, .more)[open] > summary { color: var(--text); }
+span.menus details:is(.theme, .pdf, .more) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column; white-space: nowrap;
   gap: 0.3em; padding: 0.4em; background: var(--page); border: 1px solid var(--text); }
-span.menus details.theme button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
+span.menus details:is(.theme, .more) button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
 span.menus details.pdf a { padding: 0.15em 0.8em; color: var(--text); white-space: nowrap; }
 span.menus details.theme button[data-theme="light"] { color-scheme: light; }
 span.menus details.theme button[data-theme="system"] { color-scheme: light dark; }
 span.menus details.theme button[data-theme="dark"] { color-scheme: dark; }
-span.menus details.theme button:focus-visible, span.menus details.pdf a:focus-visible, span.menus details:is(.theme, .pdf) > summary:focus-visible,
+span.menus details:is(.theme, .more) button:focus-visible, span.menus details.pdf a:focus-visible, span.menus details:is(.theme, .pdf, .more) > summary:focus-visible,
   span.menus > a:focus-visible, span.menus button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 :root[data-theme="dark"] button[data-theme="dark"], :root[data-theme="light"] button[data-theme="light"],
   :root[data-theme="green"] button[data-theme="green"], :root:not([data-theme]) button[data-theme="system"] { box-shadow: inset 0 0 0 1px var(--text); }
@@ -492,8 +494,8 @@ div.search {
   padding: 0.3em 0;
   font-size: 0.8em;
   /* The row follows the page down: it sticks to the window's top, on
-     the page's colour so text scrolls under it, and the box, copy and
-     share stay at hand. */
+     the page's colour so text scrolls under it, and the box and
+     the tools stay at hand. */
   position: sticky;
   top: 0;
   z-index: 3;
@@ -549,7 +551,7 @@ button.switch > span.noob, :root.leet button.switch > span.leet { display: none;
    since it may come up under the pointer. */
 :root.switched :is(header form, table.locks form) { pointer-events: none; }
 /* Controls not needed fade out and keep their space, so the header holds
-   still: the box, copy and share, raw, the stop button and a code page's
+   still: the box, the tools above it, the stop button and a code page's
    views. The script marks the page calm; without it they stay. A faded
    control takes no pointer, so nothing presses it unseen. The box keeps
    the keyboard. The sticky rows turn clear too, so text scrolls through

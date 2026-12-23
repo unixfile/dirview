@@ -45,13 +45,15 @@ Kill server and Delete lock take a second Enter. Files and directories are not c
 
 ## Leet mode
 
-`leet` above the box's right end, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, copy and share, a code page's views and the version line. Each stays in the command list. A listing's views row, `ls` and `ls -l`, stays, since it names the view on screen, and so do the sorts of `ls -l`, `-S -t -`, which head its columns. `noob` above the box's right end, or `:noob`, brings them back. The box stays at the window's top, as in noob mode. An empty box hides with noob and gives up its row, so the content starts at the top of the page; the first key you type brings both back, Escape hides them again, and `:noob` leaves leet mode. On a touch screen they stay. For a second after a switch the stop button takes no click, since it may come up under the pointer. The browser keeps the choice for every page of the server, as it keeps the colour mode. The build stamp of `--debug` and the bug button stay, since they are not part of the page. A page without a box shows in full.
+`leet` above the box's right end, or `:leet`, hides everything but the page's content and the box: the crumbs, the header's status and stop button, the tools, a code page's views and the version line. Each stays in the command list. A listing's views row, `ls` and `ls -l`, stays, since it names the view on screen, and so do the sorts of `ls -l`, `-S -t -`, which head its columns. `noob` above the box's right end, or `:noob`, brings them back. The box stays at the window's top, as in noob mode. An empty box hides with noob and gives up its row, so the content starts at the top of the page; the first key you type brings both back, Escape hides them again, and `:noob` leaves leet mode. On a touch screen they stay. For a second after a switch the stop button takes no click, since it may come up under the pointer. The browser keeps the choice for every page of the server, as it keeps the colour mode. The build stamp of `--debug` and the bug button stay, since they are not part of the page. A page without a box shows in full.
 
 ## Copy buttons
 
-In the row above the box, copy copies the page's text: what lies below the box, without drvu's own lines and links or line numbers. A code page copies as its file and a listing as its names. A doc copies its Markdown, and lines a range marks, eg `#L3-L26`, copy alone. What a search hides stays out.
+In the row above the box, the `more` menu holds copy and share, the tools a reader needs least. A choice closes the menu, and its word says `copied` or `failed` for a moment.
 
-Beside it, share copies a link to what is selected:
+Copy copies the page's text: what lies below the box, without drvu's own lines and links or line numbers. A code page copies as its file and a listing as its names. A doc copies its Markdown, and lines a range marks, eg `#L3-L26`, copy alone. What a search hides stays out.
+
+Share copies a link to what is selected:
 
 - selected or marked lines on a code page, pinned to the commit when the file is clean, eg `@261024.22/server.go#L10-L12`
 - other selected text, as a link that scrolls to it and marks it, `#:~:text=`

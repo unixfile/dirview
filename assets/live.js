@@ -141,8 +141,8 @@
 	document.addEventListener("click", (e) => {
 		// A click outside an open menu of the header closes it, and so
 		// does a page chosen in the pdf menu.
-		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .pdf)[open]"))
-			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .pdf)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
+		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .pdf, .more)[open]"))
+			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .pdf, .more)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
 		if (e.target.closest && e.target.closest("button.switch")) return toggleMode();
 		const b = e.target.closest && e.target.closest("details.theme button");
 		if (!b) return;
@@ -820,7 +820,7 @@
 		settle();
 	});
 
-	// The controls fade while none is needed: the box, copy and share, raw,
+	// The controls fade while none is needed: the box, the more menu, raw,
 	// the stop button and a code page's views. They show while the page's
 	// first line sits below the search row, since faded controls there
 	// leave gaps in the header. They show while the query has a character,
@@ -1397,7 +1397,7 @@
 				break;
 			}
 			case "Escape":
-				if (document.querySelector("span.menus details:is(.theme, .pdf)[open]")) document.querySelector("span.menus details:is(.theme, .pdf)[open]").open = false;
+				if (document.querySelector("span.menus details:is(.theme, .pdf, .more)[open]")) document.querySelector("span.menus details:is(.theme, .pdf, .more)[open]").open = false;
 				else if (palOn()) clearSearch();
 				else if (openMenu()) openMenu().open = false;
 				else if (b && !inBox && document.activeElement !== document.body) b.focus({ preventScroll: true });
@@ -2239,8 +2239,7 @@
 	// view links, line numbers or what a search hides. Lines marked by a
 	// range in the address copy alone, and a doc copies its Markdown, from
 	// ?raw. It copies through the clipboard API where the origin is
-	// secure, else through a selection, which works on any origin. Its
-	// word says how it went, copied or failed, then copy again.
+	// secure, else through a selection, which works on any origin.
 	const pageText = () => {
 		const main = document.querySelector("main");
 		if (!main) return "";
@@ -2283,17 +2282,18 @@
 	};
 	document.addEventListener("pointerover", approach);
 	document.addEventListener("focusin", approach);
-	// clip writes text to the clipboard for the button btn, whose word
-	// then says how it went and comes back after a moment.
+	// clip writes text to the clipboard for the button btn. The more menu
+	// that holds it closes, and the menu's line says how it went for a
+	// moment, so a copy from the palette shows there too.
+	let wordTimer = null;
 	const clip = (btn, text) => {
-		const word = btn.textContent, title = btn.title;
+		const menu = btn.closest("details.more");
+		const line = menu.querySelector("summary");
+		menu.open = false;
 		const done = (ok) => {
-			btn.textContent = ok ? "copied" : "failed";
-			btn.title = ok ? "copied" : "copy failed";
-			setTimeout(() => {
-				btn.textContent = word;
-				btn.title = title;
-			}, 1500);
+			clearTimeout(wordTimer);
+			line.textContent = ok ? "copied" : "failed";
+			wordTimer = setTimeout(() => (line.textContent = "more"), 1500);
 			hold();
 		};
 		const bySelection = (text) => {
@@ -2396,10 +2396,11 @@
 	};
 	document.addEventListener("pointerover", nearShare);
 	document.addEventListener("focusin", nearShare);
-	// A click on the button would collapse the selection before it is
-	// read, so the button keeps the pointer from taking focus.
+	// A click on the button, or on the more menu that holds it, would
+	// collapse the selection before it is read, so both keep the pointer
+	// from taking focus.
 	document.addEventListener("mousedown", (e) => {
-		if (e.target.closest && e.target.closest("button.share")) e.preventDefault();
+		if (e.target.closest && e.target.closest("button.share, details.more > summary")) e.preventDefault();
 	});
 	document.addEventListener("click", (e) => {
 		const btn = e.target.closest && e.target.closest("button.share");
