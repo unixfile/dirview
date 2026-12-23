@@ -2047,12 +2047,13 @@
 		}
 	};
 	// The navigation box holds the page's path, so it follows the
-	// address when a range pins it to a version, and back.
+	// address when a range pins it to a version, and back. It escapes the
+	// marks navPath in webpage.go does.
 	const followAddress = () => {
 		const go = document.querySelector("header form.go > input");
 		if (!go) return;
 		const root = new URL(go.form.action).pathname;
-		if (location.pathname.startsWith(root)) go.value = decodeURIComponent(location.pathname.slice(root.length));
+		if (location.pathname.startsWith(root)) go.value = decodeURIComponent(location.pathname.slice(root.length)).replace(/[%#?]/g, (c) => encodeURIComponent(c));
 	};
 	const pin = (hash) => {
 		const d = document.querySelector("details.latest");

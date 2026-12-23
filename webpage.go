@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -30,14 +31,17 @@ func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, title 
 }
 
 // navPath is the page's path as the navigation box holds it, without the
-// base or the leading slash, eg github.com/junegunn/fzf/README.md.
+// base or the leading slash, eg github.com/junegunn/fzf/README.md. What
+// repoTarget would read as a URL's marks is escaped, eg C%23 for C#.
 func navPath(r *http.Request) string {
 	p, ok := unrooted(r.URL.Path)
 	if !ok {
 		return ""
 	}
-	return strings.TrimPrefix(p, "/")
+	return boxEscaper.Replace(strings.TrimPrefix(p, "/"))
 }
+
+var boxEscaper = strings.NewReplacer("%", "%25", "#", "%23", "?", "%3F")
 
 func (w *web) fail(rw http.ResponseWriter, r *http.Request, status int, msg string) {
 	w.render(rw, r, status, "not found", []crumb{indexCrumb, {Label: "not found"}}, "error",
@@ -62,14 +66,19 @@ func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
 	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true})
 }
 
+// portFirst matches a host's port, and not scp's path, after the colon in
+// eg git.example.com:8443/owner/repo.
+var portFirst = regexp.MustCompile(`^[^@/:]+:[0-9]{1,5}(/|$)`)
+
 // repoTarget is the URL on the web address for what the box took: a path,
-// with or without https://, which the router reads as a pasted URL, or a
-// git remote in ssh or scp form, eg git@github.com:junegunn/fzf.git. A
-// marked line, eg #L10, goes along.
+// with or without https://, or a git remote in ssh or scp form, eg
+// git@github.com:junegunn/fzf.git. A forge's view of a file becomes the
+// file here, since a repo in the cache takes the path as its own. A marked
+// line, eg #L10, goes along.
 func repoTarget(q string) string {
 	web := strings.HasPrefix(q, "https://") || strings.HasPrefix(q, "http://")
 	colon, slash := strings.Index(q, ":"), strings.Index(q, "/")
-	if remote := strings.Contains(q, "://") || colon >= 0 && (slash < 0 || colon < slash); remote && !web {
+	if remote := strings.Contains(q, "://") || colon >= 0 && (slash < 0 || colon < slash) && !portFirst.MatchString(q); remote && !web {
 		if key := repoKey(q); key != "" {
 			return (&url.URL{Path: rooted("/" + key + "/")}).String()
 		}
@@ -77,7 +86,16 @@ func repoTarget(q string) string {
 	q = strings.TrimPrefix(strings.TrimPrefix(q, "https://"), "http://")
 	p, frag, _ := strings.Cut(q, "#")
 	p, _, _ = strings.Cut(p, "?")
-	return (&url.URL{Path: rooted(path.Clean("/" + p)), Fragment: frag}).String()
+	// A name typed with a bare %, eg 100%.md, is no escape and stays.
+	if plain, err := url.PathUnescape(p); err == nil {
+		p = plain
+	}
+	p = path.Clean("/" + p)
+	host, rest, _ := strings.Cut(p[1:], "/")
+	if _, wp := webPath(&url.URL{Scheme: "https", Host: host, Path: "/" + rest}); wp != "" && wp != p+"/" {
+		p = wp
+	}
+	return (&url.URL{Path: rooted(p), Fragment: frag}).String()
 }
 
 // serveJob shows what a visit set going: the reading page.

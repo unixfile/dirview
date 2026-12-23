@@ -38,7 +38,18 @@ func TestWebRootTakesARepo(t *testing.T) {
 	for q, want := range map[string]string{
 		"github.com/junegunn/fzf":    "/github.com/junegunn/fzf",
 		" github.com/junegunn/fzf/ ": "/github.com/junegunn/fzf",
-		"https://github.com/junegunn/fzf/blob/master/main.go?plain=1#L10-L12": "/github.com/junegunn/fzf/blob/master/main.go#L10-L12",
+		"https://github.com/junegunn/fzf/blob/master/main.go?plain=1#L10-L12": "/github.com/junegunn/fzf/main.go#L10-L12",
+		"github.com/junegunn/fzf/tree/master/src":                             "/github.com/junegunn/fzf/src/",
+		"github.com/junegunn/fzf/README.md":                                   "/github.com/junegunn/fzf/README.md",
+		"https://github.com/acct/r/blob/main/my%20file":                       "/github.com/acct/r/my%20file",
+		"git@github.com:junegunn/fzf@26ff936":                                 "/github.com/junegunn/fzf@26ff936/",
+		"git.example.com:8443/acct/r/README.md":                               "/git.example.com:8443/acct/r/README.md",
+		"git.example.com:8443":                                                "/git.example.com:8443",
+		"git@git.example.com:8443/r":                                          "/git.example.com/8443/r/",
+		"git.example.com:2048":                                                "/git.example.com:2048",
+		"git.example.com:2048game/r":                                          "/git.example.com/2048game/r/",
+		"github.com/acct/r/C%23/Is it%3F.cs#L3":                               "/github.com/acct/r/C%23/Is%20it%3F.cs#L3",
+		"github.com/acct/r/100%.md":                                           "/github.com/acct/r/100%25.md",
 		"git@github.com:junegunn/fzf.git":                                     "/github.com/junegunn/fzf/",
 		"ssh://git@codeberg.org/acct/r.git":                                   "/codeberg.org/acct/r/",
 		"git.suckless.org":                                                    "/git.suckless.org",
@@ -84,5 +95,16 @@ func TestWebPagesHoldTheNavigationBox(t *testing.T) {
 	s, _ := repoTree(t)
 	if body := get(s.handler(), "/").Body.String(); strings.Contains(body, `class="go"`) {
 		t.Errorf("a local page holds the navigation box:\n%s", body)
+	}
+}
+
+// The box takes back the path it shows, whatever characters a file's name
+// holds, so Enter on an unchanged box stays on the page.
+func TestWebBoxRoundTrip(t *testing.T) {
+	for _, p := range []string{"/h.org/r/a.md", "/h.org/r/C#/Is it?.cs", "/h.org/r/100%.md", "/h.org/r/a%23b", "/h.org:8443/a/r/x", "/h.org/r@26ff936/x"} {
+		u := &url.URL{Path: p}
+		if got := repoTarget(navPath(&http.Request{URL: u})); got != u.String() {
+			t.Errorf("%s: the box leads to %s, want %s", p, got, u)
+		}
 	}
 }

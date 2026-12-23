@@ -4,7 +4,7 @@ The server on your default address also listens on the address after it, 127.31.
 
 Home and the web never collide, since each has an address of its own.
 
-The index at `/` on the default address links the web address. Every page on the web address holds a box where other pages show their crumbs. It holds the page's path, eg `github.com/junegunn/fzf/README.md`: edit it, or type a repo, paste a forge's link to a file in one, or a git remote, eg `git@codeberg.org:owner/repo`, and Enter opens it. A host or an account lists its repos. A marked line in a pasted link goes along. Escape and the palette's `up` still lead one level up, and Shift+Tab in the search box enters the box. Escape in it returns to the search box. The web address's own `/` gives the box the keyboard. It names nothing in the cache, and it links back to the trees on the default address.
+The index at `/` on the default address links the web address. Every page on the web address holds a box where other pages show their crumbs. It holds the page's path, eg `github.com/junegunn/fzf/README.md`: edit it, or type a repo, paste a forge's link to a file in one, or a git remote, eg `git@codeberg.org:owner/repo`, and Enter opens it. A host or an account lists its repos. A marked line in a pasted link goes along. A `%`, `#` or `?` in a file's name shows as `%25`, `%23` or `%3F`. Escape and the palette's `up` still lead one level up, and Shift+Tab in the search box enters the box. Escape in it returns to the search box. The web address's own `/` gives the box the keyboard. It names nothing in the cache, and it links back to the trees on the default address.
 
 ## Ways in
 
