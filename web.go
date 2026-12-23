@@ -51,8 +51,10 @@ type web struct {
 	// do not set it.
 	checkouts *checkouts
 
-	// loadMu makes taking a repo from the disk one step, so two visits,
-	// or a visit and a clone, never serve one repo twice.
+	// loadMu makes taking a repo from the disk one step, and taking one out
+	// of the cache another, so two visits, or a visit and a clone, never
+	// serve one repo twice, and no visit loads one being deleted. It is
+	// taken before a repo's mu, and that before mu below.
 	loadMu sync.Mutex
 	mu     sync.Mutex
 	jobs   map[string]*webJob  // by URL path: what a visit set going
@@ -418,9 +420,10 @@ func unversioned(segs []string) []string {
 	return segs
 }
 
-// validHost accepts a host name or address, with a port.
+// validHost accepts a host name or address, with a port. A name that
+// starts with a dot is the cache's own, see dropPrefix.
 func validHost(h string) bool {
-	if h == "" || !strings.ContainsAny(h, ".:") || strings.HasPrefix(h, "_") {
+	if h == "" || !strings.ContainsAny(h, ".:") || h[0] == '_' || h[0] == '.' {
 		return false
 	}
 	for _, c := range h {

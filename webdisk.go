@@ -32,7 +32,7 @@ func (w *web) eachRepo(fn func(key, dir string)) {
 				return nil
 			}
 			name := d.Name()
-			if p != root && (strings.HasPrefix(name, ".wt-") || name == ".git" || name == ".git.tmp") {
+			if p != root && (strings.HasPrefix(name, ".wt-") || strings.HasPrefix(name, dropPrefix) || name == ".git" || name == ".git.tmp") {
 				return fs.SkipDir
 			}
 			if !exists(filepath.Join(p, ".git", "HEAD")) {
@@ -168,8 +168,19 @@ func (w *web) expireLoop() {
 
 // expire deletes each cached repo nobody has requested for maxUnread
 // before now. A repo in use, fetched here or locked by another server,
-// stays.
+// stays. What an earlier drop left behind goes first.
 func (w *web) expire(now time.Time) {
+	for _, root := range []string{w.root, w.private} {
+		if root == "" {
+			continue
+		}
+		entries, _ := os.ReadDir(root)
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), dropPrefix) {
+				os.RemoveAll(filepath.Join(root, e.Name()))
+			}
+		}
+	}
 	var old []string
 	w.eachRepo(func(key, dir string) {
 		if now.Sub(lastUsed(dir)) > maxUnread {
@@ -184,12 +195,6 @@ func (w *web) expire(now time.Time) {
 // expireRepo deletes the repo key unless it is in use or was requested
 // since the walk that found it.
 func (w *web) expireRepo(key string, now time.Time) {
-	w.mu.Lock()
-	busy := w.busy[key]
-	w.mu.Unlock()
-	if busy {
-		return
-	}
 	dir := w.dirOf(key)
 	unlock, err := flockDir(dir, syscall.LOCK_EX|syscall.LOCK_NB)
 	if errors.Is(err, syscall.EWOULDBLOCK) {
@@ -198,12 +203,19 @@ func (w *web) expireRepo(key string, now time.Time) {
 	if err == nil {
 		defer unlock()
 	}
-	used := lastUsed(dir)
-	if now.Sub(used) <= maxUnread {
+	var used time.Time
+	trash, gone := w.unlink(key, func() bool {
+		w.mu.Lock()
+		busy := w.busy[key]
+		w.mu.Unlock()
+		used = lastUsed(dir)
+		return !busy && now.Sub(used) > maxUnread
+	})
+	if !gone {
 		return
 	}
-	size := diskUse(dir)
-	w.remove(key)
+	size := diskUse(trash)
+	os.RemoveAll(trash)
 	last := "never"
 	if !used.IsZero() {
 		last = used.Format(time.DateTime)
@@ -231,27 +243,72 @@ func (w *web) drop(key string) bool {
 // remove stops serving the repo key and deletes it from the cache. The
 // caller holds its lock.
 func (w *web) remove(key string) {
+	trash, _ := w.unlink(key, func() bool { return true })
+	os.RemoveAll(trash)
+}
+
+// unlink stops serving the repo key and takes it out of its place in the
+// cache, unless still, asked while no visit can note itself and no repo
+// can load, says it stays. It returns the directory that holds the files,
+// for the caller to delete, and whether the repo went.
+func (w *web) unlink(key string, still func() bool) (trash string, gone bool) {
+	w.loadMu.Lock()
+	defer w.loadMu.Unlock()
 	w.mu.Lock()
 	r := w.repos[key]
 	w.mu.Unlock()
-	w.forget(r)
-	root := w.root
-	if dir := w.dirOf(key); inPrivate(dir) {
-		root = w.private
+	if r != nil {
+		r.mu.Lock()
 	}
-	w.removeDir(root, key)
+	if gone = still(); gone {
+		root := w.root
+		if inPrivate(w.dirOf(key)) {
+			root = w.private
+		}
+		trash = moveOut(root, key)
+	}
+	if r != nil {
+		r.mu.Unlock()
+	}
+	if gone {
+		w.forget(r)
+	}
+	return trash, gone
 }
+
+// dropPrefix starts the name of a directory at the cache's root that holds
+// a repo being deleted. No host's name starts with a dot.
+const dropPrefix = ".drop-"
 
 // removeDir deletes the directory of key in the cache at root, and the
 // parents it leaves empty.
 func (w *web) removeDir(root, key string) {
+	os.RemoveAll(moveOut(root, key))
+}
+
+// moveOut moves the directory of key out of the cache at root in one step,
+// so nothing serves a half-deleted repo, and removes the parents it leaves
+// empty. It returns the directory the files are in now, "" if none are.
+func moveOut(root, key string) string {
 	dir := filepath.Join(root, filepath.FromSlash(key))
-	os.RemoveAll(dir)
+	trash, err := os.MkdirTemp(root, dropPrefix)
+	if err == nil {
+		if err = os.Rename(dir, filepath.Join(trash, "repo")); err != nil {
+			os.Remove(trash)
+			trash = ""
+		}
+	}
+	// A full disk may refuse the new directory, and then the files go
+	// where they are.
+	if err != nil {
+		os.RemoveAll(dir)
+	}
 	for d := filepath.Dir(dir); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
 		if os.Remove(d) != nil {
 			break
 		}
 	}
+	return trash
 }
 
 // forget stops serving r and leaves the disk as it is.

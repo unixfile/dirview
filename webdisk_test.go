@@ -142,3 +142,91 @@ func TestWebExpiresUnreadRepos(t *testing.T) {
 		t.Error("a repo with no request on record stayed")
 	}
 }
+
+// A page opened while an unread repo is measured or deleted never comes
+// from a repo about to go: it is served and the repo stays, or the visit
+// starts a new read.
+func TestWebExpiryAndAVisitAtOnce(t *testing.T) {
+	f := newForge(t, nil)
+	f.repo(t, "acct/old", map[string]string{"README.md": "old\n"})
+	w := testWeb(t, defaultDisk)
+	page := "/" + f.host + "/acct/old/README.md"
+	read(t, w, page)
+	dir := filepath.Join(w.root, f.host, "acct", "old")
+	past := time.Now().Add(-maxUnread - time.Hour)
+	os.Chtimes(filepath.Join(dir, ".used"), past, past)
+	r := w.repos[f.host+"/acct/old"]
+	r.mu.Lock()
+	r.used = past
+	r.mu.Unlock()
+	measure, code := diskUse, 0
+	diskUse = func(d string) int64 {
+		if code == 0 {
+			code = webGet(w, page).Code
+		}
+		return measure(d)
+	}
+	w.expire(time.Now())
+	diskUse = measure
+	if code == http.StatusOK && !exists(dir) {
+		t.Error("the repo went after a visit was served from it")
+	}
+	if code != http.StatusOK && code != http.StatusAccepted {
+		t.Errorf("a visit during the drop: %d", code)
+	}
+	if rec := read(t, w, page); rec.Code != http.StatusOK {
+		t.Errorf("after the drop: %d\n%s", rec.Code, rec.Body)
+	}
+}
+
+// A repo leaves its place whole before its files go, so a drop that stops
+// midway leaves no partial copy to serve, and the next look for unread
+// repos clears what is left.
+func TestWebDropLeavesNoPartialRepo(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root deletes from a read-only directory")
+	}
+	f := newForge(t, nil)
+	f.repo(t, "acct/a", map[string]string{"README.md": "a\n", "sub/x.md": "x\n"})
+	w := testWeb(t, defaultDisk)
+	page := "/" + f.host + "/acct/a/README.md"
+	read(t, w, page)
+	key := f.host + "/acct/a"
+	dir := filepath.Join(w.root, filepath.FromSlash(key))
+	// A directory no file can leave stops the deletion midway.
+	wt := filepath.Base(w.repos[key].tree.dir)
+	os.Chmod(filepath.Join(dir, wt, "sub"), 0o500)
+	free := func() {
+		for _, d := range []string{dir, filepath.Join(w.root, ".drop-*", "repo")} {
+			left, _ := filepath.Glob(filepath.Join(d, wt, "sub"))
+			for _, p := range left {
+				os.Chmod(p, 0o700)
+			}
+		}
+	}
+	defer free()
+	if !w.drop(key) {
+		t.Fatal("the drop found the repo locked")
+	}
+	if exists(dir) {
+		t.Error("a partial repo stays in its place")
+	}
+	left, _ := filepath.Glob(filepath.Join(w.root, ".drop-*"))
+	if len(left) != 1 {
+		t.Fatalf("left over: %q, want one", left)
+	}
+	if rec := webGet(w, "/"+filepath.Base(left[0])+"/repo/README.md"); rec.Code != http.StatusNotFound {
+		t.Errorf("a URL names what is being deleted: %d\n%s", rec.Code, rec.Body)
+	}
+	if on := w.onDisk(); len(on) != 0 {
+		t.Errorf("a repo being deleted counts as cached: %+v", on)
+	}
+	if rec := read(t, w, page); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "a") {
+		t.Errorf("read again: %d\n%s", rec.Code, rec.Body)
+	}
+	free()
+	w.expire(time.Now())
+	if left, _ := filepath.Glob(filepath.Join(w.root, ".drop-*")); len(left) != 0 {
+		t.Errorf("still left over: %q", left)
+	}
+}

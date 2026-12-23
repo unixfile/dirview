@@ -42,7 +42,7 @@ The worktree's checkout fetches every file of that commit in one request. Older 
 
 `--disk=SIZE` sets the cache's limit, 16G by default. When a fetch takes it over, drvu deletes the repos read longest ago until it fits. A repo larger than the limit on its own goes too, and its page says so.
 
-A repo nobody has requested for 30 days goes too, whatever the cache's size. drvu looks for such repos when a server starts and once a day after. A repo being fetched stays, and so does one another server holds. The log names each repo deleted, its size and its last request.
+A repo nobody has requested for 30 days goes too, whatever the cache's size. drvu looks for such repos when a server starts and once a day after. A repo being fetched stays, and so does one another server holds. A repo leaves its place whole before its files go, so no page shows one half deleted. The log names each repo deleted, its size and its last request.
 
 Delete the directory any time; drvu fetches what it needs again.
 
