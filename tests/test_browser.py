@@ -199,6 +199,46 @@ def test_code_pages_colour_strings_and_comments(servers, page):
     assert got["names"] == ["f"], got
 
 
+# The colour menu of a code page sets how much of the code is coloured:
+# nothing, then strings, comments and definitions, then types and numbers
+# too, the default, then keywords, calls, constants and builtins too. The
+# choice holds across a reload, and the command list offers each entry.
+def test_the_colour_menu_sets_how_much_is_coloured(servers, page):
+    server = servers("public")
+    server.get("/forge.invalid/acct/cols/colour.go")
+    url = server.origin + "/forge.invalid/acct/cols/colour.go"
+    page.goto(url, wait_until="load")
+    coloured = """(() => {
+        const text = getComputedStyle(document.body).color;
+        return ["st", "co", "fu", "dt", "dv", "kw", "ca", "cn", "bu"]
+            .filter((c) => getComputedStyle(document.querySelector("code span." + c)).color !== text);
+    })()"""
+    bold = """getComputedStyle(document.querySelector("code span.kw")).fontWeight"""
+    line = """document.querySelector("details.colour > summary").innerText.trim()"""
+    few = ["st", "co", "fu"]
+    more = few + ["dt", "dv"]
+    want = {"none": [], "few": few, "more": more, "full": more + ["kw", "ca", "cn", "bu"]}
+    assert page.evaluate(coloured) == more
+    assert page.evaluate(line) == "colour more"
+    for name in ["none", "few", "full", "more"]:
+        page.click("details.colour > summary")
+        page.click(f"details.colour button[data-colour={name}]")
+        assert page.evaluate("""document.querySelector("details.colour").open""") is False
+        assert page.evaluate(coloured) == want[name], name
+        assert page.evaluate(line) == "colour " + name
+        assert (int(page.evaluate(bold)) >= 700) is (name != "none"), name
+        page.reload(wait_until="load")
+        assert page.evaluate(coloured) == want[name], name
+    page.click("input.search")
+    page.keyboard.type(":colour f")
+    assert [n for n, _ in palette(page)["rows"]][:2] == ["colour few", "colour full"], palette(page)
+    page.keyboard.press("Enter")
+    assert page.evaluate(coloured) == few
+    # A doc has no code page's colours to set.
+    page.goto(server.origin + "/forge.invalid/acct/cols/code.md", wait_until="load")
+    assert page.query_selector("details.colour") is None
+
+
 # The lines below a 404 read at a listing's size. Named after "Error text
 # reads at listing size".
 def test_error_text_reads_at_listing_size(servers, page):

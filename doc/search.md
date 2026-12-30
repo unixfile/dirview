@@ -37,7 +37,7 @@ On a touch screen the box takes the keyboard only when tapped, since it would ra
 
 ## Commands
 
-A colon as the box's first character lists the page's commands instead of searching. The list is the page's controls; the menus, links and buttons around the page are shortcuts to some of them. It holds a listing's views and sorts, eg `ls -lt`, a code page's views, a doc's raw and columns, the versions, then what every page has: up, index, the colour modes, leet or noob, copy, share, the bug button and the stop button. Each row names the command as the page does and says what it does.
+A colon as the box's first character lists the page's commands instead of searching. The list is the page's controls; the menus, links and buttons around the page are shortcuts to some of them. It holds a listing's views and sorts, eg `ls -lt`, a code page's views and colours, a doc's raw and columns, the versions, then what every page has: up, index, the colour modes, leet or noob, copy, share, the bug button and the stop button. Each row names the command as the page does and says what it does.
 
 What follows the colon filters the list: by the start of a name first, then anywhere in it, then by its letters in order, so `:-t` finds `ls -lt`, and last by what a command does. Up and Down move through the list, Enter runs the highlighted command and Escape returns to the page. A click runs a row too.
 

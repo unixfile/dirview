@@ -25,6 +25,7 @@ SEEDED = {
         "fits.go": "package cols\n" + "// a line\n" * 998 + "// " + "x" * 96 + "\n",
         "over.go": "package cols\n// " + "x" * 97 + "\n",
         "code.md": "# code\n\n```go\nfunc f() { return } // done\n```\n",
+        "colour.go": "package cols\n\n// f counts.\nfunc f() int {\n\tg(\"hi\")\n\tif true {\n\t\treturn len(\"x\") + 1\n\t}\n\treturn 2\n}\n",
         "str.go": "package cols\n\n// f says hi.\nfunc f() string { return fmt.Sprint(\"hi\") }\n",
         "tree.go": "package cols\n\nfunc outer() {\n\tif true {\n\t\tdeepName := 1\n\t\t_ = deepName\n\t}\n}\n\nfunc other() {\n\treturn\n}\n",
     },

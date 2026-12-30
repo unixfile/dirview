@@ -140,7 +140,7 @@ func TestFormatViews(t *testing.T) {
 			t.Errorf("/a.json?yaml lacks %s: %s", w, b)
 		}
 	}
-	if strings.Contains(b, `<span id="L4">`) || strings.Contains(b, "comments") {
+	if strings.Contains(b, `<span id="L4">`) || strings.Contains(b, "comments are dropped") {
 		t.Errorf("/a.json?yaml has a fourth line or speaks of comments: %s", b)
 	}
 	if b := body("/a.yaml?keyval"); !strings.Contains(b, "a.yaml as keyval, converted from YAML: comments are dropped") ||

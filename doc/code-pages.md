@@ -1,6 +1,6 @@
 # Code pages
 
-Code pages are highlighted by chroma, by the language the file name gives, in few colours: strings in one colour, a function's name where it is defined in another, types and numbers in one each, comments muted, keywords bold in the text colour, and the rest as text, calls included. A fenced block in a document is parsed the same way but shows in the text colour, since a document is read as prose; only bold keywords remain.
+Code pages are highlighted by chroma, by the language the file name gives, in few colours: strings in one colour, a function's name where it is defined in another, types and numbers in one each, comments muted, keywords bold in the text colour, and the rest as text, calls included. The `colour` menu above the search box, beside the colour mode, sets how much is coloured: `none` is text alone, `few` leaves types and numbers as text, `more` is the default, and `full` colours keywords, calls, constants and builtins too. The command list offers each, eg `:colour few`, and the browser keeps the choice per server address. A fenced block in a document is parsed the same way but shows in the text colour, since a document is read as prose; only bold keywords remain.
 
 ## Highlighting speed
 

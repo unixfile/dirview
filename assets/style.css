@@ -38,6 +38,7 @@
   --syn-function: light-dark(#8a4b08, #e0a060);
   --syn-type: light-dark(#2c7355, #85c7a3);
   --syn-number: light-dark(#7b4b9e, #c5a3de);
+  --syn-keyword: light-dark(#9c2c5c, #e08fb0);
 }
 /* green is a palette of its own, picked only in the menu: green text on
    near black, soft rather than bright, so a long read does not glare.
@@ -67,6 +68,7 @@
   --syn-function: #7fd4c4;
   --syn-type: #8fb8e0;
   --syn-number: #e0b878;
+  --syn-keyword: #dc9ab8;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -189,24 +191,32 @@ header form { display: inline; }
    on, a4 and screen, as links, since each saves a file.
    The more menu opens the same way and holds the tools a reader needs
    least, copy and share, so the line does not name them. */
-span.menus details:is(.theme, .pdf, .more) { position: relative; color: var(--muted);
+span.menus details:is(.theme, .colour, .pdf, .more) { position: relative; color: var(--muted);
   font-family: "Iosevka", "Iosevka web", monospace; font-size: max(0.625em, 11px); font-variant-ligatures: none; }
-span.menus details:is(.theme, .pdf, .more) > summary { cursor: pointer; white-space: nowrap; }
+span.menus details:is(.theme, .colour, .pdf, .more) > summary { cursor: pointer; white-space: nowrap; }
 span.menus details.theme > summary > span { display: none; }
 :root[data-theme="light"] summary > span[data-theme="light"], :root[data-theme="dark"] summary > span[data-theme="dark"],
   :root[data-theme="green"] summary > span[data-theme="green"], :root:not([data-theme]) summary > span[data-theme="system"] { display: inline; }
-span.menus details:is(.theme, .pdf, .more) > summary:hover, span.menus details:is(.theme, .pdf, .more)[open] > summary { color: var(--text); }
-span.menus details:is(.theme, .pdf, .more) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column; white-space: nowrap;
+span.menus details:is(.theme, .colour, .pdf, .more) > summary:hover, span.menus details:is(.theme, .colour, .pdf, .more)[open] > summary { color: var(--text); }
+span.menus details:is(.theme, .colour, .pdf, .more) > span { position: absolute; z-index: 4; top: calc(100% + 0.4em); right: 0; display: flex; flex-direction: column; white-space: nowrap;
   gap: 0.3em; padding: 0.4em; background: var(--page); border: 1px solid var(--text); }
-span.menus details:is(.theme, .more) button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
+span.menus details:is(.theme, .colour, .more) button { all: unset; cursor: pointer; padding: 0.15em 0.8em; color: var(--text); background: var(--page); }
 span.menus details.pdf a { padding: 0.15em 0.8em; color: var(--text); white-space: nowrap; }
 span.menus details.theme button[data-theme="light"] { color-scheme: light; }
 span.menus details.theme button[data-theme="system"] { color-scheme: light dark; }
 span.menus details.theme button[data-theme="dark"] { color-scheme: dark; }
-span.menus details:is(.theme, .more) button:focus-visible, span.menus details.pdf a:focus-visible, span.menus details:is(.theme, .pdf, .more) > summary:focus-visible,
+span.menus details:is(.theme, .colour, .more) button:focus-visible, span.menus details.pdf a:focus-visible, span.menus details:is(.theme, .colour, .pdf, .more) > summary:focus-visible,
   span.menus > a:focus-visible, span.menus button.columns:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 :root[data-theme="dark"] button[data-theme="dark"], :root[data-theme="light"] button[data-theme="light"],
   :root[data-theme="green"] button[data-theme="green"], :root:not([data-theme]) button[data-theme="system"] { box-shadow: inset 0 0 0 1px var(--text); }
+/* A code page's colour menu opens the same way. Its line says how much
+   of the code is coloured, which the root's data-colour names; more, the
+   default, is a root without one. */
+span.menus details.colour > summary > span { display: none; }
+:root[data-colour="none"] summary > span[data-colour="none"], :root[data-colour="few"] summary > span[data-colour="few"],
+  :root[data-colour="full"] summary > span[data-colour="full"], :root:not([data-colour]) summary > span[data-colour="more"] { display: inline; }
+:root[data-colour="none"] button[data-colour="none"], :root[data-colour="few"] button[data-colour="few"],
+  :root[data-colour="full"] button[data-colour="full"], :root:not([data-colour]) button[data-colour="more"] { box-shadow: inset 0 0 0 1px var(--text); }
 /* The header's tool links, raw, rss, checkout, origin and the forge's, look like the pdf
    and colour-mode menus' summaries: small, in the muted colour, text
    colour on hover. The header already sets mono without ligatures.
@@ -947,6 +957,15 @@ code span.ss { color: var(--syn-string); } /* SpecialString */
 code span.st { color: var(--syn-string); } /* String */
 code span.vs { color: var(--syn-string); } /* VerbatimString */
 code span.wa { color: var(--muted); } /* Warning */
+/* The rules above are the colour menu's more. none is text alone, few
+   leaves types and numbers as text, and full colours keywords, calls,
+   constants and builtins too. */
+:root[data-colour="none"] body.code code span[class] { color: inherit; font-weight: normal; }
+:root[data-colour="few"] body.code code span:is(.dt, .bn, .dv, .fl) { color: inherit; }
+:root[data-colour="full"] body.code code span:is(.kw, .cf) { color: var(--syn-keyword); }
+:root[data-colour="full"] body.code code span.ca { color: var(--syn-function); }
+:root[data-colour="full"] body.code code span.cn { color: var(--syn-number); }
+:root[data-colour="full"] body.code code span.bu { color: var(--syn-type); }
 /* Code in a document keeps the text colour: a document is read as prose,
    and colour in it draws the eye from the words. Bold stays. */
 body.doc code span[class] { color: inherit; }

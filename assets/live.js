@@ -16,6 +16,17 @@
 	try {
 		theme(localStorage.getItem(themeKey));
 	} catch {}
+	// How much of a code page is coloured is kept the same way, on the
+	// root as data-colour. more, the default, sets nothing.
+	const colourKey = "colour";
+	const colours = ["none", "few", "full"];
+	const colour = (c) => {
+		if (colours.includes(c)) document.documentElement.dataset.colour = c;
+		else delete document.documentElement.dataset.colour;
+	};
+	try {
+		colour(localStorage.getItem(colourKey));
+	} catch {}
 	// Column view is kept the same way, on the root as the class columns,
 	// so a doc opens in the view the reader left it in. Only a doc takes
 	// it; the stylesheet does the layout and the section on column view
@@ -135,15 +146,27 @@
 	// Another tab of this server follows the choice.
 	addEventListener("storage", (e) => {
 		if (e.key === themeKey) theme(e.newValue);
+		if (e.key === colourKey) colour(e.newValue);
 		if (e.key === colsKey) setColumns(e.newValue === "on");
 		if (e.key === modeKey) setLeet(e.newValue === "leet");
 	});
 	document.addEventListener("click", (e) => {
 		// A click outside an open menu of the header closes it, and so
 		// does a page chosen in the pdf menu.
-		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .pdf, .more)[open]"))
-			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .pdf, .more)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
+		for (const menu of document.querySelectorAll("span.menus details:is(.theme, .colour, .pdf, .more)[open]"))
+			if (!(e.target.closest && e.target.closest("span.menus details:is(.theme, .colour, .pdf, .more)") === menu) || e.target.closest("details.pdf a")) menu.open = false;
 		if (e.target.closest && e.target.closest("button.switch")) return toggleMode();
+		const k = e.target.closest && e.target.closest("details.colour button");
+		if (k) {
+			const c = k.dataset.colour;
+			colour(c);
+			k.closest("details.colour").open = false;
+			try {
+				if (colours.includes(c)) localStorage.setItem(colourKey, c);
+				else localStorage.removeItem(colourKey);
+			} catch {}
+			return;
+		}
 		const b = e.target.closest && e.target.closest("details.theme button");
 		if (!b) return;
 		// The menu closes on a choice, and its line names the new mode.
@@ -1194,6 +1217,7 @@
 		const crumbs = [...document.querySelectorAll("header nav a")];
 		if (crumbs.length) add("up", "to " + text(crumbs[crumbs.length - 1]), crumbs[crumbs.length - 1]);
 		if (crumbs.length && crumbs[0].getAttribute("href") === "/") add("index", "the served trees", crumbs[0]);
+		for (const b of document.querySelectorAll("details.colour button")) add("colour " + b.dataset.colour, b.title, b);
 		for (const b of document.querySelectorAll("details.theme button")) add(b.dataset.theme, b.title, b);
 		for (const a of document.querySelectorAll("details.pdf a")) add("pdf " + text(a), "save this page as PDF, " + a.title, a);
 		if (leet()) own("noob", "show the page's frame again", toggleMode);
@@ -1397,7 +1421,7 @@
 				break;
 			}
 			case "Escape":
-				if (document.querySelector("span.menus details:is(.theme, .pdf, .more)[open]")) document.querySelector("span.menus details:is(.theme, .pdf, .more)[open]").open = false;
+				if (document.querySelector("span.menus details:is(.theme, .colour, .pdf, .more)[open]")) document.querySelector("span.menus details:is(.theme, .colour, .pdf, .more)[open]").open = false;
 				else if (palOn()) clearSearch();
 				else if (openMenu()) openMenu().open = false;
 				else if (b && !inBox && document.activeElement !== document.body) b.focus({ preventScroll: true });
