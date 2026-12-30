@@ -35,87 +35,51 @@
 	try {
 		document.documentElement.classList.toggle("columns", localStorage.getItem(colsKey) === "on");
 	} catch {}
-	// A code page's column is as wide as its longest line and a line's
-	// number, at least 104 cells, data-cells from the server, a cell half
-	// the code's type. In column view a page wider than 104 cells keeps
-	// the type a page of 104 cells takes there, never smaller, so a long
-	// line costs columns, not type. In a window too narrow for two columns
-	// at that type it keeps one column as without the view, so it has the
-	// class cols only while two fit: one column of it would be the page
-	// itself at a smaller type. At the page's own type, the class own-type, it keeps
-	// that type and has the class cols while one column fits the window.
-	// A page of 104 cells keeps the view in any window, one column wide
-	// where two do not fit, since its type need not shrink.
-	// sizeCode sets both and reports whether the class changed.
-	const wideCode = () => !!document.body && Number(document.body.dataset.cells) > 104;
-	const sizeCode = () => {
-		const b = document.body;
-		if (!wideCode()) return false;
-		const was = b.classList.contains("cols");
-		b.classList.add("cols");
-		let fits = true;
-		const m = b.querySelector(":scope > main");
-		if (m && document.documentElement.classList.contains("columns")) {
-			const cells = Number(b.dataset.cells), em = parseFloat(getComputedStyle(b).fontSize);
-			for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
-			const cw = parseFloat(getComputedStyle(m).columnWidth);
-			if (b.classList.contains("own-type")) fits = cw <= b.clientWidth - 4 * em;
-			// A file whose code shows whole in the columns the window
-			// holds keeps the view.
-			else if (cw > b.clientWidth - 4 * em || m.scrollWidth > m.clientWidth + 1) {
-				// Two columns and three gaps of 2em, between them and at
-				// each side, as fit counts them, less a pixel for rounding.
-				const px = (2 * cw) / cells, most = (b.clientWidth - 6 * em - 1) / cells;
-				fits = most >= px;
-			}
-		}
-		b.classList.toggle("cols", fits);
-		return was !== fits;
-	};
+	// takesCols says the page is one column view can lay out, which the
+	// server marks with the columns button. Such a page has the class cols
+	// only while two of its columns fit the window side by side. Where one
+	// fits, column view would be the page itself scrolled sideways, so it
+	// reads and scrolls down as without the view. A listing always keeps
+	// the class, since its columns are as narrow as its names.
 	// In column view a page keeps its own type, the class own-type, unless
 	// the view's smaller type gains it a column it fills: a page that
-	// fills only one column at the view's type keeps its own. This holds
-	// a page that shows whole in one column at its own type too, since at
-	// a smaller type it fills no more. Any other takes the view's type, so
-	// more columns fit. It is measured at the view's type with the
-	// masthead in main, as the first column holds it, the text let go and
-	// a strip one column wide; every caller holds the text again after.
-	// sizeType sets the class, then sizes the code, and reports whether
-	// the class cols changed.
+	// fills only one column at the view's type keeps its own. Any other
+	// takes the view's type, so more columns fit. It is measured at the
+	// view's type with the masthead in main, as the first column holds it,
+	// the text let go and a strip one column wide; every caller holds the
+	// text again after. A code page's column is as wide as its longest
+	// line and a line's number, and its type never shrinks to fit one.
+	// sizeType sets both classes and reports whether cols changed.
+	const takesCols = () => !!document.querySelector("span.menus button.columns");
 	const sizeType = () => {
 		const b = document.body;
-		if (!b) return false;
+		if (!b || b.classList.contains("dir") || !takesCols()) return false;
 		const was = b.classList.contains("cols");
-		let own = false, mounted = false;
 		b.classList.remove("own-type");
-		if (document.documentElement.classList.contains("columns") && !b.classList.contains("dir")) {
-			if (wideCode()) b.classList.add("cols");
-			const m = b.classList.contains("cols") && b.querySelector(":scope > main");
-			if (m) {
-				mounted = true;
-				unholdText();
-				mount();
-				sizeCode();
-			}
-			if (m && b.classList.contains("cols")) {
-				for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
-				b.style.setProperty("--strip", "calc(var(--measure) + 1px)");
-				const em = parseFloat(getComputedStyle(b).fontSize), cw = parseFloat(getComputedStyle(m).columnWidth);
-				own = cw <= b.clientWidth - 4 * em && m.scrollWidth <= m.clientWidth + 1;
-				b.style.removeProperty("--strip");
-			}
+		b.classList.add("cols");
+		const m = b.querySelector(":scope > main");
+		if (m && document.documentElement.classList.contains("columns")) {
+			unholdText();
+			mount();
+			for (const v of ["--strip", "--colgap"]) b.style.removeProperty(v);
+			b.style.setProperty("--strip", "calc(var(--measure) + 1px)");
+			const size = () => [parseFloat(getComputedStyle(b).fontSize), parseFloat(getComputedStyle(m).columnWidth)];
+			let [em, cw] = size();
+			b.classList.toggle("own-type", cw <= b.clientWidth - 4 * em && m.scrollWidth <= m.clientWidth + 1);
+			b.style.removeProperty("--strip");
+			// Two columns and three gaps of 2em, between them and at each
+			// side, as fit counts them, and a pixel for rounding.
+			[em, cw] = size();
+			b.classList.toggle("cols", 2 * cw + 6 * em + 1 <= b.clientWidth);
+			mount();
 		}
-		b.classList.toggle("own-type", own);
-		// Measured, the code is sized at the view's type already.
-		if (own || !mounted) sizeCode();
-		if (mounted) mount();
 		return was !== b.classList.contains("cols");
 	};
 	document.addEventListener("DOMContentLoaded", sizeType);
 	addEventListener("resize", () => {
-		if (!wideCode() && !document.documentElement.classList.contains("columns")) return;
-		const at = place();
-		if (sizeType()) setColumns(document.documentElement.classList.contains("columns"), at);
+		if (!document.documentElement.classList.contains("columns")) return;
+		const at = columnar() ? kept : place();
+		if (sizeType()) setColumns(true, at);
 	});
 	// Leet mode shows only the content and the box; noob, the default,
 	// shows the rest. It is kept the same way, on the root as the class
@@ -1211,7 +1175,7 @@
 		}
 		for (const a of document.querySelectorAll("span.menus > a")) add(text(a), viewWhat[text(a)] || text(a), a);
 		const cols = document.querySelector("span.menus button.columns");
-		if (cols) add("columns", columnar() ? "back to one column" : "read in columns that scroll sideways", cols);
+		if (cols) add("columns", document.documentElement.classList.contains("columns") ? "back to one column" : "read in columns that scroll sideways", cols);
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
 		const crumbs = [...document.querySelectorAll("header nav a")];
@@ -1597,9 +1561,8 @@
 	// its column into view. The reader's place survives a toggle, a resize,
 	// the fonts arriving and a live update: the first block that starts in
 	// view keeps its place among the columns shown.
-	// The pages that take column view have the class cols: a doc, a
-	// listing, and a flat code page while two of its columns fit at the
-	// code's smallest type.
+	// A page in column view has the class cols: a listing, and any other
+	// page that takes the view while two of its columns fit, see sizeType.
 	const strip = () => document.querySelector("body.cols > main");
 	// While a search's results stand in for main out of column view, main
 	// is hidden, so the view is not columnar then.
@@ -1616,7 +1579,7 @@
 	// the page and not the columns.
 	let masthead = [];
 	let printing = false;
-	// A code page that lost the class cols in a resize finds main by the
+	// A page that lost the class cols in a resize finds main by the
 	// header it still holds.
 	const mount = () => {
 		const m = strip() || document.querySelector("body > main:has(> header)");
@@ -1694,11 +1657,13 @@
 	// code page may have many thousands of lines, all in order.
 	const units = (m) =>
 		document.body.classList.contains("dir") ? [...m.querySelectorAll("ul.listing > li")] : document.body.classList.contains("code") ? [...m.querySelectorAll("pre code > span")] : null;
+	const blocksOf = (m) =>
+		(units(m) || [...m.children]).filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.cut-tail, div.keep-gap, p.unfound, div.found") && el.getClientRects().length);
 	const place = () => {
-		const m = strip();
+		const m = strip() || (takesCols() && document.querySelector("body > main"));
 		if (!m) return null;
 		const many = units(m);
-		const blocks = (many || [...m.children]).filter((el) => !el.hidden && !masthead.includes(el) && !el.matches("p.cut-tail, div.keep-gap") && el.getClientRects().length);
+		const blocks = blocksOf(m);
 		if (!columnar()) {
 			const row = document.querySelector("div.search");
 			const top = row ? row.getBoundingClientRect().bottom : 0;
@@ -1728,14 +1693,43 @@
 	};
 	// kept is the place to keep when the layout changes under the reader.
 	let kept = null;
+	// The browser restores the window's scroll when the reader comes back
+	// to a page, but not a strip's, so each entry of the tab's history
+	// keeps its place: the block's number and the columns before it.
+	// back is the place of the entry the reader came back to, or null.
+	const savePlace = () => {
+		if (!columnar() || searching()) return;
+		const i = kept ? blocksOf(strip()).indexOf(kept.el) : -1;
+		if (i < 0) return;
+		try {
+			history.replaceState({ ...history.state, strip: [i, kept.into] }, "");
+		} catch {}
+	};
+	const savedPlace = (state) => (state && Array.isArray(state.strip) ? state.strip : null);
+	let back = savedPlace(history.state);
+	const goBack = () => {
+		if (!back || !columnar()) return false;
+		const el = blocksOf(strip())[back[0]];
+		if (!el) return false;
+		restore({ el, into: back[1] });
+		kept = place();
+		return true;
+	};
 	document.addEventListener("scrollend", (e) => {
 		if (e.target !== strip()) return;
 		aim = null;
+		// A resize moves the strip itself; the place from before it holds.
+		if (resting) return;
 		kept = place();
+		savePlace();
 	}, true);
+	// A move through the history within the page fires popstate with the
+	// entry's state, then hashchange, which puts the place back; a new
+	// fragment's entry has no state yet.
+	addEventListener("popstate", (e) => (back = savedPlace(e.state)));
 	const setPressed = () => {
 		const b = document.querySelector("span.menus button.columns");
-		if (b) b.setAttribute("aria-pressed", columnar() ? "true" : "false");
+		if (b) b.setAttribute("aria-pressed", document.documentElement.classList.contains("columns") ? "true" : "false");
 	};
 	// setColumns turns column view on or off and keeps the reader's place.
 	// at is the place to keep, taken before a resize changed the layout.
@@ -1759,7 +1753,11 @@
 		const b = e.target.closest && e.target.closest("span.menus button.columns");
 		if (!b) return;
 		const on = !document.documentElement.classList.contains("columns");
+		// Where one column fits, the page is the same in both views, so it
+		// stays where it is.
+		const flat = !columnar(), y = scrollY;
 		setColumns(on);
+		if (flat && !columnar()) scrollTo(scrollX, y);
 		try {
 			if (on) localStorage.setItem(colsKey, "on");
 			else localStorage.removeItem(colsKey);
@@ -2027,6 +2025,7 @@
 	}, { passive: false });
 	// A fragment, on load or later, puts its target's column first.
 	const toFragment = () => {
+		if (goBack()) return;
 		if (!columnar() || !location.hash || location.hash.startsWith("#:~:")) return;
 		let el = null;
 		try {
@@ -2081,6 +2080,7 @@
 		mount();
 		measureBars();
 		holdText();
+		goBack();
 		// A highlight restored on load was brought into view before the
 		// columns had their width; bring it again.
 		if (sel && inColumns(sel)) bring(sel, false, false);

@@ -987,19 +987,41 @@ def test_a_code_page_that_fits_reads_in_columns(servers, wide):
     assert got["on"] and got["shown"] == 2 and got["more"] and not got["pageScrolls"], got
     assert wide.evaluate("""!!document.querySelector("main > header")""")
     # A line's number hangs left of its column, and its padding brings
-    # the text back to the column's edge. At 1100 px the hang is wider
+    # the text back to the column's edge. At 1280 px the hang is wider
     # than half the gap, so a line counted by its box lands a column off.
-    for width in (1920, 1100):
+    for width in (1920, 1280):
         wide.set_viewport_size({"width": width, "height": 1200})
+        # From another page, so the address loads and the view is not
+        # merely resized.
+        wide.goto("about:blank")
         wide.goto(url + "long.go#L400", wait_until="load")
         wide.wait_for_timeout(300)
         col = wide.evaluate("""(() => {
             const m = document.querySelector("main"), l = document.getElementById("L400");
             const step = parseFloat(getComputedStyle(m).columnWidth) + parseFloat(getComputedStyle(m).columnGap);
             const text = l.getBoundingClientRect().left + parseFloat(getComputedStyle(l).paddingLeft);
-            return [Math.floor((text - m.getBoundingClientRect().left + 1) / step), m.scrollLeft];
+            return [Math.floor((text - m.getBoundingClientRect().left + 1) / step), m.scrollLeft,
+                parseFloat(getComputedStyle(l).paddingLeft) > parseFloat(getComputedStyle(m).columnGap) / 2];
         })()""")
         assert col[0] == 0 and col[1] > 0, (width, col)
+        assert col[2] or width != 1280, col
+    # A resize keeps the line first in view in the first column, though
+    # the columns then hold more lines.
+    column = """((id) => {
+        const m = document.querySelector("main"), step = parseFloat(getComputedStyle(m).columnWidth) + parseFloat(getComputedStyle(m).columnGap);
+        const of = (l) => Math.floor((l.getBoundingClientRect().left + parseFloat(getComputedStyle(l).paddingLeft) - m.getBoundingClientRect().left + 1) / step);
+        const l = id ? document.getElementById(id) : [...m.querySelectorAll("pre code > span")].find((l) => of(l) >= 0);
+        return [l.id, of(l)];
+    })"""
+    wide.set_viewport_size({"width": 1920, "height": 1200})
+    wide.goto("about:blank")
+    wide.goto(url + "long.go#L400", wait_until="load")
+    wide.wait_for_timeout(300)
+    line, at = wide.evaluate(column, "")
+    assert at == 0, (line, at)
+    wide.set_viewport_size({"width": 1280, "height": 1200})
+    wide.wait_for_timeout(500)
+    assert wide.evaluate(column, line) == [line, 0]
 
 
 # A tree page reads in columns too, as bug report 12 asked: the columns
@@ -1223,6 +1245,88 @@ def test_a_jump_puts_its_column_first(servers, wide):
     wide.evaluate("""location.hash = "section-4" """)
     wide.wait_for_timeout(300)
     assert abs(wide.evaluate(at, "section-4")) <= ROUNDING
+
+
+# Going back to a page read in columns puts the reader's place back, from
+# another page and from a jump within the page, and so does a reload. The
+# browser itself keeps only the window's scroll, as bug report 38 found.
+def test_back_returns_to_the_place_in_columns(servers, wide):
+    url = long_doc(servers("default"), "cols-back")
+    wide.goto(url + "README.md", wait_until="load")
+    wide.click("span.menus button.columns")
+    col = lambda: round(wide.evaluate(COLUMNS)["col"], 2)
+    wide.click("input.search")
+    wide.keyboard.press("Space")
+    wide.wait_for_timeout(300)
+    at = col()
+    assert at >= 2, at
+    wide.goto(url + "main.go", wait_until="load")
+    wide.go_back(wait_until="load")
+    wide.wait_for_timeout(300)
+    assert col() == at
+    wide.reload(wait_until="load")
+    wide.wait_for_timeout(300)
+    assert col() == at
+    wide.evaluate("""location.hash = "section-9" """)
+    wide.wait_for_timeout(300)
+    there = col()
+    assert there > at, (there, at)
+    wide.go_back()
+    wide.wait_for_timeout(300)
+    assert col() == at
+    wide.go_forward()
+    wide.wait_for_timeout(300)
+    assert col() == there
+    # A fresh visit starts at the first column.
+    wide.goto(url + "README.md", wait_until="load")
+    wide.wait_for_timeout(300)
+    assert col() == 0
+
+
+# Where one column alone fits the window, column view is the page itself:
+# it scrolls down at the page's own type, and the button still says the
+# view is on. Bug report 39 found a doc that filled one column at the
+# view's type kept its own, too wide for two columns, and scrolled
+# sideways one column at a time.
+def test_one_column_scrolls_as_without_the_view(servers, wide):
+    url = long_doc(servers("default"), "cols-one")
+    state = """(() => {
+        const m = document.querySelector("main"), b = document.body;
+        return { sideways: m.scrollWidth > m.clientWidth + 1, down: document.scrollingElement.scrollHeight > innerHeight,
+            size: getComputedStyle(b).fontSize, head: !!document.querySelector("main > header"), h: Math.round(m.getBoundingClientRect().height) };
+    })()"""
+    pressed = """document.querySelector("span.menus button.columns").ariaPressed"""
+    # 1920 by 2443 is the report's window; six paragraphs of the doc
+    # fill less than one column of it at the view's type. A narrow window fits one
+    # column whatever the type.
+    tree = servers("default").home / "tree" / "cols-one"
+    short = (tree / "README.md").read_text().split("## Section 3")[0].rsplit("\n\n", 3)[0] + "\n"
+    (tree / "two.md").write_text(short)
+    for name, width, height in (("two.md", 1920, 2443), ("README.md", 900, 1000)):
+        wide.set_viewport_size({"width": width, "height": height})
+        wide.goto(url + name, wait_until="load")
+        plain = wide.evaluate(state)
+        assert plain["down"], (name, plain)
+        wide.click("span.menus button.columns")
+        assert wide.evaluate(pressed) == "true"
+        assert wide.evaluate(state) == plain, name
+        wide.reload(wait_until="load")
+        assert wide.evaluate(state) == plain, name
+        wide.click("span.menus button.columns")
+        assert wide.evaluate(pressed) == "false"
+    # A window that gains room for two columns takes the view, and one
+    # that loses it goes back to the page, at the reader's place.
+    wide.click("span.menus button.columns")
+    wide.evaluate("""document.getElementById("section-6").scrollIntoView()""")
+    wide.set_viewport_size({"width": 1920, "height": 1000})
+    wide.wait_for_timeout(400)
+    got = wide.evaluate(COLUMNS)
+    assert got["shown"] == 2 and got["col"] > 1 and not got["pageScrolls"], got
+    wide.set_viewport_size({"width": 900, "height": 1000})
+    wide.wait_for_timeout(400)
+    got = wide.evaluate(state)
+    assert got["down"] and not got["sideways"] and not got["head"], got
+    assert wide.evaluate("scrollY") > 1000
 
 
 # Turning column view on or off keeps the reader's place. Off, the block

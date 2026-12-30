@@ -695,10 +695,10 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    A code page's columns are its own: each is as wide as the file's
    longest line and its number, so none wraps, and never narrower than
    104 cells, which the head needs. Its type is the page's
-   code size at half the page's scaling, whatever its width. In a window
-   too narrow for two columns at that type the script takes the class
-   cols away, and the
-   page keeps one column as without the view. Its view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
+   code size at half the page's scaling, whatever its width. Where the
+   window has no room for two columns of a doc or a code page, the script
+   takes the class cols away, and the page reads as without the view. A
+   code page's view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
    A listing's columns are as wide as its longest entry, as ls sets them,
    and its type is that of a doc's columns. Its head, in the page's type, heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
