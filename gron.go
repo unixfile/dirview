@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v3"
 )
 
 // isJSON says whether a code page offers the gron view.
@@ -19,7 +19,7 @@ func isJSON(name string) bool {
 }
 
 // gronLexer colours the gron view: its lines are JavaScript.
-var gronLexer = lexers.Get("javascript")
+func gronLexer() chroma.Lexer { return codeLexer("a.js") }
 
 // gron writes each node of a JSON document on its own line as a JS
 // assignment, json.a.b[0] = "x";, so the page reads and searches by path.

@@ -11,9 +11,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/unixfile/hueview"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -277,14 +276,14 @@ func renderFence(w util.BufWriter, src []byte, node ast.Node, entering bool) (as
 
 // codeLexer picks the lexer for a code page by file name, which covers
 // Makefile and Dockerfile as well as extensions, and falls back to plain
-// text. lexers.Match tries every glob of every lexer, about 3 ms, so the
+// text. Match tries every glob of every lexer, about 3 ms, so the
 // answer is kept per base name.
 func codeLexer(name string) chroma.Lexer {
 	base := path.Base(name)
 	if l, ok := lexerByName.Load(base); ok {
 		return l.(chroma.Lexer)
 	}
-	l := lexers.Match(base)
+	l := lexerSet.Match(base)
 	if l == nil {
 		l = lexers.Fallback
 	}
@@ -294,8 +293,8 @@ func codeLexer(name string) chroma.Lexer {
 
 var lexerByName sync.Map
 
-// fenceLexer is chroma's lexer for a fenced block's language, or nil.
-// For a name it does not know, lexers.Get tries the name as a file name
+// fenceLexer is the lexer for a fenced block's language, or nil.
+// For a name it does not know, Get tries the name as a file name
 // against every glob of every lexer, about 10 ms, so a doc of many blocks
 // in such a language, eg a MyST notebook's {code-cell}, took hundreds of
 // ms. The answer is kept per name, nil included; the names come from
@@ -307,7 +306,7 @@ func fenceLexer(lang string) chroma.Lexer {
 	if ok {
 		return l
 	}
-	l = lexers.Get(lang)
+	l = lexerSet.Get(lang)
 	fenceMu.Lock()
 	if len(fenceLexers) >= 1000 {
 		clear(fenceLexers)
@@ -322,12 +321,11 @@ var (
 	fenceLexers = map[string]chroma.Lexer{}
 )
 
-// tokenise lexes code with hueview, which has fast lexers of its own for
-// about 20 languages and goes to chroma for the rest.
+// tokenise lexes code, see lexers.go.
 //
 // A line longer than maxLexLine bytes comes out as plain text, and the
-// lexer starts again on the line after it. Every lexer here, chroma's and
-// hueview's alike, can take time in the square of a line's length on
+// lexer starts again on the line after it. Every lexer, chroma's and
+// reglex's alike, can take time in the square of a line's length on
 // some input, eg 16 KB of { in a Makefile takes seconds, and the 1 MB a
 // code page allows would take hours. No line a person writes is that long.
 func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
@@ -342,7 +340,7 @@ func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
 		}
 		if e-i > maxLexLine {
 			if start < i {
-				toks = append(toks, hueview.Tokens(lexer, code[start:i])...)
+				toks = append(toks, lexTokens(lexer, code[start:i])...)
 			}
 			toks = append(toks, chroma.Token{Type: chroma.Text, Value: code[i:e]})
 			start = e
@@ -350,10 +348,10 @@ func tokenise(lexer chroma.Lexer, code string) []chroma.Token {
 		i = e
 	}
 	if start == 0 {
-		return hueview.Tokens(lexer, code)
+		return lexTokens(lexer, code)
 	}
 	if start < len(code) {
-		toks = append(toks, hueview.Tokens(lexer, code[start:])...)
+		toks = append(toks, lexTokens(lexer, code[start:])...)
 	}
 	return toks
 }
@@ -471,7 +469,7 @@ func writeFlat(b *strings.Builder, tokens []chroma.Token, numbered bool, lang st
 }
 
 // writeFlatCode lexes code as tokenise does and writes it as writeFlat
-// writes the tokens. hueview's spans go to the page as they are, so
+// writes the tokens. reglex's spans go to the page as they are, so
 // no tokens are made: their strings were most of what the garbage
 // collector scanned on a code page.
 func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered bool, lang string) {
@@ -501,18 +499,18 @@ func writeFlatCode(b *strings.Builder, lexer chroma.Lexer, code string, numbered
 	f.end()
 }
 
-// lex writes code as hueview.Tokens lexes it.
+// lex writes code as lexTokens lexes it.
 func (f *flatWriter) lex(lexer chroma.Lexer, code string) {
-	src, spans, ok := hueview.Spans(lexer, code)
+	src, spans, ok := lexSpans(lexer, code)
 	if !ok {
-		for _, tok := range hueview.Tokens(lexer, code) {
+		for _, tok := range lexTokens(lexer, code) {
 			f.token(f.defs.class(pandocClass(tok.Type), tok.Value), tok.Value)
 		}
 		return
 	}
 	for _, sp := range spans {
 		v := src[sp.Start:sp.End]
-		f.token(f.defs.class(pandocClass(sp.Type), v), v)
+		f.token(f.defs.class(pandocClass(chroma.TokenType(sp.Type)), v), v)
 	}
 }
 

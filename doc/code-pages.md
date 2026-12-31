@@ -1,37 +1,18 @@
 # Code pages
 
-Code pages are highlighted by chroma, by the language the file name gives, in few colours: strings in one colour, a function's name where it is defined in another, types and numbers in one each, comments muted, keywords bold in the text colour, and the rest as text, calls included. The `colour` menu above the search box, beside the colour mode, sets how much is coloured: `none` is text alone, `few` leaves types and numbers as text, `more` is the default, and `full` colours keywords, calls, constants and builtins too. The command list offers each, eg `:colour few`, and the browser keeps the choice per server address. A fenced block in a document is parsed the same way but shows in the text colour, since a document is read as prose; only bold keywords remain.
+Code pages are highlighted by the language the file name gives, in few colours: strings in one colour, a function's name where it is defined in another, types and numbers in one each, comments muted, keywords bold in the text colour, and the rest as text, calls included. The `colour` menu above the search box, beside the colour mode, sets how much is coloured: `none` is text alone, `few` leaves types and numbers as text, `more` is the default, and `full` colours keywords, calls, constants and builtins too. The command list offers each, eg `:colour few`, and the browser keeps the choice per server address. A fenced block in a document is parsed the same way but shows in the text colour, since a document is read as prose; only bold keywords remain.
 
 ## Highlighting speed
 
-[hueview](https://github.com/unixfile/hueview), a highlighter split out of drvu, lexes 23 languages in chroma's place. Its lexers follow chroma's rules and give every byte the class chroma gives it. Go goes through the standard library's scanner, about 150 times faster than chroma, with the same colours. A Go page of 1,400 lines takes 2 ms.
+[reglex](https://github.com/unixfile/reglex), drvu's sister project, lexes the code. It turns the rules of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go, into compiled lexers that give chroma's tokens at a small part of the time; its [README](https://github.com/unixfile/reglex#readme) has the figures. `make bench BENCH=CodePage` times whole code pages here.
 
-The other 22 are Python, JavaScript, TypeScript, shell, C, C++, JSON, Rust, Java, CSS, YAML, Ruby, PHP, C#, Kotlin, Nix, Lua, HTML, SQL, TOML, Dockerfile and Makefile. chroma took 180 ms to lex argparse.py, 2,633 lines, and they take under 2 ms. A whole page of it renders in about 2 ms, and jquery.js, 10,907 lines, in about 10 ms instead of 400. curses.h, 2,115 lines, renders in 2 ms, and a JSON lock file of 50,000 lines takes 16 ms instead of 440.
+`drvu` links [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous), which has 320 languages as machine code for Linux on amd64. That is most of the program's size. On other systems the lexers are chroma's own, with the same colours but slower.
 
-Lexing time in µs a line:
+`drvu-public` lexes files that strangers write, so it takes [reglex-go](https://github.com/unixfile/reglex-go) instead, which is Go code with Go's memory checks. It has the languages most pages are in: Go, Python, JavaScript, TypeScript, shell, C, C++, C#, JSON, Rust, Java, Kotlin, CSS, HTML, XML, YAML, TOML, Ruby, PHP, Nix, Lua, SQL, Dockerfile, Makefile and Markdown. The rest go through chroma.
 
-| Language | hueview | chroma |
-|---|---|---|
-| C | 0.9 | 37 |
-| TypeScript | 0.9 | 21 |
-| JSON | 0.3 | 9 |
-| Rust | 0.7 | 58 |
-| Java | 1.6 | 48 |
-| CSS | 1.2 | 66 |
-| YAML | 0.6 | 23 |
-| Ruby | 0.6 | 38 |
-| PHP | 0.5 | 18 |
-| C# | 0.6 | 17 |
-| Kotlin | 1.2 | 31 |
-| Nix | 2.5 | 45 |
-| TOML | 0.2 | 5 |
-| Make | 1.6 | 42 |
-| Lua | 0.5 | 19 |
-| HTML | 0.1 | 2 |
+A byte order mark at the start of a file is plain text, and the file lexes as if it started after the mark. Where a lexer gives up on a file, the rest of it shows as plain text.
 
-Other languages go through chroma, at 10 to 100 µs a line.
-
-A line over 10,000 bytes shows as plain text, and lexing starts again on the line after it. Every lexer, chroma's and hueview's, can take time in the square of a line's length on some input: 16 KB of `{` in a Makefile took chroma 18 s, and the 1 MB a code page allows would take hours. No line written by hand is that long; a minified bundle's may be, and it shows without colour.
+A line over 10,000 bytes shows as plain text, and lexing starts again on the line after it. Every lexer, chroma's and reglex's, can take time in the square of a line's length on some input: 16 KB of `{` in a Makefile took chroma 18 s, and the 1 MB a code page allows would take hours. No line written by hand is that long; a minified bundle's may be, and it shows without colour.
 
 The server keeps each coloured page by its content's hash, within 16 MB, so a later view takes a few milliseconds.
 

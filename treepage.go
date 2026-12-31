@@ -224,7 +224,7 @@ func (t *tree) serveCode(w http.ResponseWriter, r *http.Request, name string, in
 	if _, ok := q["gron"]; ok && isJSON(name) {
 		out, err := gron(b)
 		if err == nil {
-			body.WriteString(`<div class="code">` + codeViews(name, "gron") + highlightPage(gronLexer, out, false) + `</div>`)
+			body.WriteString(`<div class="code">` + codeViews(name, "gron") + highlightPage(gronLexer(), out, false) + `</div>`)
 			t.render(w, r, http.StatusOK, page{Title: name, Crumbs: t.crumbs(name), Kind: "code", Body: template.HTML(body.String())})
 			return
 		}

@@ -7,17 +7,17 @@ import (
 	"path"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/unixfile/kv"
 )
 
 // A docFormat is one spelling of a structured document. A file in one
 // format has a view in each of the others, converted through kv's tree.
 type docFormat struct {
-	name  string // the view's label and its query, eg ?yaml
-	title string // the format's name in a sentence
-	lexer chroma.Lexer
+	name  string              // the view's label and its query, eg ?yaml
+	title string              // the format's name in a sentence
+	lexer func() chroma.Lexer // called once the lexers are set
 	parse func([]byte) (*kv.File, error)
 	write func(*kv.File) ([]byte, error)
 }
@@ -26,9 +26,9 @@ type docFormat struct {
 // JSON and YAML names are wider than keyval's, so they parse under
 // kv.JSONKeys, which escapes a dot in a name.
 var docFormats = []*docFormat{
-	{"json", "JSON", codeLexer("a.json"), kv.JSONKeys.FromJSON, kv.ToJSON},
-	{"yaml", "YAML", codeLexer("a.yaml"), kv.JSONKeys.FromYAML, kv.ToYAML},
-	{"keyval", "keyval", lexers.Fallback,
+	{"json", "JSON", func() chroma.Lexer { return codeLexer("a.json") }, kv.JSONKeys.FromJSON, kv.ToJSON},
+	{"yaml", "YAML", func() chroma.Lexer { return codeLexer("a.yaml") }, kv.JSONKeys.FromYAML, kv.ToYAML},
+	{"keyval", "keyval", func() chroma.Lexer { return lexers.Fallback },
 		func(b []byte) (*kv.File, error) { return kv.ParseLenient(string(b)) },
 		func(f *kv.File) ([]byte, error) { return []byte(f.String()), nil }},
 }
@@ -116,7 +116,7 @@ func formatPage(b []byte, from, to *docFormat) (string, error) {
 		return "", err
 	}
 	var hl strings.Builder
-	highlight(&hl, to.lexer, string(out), true, false)
+	highlight(&hl, to.lexer(), string(out), true, false)
 	h := hl.String()
 	if to.name == "keyval" {
 		h = linkSpec(h)

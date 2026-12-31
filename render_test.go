@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v3"
 )
 
 // A fence in a known language gets pandoc's markup without line numbers;
@@ -123,8 +123,8 @@ func TestALongLineLexesAsText(t *testing.T) {
 }
 
 // A code page in a language chroma lexes answers, whether or not its
-// lexer gets stuck. chroma v2.27.0 loops forever on `a § b` in JSONata,
-// so a page for it never answered.
+// lexer gets stuck. chroma v2.27.0 looped forever on `a § b` in JSONata,
+// so a page for it never answered; v3 ends.
 func TestAStuckLexerAnswers(t *testing.T) {
 	src := "a § b\n"
 	for _, scoped := range []bool{false, true} {

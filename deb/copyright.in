@@ -23,7 +23,7 @@ Copyright: 2019 Yusuke Inuzuka
 License: Expat
 Comment: goldmark, the Markdown renderer, statically linked into the binary.
 
-Files: github.com/alecthomas/chroma/v2/*
+Files: github.com/alecthomas/chroma/v3/*
 Copyright: 2017 Alec Thomas
 License: Expat
 Comment: chroma, the syntax lexer, statically linked into the binary.
@@ -35,11 +35,16 @@ License: Expat
 Comment: regexp2, chroma's regular expression engine, statically linked
  into the binary. Parts are ported from Microsoft's dotnet/corefx.
 
-Files: github.com/unixfile/hueview/*
+Files: github.com/unixfile/reglex/*
+ github.com/unixfile/reglex-ludicrous/*
+ github.com/unixfile/reglex-go/*
 Copyright: 2026 unixfile
-License: Expat
-Comment: hueview, the fast lexers that type tokens as chroma's do,
- statically linked into the binary.
+ 2017 Alec Thomas
+ 2006-2022 the Pygments authors
+License: Expat and BSD-2-clause
+Comment: reglex's lexers and their runtime, statically linked into the
+ binaries. They are made from chroma's rules, many of which chroma converted
+ from Pygments, https://pygments.org, under the BSD licence.
 
 Files: github.com/unixfile/kv/*
 Copyright: 2026 unixfile
@@ -54,6 +59,30 @@ License: Apache-2.0 and Expat
 Comment: yaml.v3, kv's YAML parser, statically linked into the binary.
  The files ported from libyaml are under the Expat licence and the rest
  under Apache-2.0.
+
+License: BSD-2-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are
+ met:
+ .
+ * Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+ .
+ * Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 License: Apache-2.0
  Licensed under the Apache License, Version 2.0 (the "License"); you may

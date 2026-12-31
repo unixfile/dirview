@@ -4,4 +4,7 @@ package main
 
 import "dirview"
 
-func main() { dirview.Public() }
+func main() {
+	dirview.UseLexers(goLexers())
+	dirview.Public()
+}

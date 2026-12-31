@@ -42,7 +42,7 @@ Run `go test -race` when a change touches locks, restart, serve or the watcher.
 
 ## Fuzzing
 
-The lexers' fuzz targets and their comparison with chroma are hueview's, in its repo. `gron_fuzz_test.go` checks that the gron view accepts a document exactly when `encoding/json` does. `markdown_fuzz_test.go` renders any bytes as a page, as typst markup and as link targets, without a panic. `make test` runs the seeds and the inputs that once failed, kept in `testdata/fuzz/`. A minute's run fits a session, eg `go test -run '^$' -fuzz '^FuzzGron$' -fuzztime 60s .`; longer runs are heavy runs.
+The lexers' fuzz targets and their comparison with chroma are reglex's, in its repo. `gron_fuzz_test.go` checks that the gron view accepts a document exactly when `encoding/json` does. `markdown_fuzz_test.go` renders any bytes as a page, as typst markup and as link targets, without a panic. `make test` runs the seeds and the inputs that once failed, kept in `testdata/fuzz/`. A minute's run fits a session, eg `go test -run '^$' -fuzz '^FuzzGron$' -fuzztime 60s .`; longer runs are heavy runs.
 
 ## Heavy runs
 
