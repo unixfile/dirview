@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,16 +14,19 @@ import (
 	"time"
 )
 
-// A lockfile marks a served tree. Its name is the endpoint that serves it,
-// eg 127.31.1.1-8080.lock, its body says how to reach and stop the server,
-// and deleting it withdraws the tree. A persistent lock, written by
-// --persist, ends in capitals, eg 127.31.1.1-8080.LOCK: it holds no PID,
+// A lockfile marks a served tree. Its name is the program and the endpoint
+// that serves it, eg drvu-127.31.1.1-8080.lock, its body says how to reach
+// and stop the server, and deleting it withdraws the tree. A persistent
+// lock, written by --persist, ends in capitals, eg .LOCK: it holds no PID,
 // outlives its server and a reboot, and the next server on its endpoint
 // serves the tree again.
 const (
 	lockSuffix    = ".lock"
 	persistSuffix = ".LOCK"
 )
+
+// lockPrefix tells a reader of the directory which program wrote the lock.
+var lockPrefix = progName + "-"
 
 // endpointName joins address and port with a dash. A colon trips up shell
 // completion, scp, rsync and Make.
@@ -31,11 +35,44 @@ func endpointName(ep netip.AddrPort) string {
 }
 
 func lockName(ep netip.AddrPort) string {
-	return endpointName(ep) + lockSuffix
+	return lockPrefix + endpointName(ep) + lockSuffix
 }
 
 func persistName(ep netip.AddrPort) string {
+	return lockPrefix + endpointName(ep) + persistSuffix
+}
+
+// oldLockName and oldPersistName are the names without the prefix, which
+// locks had through 2026. They are still read, and written only for a
+// server or a joining drvu from before the prefix.
+func oldLockName(ep netip.AddrPort) string {
+	return endpointName(ep) + lockSuffix
+}
+
+func oldPersistName(ep netip.AddrPort) string {
 	return endpointName(ep) + persistSuffix
+}
+
+// joinNames returns the plain and the persistent lock name to use on ep. A
+// running server from before the prefix refuses the new names, and its
+// record names no prefix, so it gets the old ones.
+func joinNames(ep netip.AddrPort) (plain, persist string) {
+	if srv, up := serverOf(ep); up && srv.lockPrefix == "" {
+		return oldLockName(ep), oldPersistName(ep)
+	}
+	return lockName(ep), persistName(ep)
+}
+
+// renameOldPersist gives dir's persistent lock from before the prefix its
+// new name, and reports whether it did. The caller knows that no server
+// serves dir from it.
+func renameOldPersist(ep netip.AddrPort, dir string) bool {
+	from, to := filepath.Join(dir, oldPersistName(ep)), filepath.Join(dir, persistName(ep))
+	if os.Rename(from, to) != nil {
+		return false
+	}
+	logInfo("renamed %s to %s", from, filepath.Base(to))
+	return true
 }
 
 // isPersist reports whether a lock path names a persistent lock.
@@ -43,12 +80,14 @@ func isPersist(path string) bool {
 	return strings.HasSuffix(path, persistSuffix)
 }
 
-// lockNames reports whether base is either lock of ep.
+// lockNames reports whether base is a lock of ep, by a new or an old name.
 func lockNames(ep netip.AddrPort, base string) bool {
-	return base == lockName(ep) || base == persistName(ep)
+	base = strings.TrimPrefix(base, lockPrefix)
+	return base == oldLockName(ep) || base == oldPersistName(ep)
 }
 
 func isLockName(name string) bool {
+	name = strings.TrimPrefix(name, lockPrefix)
 	base, ok := strings.CutSuffix(name, lockSuffix)
 	if !ok {
 		if base, ok = strings.CutSuffix(name, persistSuffix); !ok {
@@ -74,6 +113,8 @@ type lockInfo struct {
 	bootID string
 	pidNS  string    // the PID namespace pid means something in
 	since  time.Time // when a server record was written, as the server started
+
+	lockPrefix string // in a server record, what the server's lock names start with
 }
 
 func parseLock(b []byte) lockInfo {
@@ -92,6 +133,8 @@ func parseLock(b []byte) lockInfo {
 			l.bootID = v
 		case "pid_ns":
 			l.pidNS = v
+		case "lock_prefix":
+			l.lockPrefix = v
 		}
 	}
 	return l

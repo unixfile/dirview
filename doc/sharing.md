@@ -8,7 +8,7 @@
 
 The printed URL carries the address's name when its reverse lookup resolves back to it, so a share on a WireGuard address with its own DNS prints `http://mate.peer.home/notes/`. Otherwise it carries the address. The port defaults to 80 where drvu may bind it, else 8080, as on loopback. `-a` takes only loopback addresses, so a typo there cannot share a tree.
 
-A shared address gets a server of its own, apart from the loopback one. More trees join it with the same `--share` address. The lock is named after the address, such as `192.168.1.5-80.lock`, and deleting it stops the share.
+A shared address gets a server of its own, apart from the loopback one. More trees join it with the same `--share` address. The lock is named after the address, such as `drvu-192.168.1.5-80.lock`, and deleting it stops the share.
 
 `drvu --kill --share` stops every tree on that address. `drvu --restart --share` moves the trees to a new binary. `drvu -l` lists shared trees with the rest.
 

@@ -85,13 +85,17 @@ func run(c config, rep *reporter) int {
 		reg.close()
 		return rep.fail(errnoOf(err), "cannot lock the registry "+reg.dir+": "+err.Error())
 	}
-	lockPath := filepath.Join(dir, lockName(c.ep))
-	persistPath := filepath.Join(dir, persistName(c.ep))
-	if l, ok := findLive(c.ep, persistPath); ok {
+	plain, persist := joinNames(c.ep)
+	lockPath, persistPath := filepath.Join(dir, plain), filepath.Join(dir, persist)
+	for _, p := range []string{persistPath, filepath.Join(dir, oldPersistName(c.ep))} {
+		l, ok := findLive(c.ep, p)
+		if !ok {
+			continue
+		}
 		reg.close()
 		logInfo("already served: %s", dir)
 		if c.secret {
-			rep.send("note", "already served; --secret applies to a new share. Delete "+persistPath+" and share again to change it.")
+			rep.send("note", "already served; --secret applies to a new share. Delete "+p+" and share again to change it.")
 		}
 		baseNote(c, rep)
 		report(rep, c.ep, l.url)
@@ -101,7 +105,14 @@ func run(c config, rep *reporter) int {
 	// once the new link is in place: a server whose last tree it is would
 	// otherwise look gone, and the address taken by a stranger.
 	upgrade := ""
-	if l, ok := findLive(c.ep, lockPath); ok && !c.persist {
+	l, ok := findLive(c.ep, lockPath)
+	if !ok {
+		old := filepath.Join(dir, oldLockName(c.ep))
+		if l, ok = findLive(c.ep, old); ok {
+			lockPath = old
+		}
+	}
+	if ok && !c.persist {
 		reg.close()
 		logInfo("already served: %s", dir)
 		if c.secret {
@@ -115,6 +126,9 @@ func run(c config, rep *reporter) int {
 		// tree once its lock goes, and takes it again from the new link.
 		logInfo("persists %s, served until now by %s", dir, lockPath)
 		upgrade = lockPath
+	}
+	if persist == persistName(c.ep) {
+		renameOldPersist(c.ep, dir)
 	}
 	// A .LOCK whose server is down still marks the tree as persistent; a
 	// plain start there keeps it so.
@@ -534,17 +548,26 @@ func (h *hub) unlock() {
 // dropLeftovers clears what a crashed server left in the registry. Every
 // link there names a stale lock, since no other server can hold this
 // endpoint while this one starts. A persistent lock is not stale: its link
-// stays, and the first sync serves its tree again.
+// stays, and the first sync serves its tree again. One with an old name
+// takes the new one, and so does its link.
 func (h *hub) dropLeftovers() {
 	links, _ := h.reg.links()
 	for link, target := range links {
-		lockPath, _ := splitTarget(target)
-		if filepath.Base(lockPath) == persistName(h.ep) {
+		lockPath, token := splitTarget(target)
+		dir, base := filepath.Dir(lockPath), filepath.Base(lockPath)
+		if base == oldPersistName(h.ep) && renameOldPersist(h.ep, dir) {
+			// add removes the old link.
+			if _, _, err := h.reg.add(filepath.Join(dir, persistName(h.ep)), token); err != nil {
+				logErr("E%d: cannot register %s again: %v", errnoOf(err), dir, err)
+			}
+			continue
+		}
+		if base == persistName(h.ep) || base == oldPersistName(h.ep) {
 			if _, err := os.Stat(lockPath); err == nil {
 				continue
 			}
 		}
-		if filepath.Base(lockPath) == lockName(h.ep) {
+		if base == lockName(h.ep) || base == oldLockName(h.ep) {
 			if os.Remove(lockPath) == nil {
 				logInfo("removed %s, left by a crashed server", lockPath)
 			}

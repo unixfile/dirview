@@ -252,7 +252,7 @@ func (r *registry) markServer() error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(r.dir, serverFile),
-		[]byte(fmt.Sprintf("pid: %d\nboot_id: %s\npid_ns: %s\n", os.Getpid(), bootID(), pidNS())), 0o600)
+		[]byte(fmt.Sprintf("pid: %d\nboot_id: %s\npid_ns: %s\nlock_prefix: %s\n", os.Getpid(), bootID(), pidNS(), lockPrefix)), 0o600)
 }
 
 // binaryOf reads which binary last served ep, or "" for a registry with no

@@ -14,15 +14,19 @@ import (
 
 func TestIsLockName(t *testing.T) {
 	for name, want := range map[string]bool{
-		"127.31.1.1-8080.lock":   true,
-		"127.0.0.1-1.lock":       true,
-		"127.31.1.1-8080":        false,
-		"127.31.1.1-.lock":       false,
-		"127.31.1.1-99999.lock":  false,
-		"127.31.1-8080.lock":     false,
-		"::1-8080.lock":          false,
-		"serving-port-7417.lock": false,
-		"index.md":               false,
+		"127.31.1.1-8080.lock":             true,
+		progName + "-127.31.1.1-8080.lock": true,
+		progName + "-127.31.1.1-8080.LOCK": true,
+		progName + "-8080.lock":            false,
+		"other-127.31.1.1-8080.lock":       false,
+		"127.0.0.1-1.lock":                 true,
+		"127.31.1.1-8080":                  false,
+		"127.31.1.1-.lock":                 false,
+		"127.31.1.1-99999.lock":            false,
+		"127.31.1-8080.lock":               false,
+		"::1-8080.lock":                    false,
+		"serving-port-7417.lock":           false,
+		"index.md":                         false,
 	} {
 		if got := isLockName(name); got != want {
 			t.Errorf("%s: %v, want %v", name, got, want)
@@ -34,7 +38,7 @@ var testEP = netip.MustParseAddrPort("127.31.1.1:8080")
 
 func TestLockNameIsEndpoint(t *testing.T) {
 	ep := netip.MustParseAddrPort("127.31.1.1:8080")
-	if got := lockName(ep); got != "127.31.1.1-8080.lock" {
+	if got := lockName(ep); got != progName+"-127.31.1.1-8080.lock" {
 		t.Errorf("lock name %q", got)
 	}
 }

@@ -30,4 +30,4 @@ With it drvu serves on port 80 and URLs carry no port. Without it, as after `mak
 
 ## Locks in git
 
-Add `*.*.*.*-*.lock` and `*.*.*.*-*.LOCK` to `~/.config/git/ignore` so locks stay out of `git status`.
+Add `drvu-*.lock` and `drvu-*.LOCK` to `~/.config/git/ignore` so locks stay out of `git status`.

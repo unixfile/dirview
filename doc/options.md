@@ -8,7 +8,7 @@
 - `--foreground`: when no server runs on the address yet, serve in the foreground until Ctrl-C
 - `--no-open`: print the URL without opening a browser
 - `--no-bug`: hide the bug button at the foot of each page and refuse reports; `--restart` passes it to the new servers when given
-- `-p`, `--persist`: write a persistent lock, such as `127.31.1.1-8080.LOCK`, so the tree is served again after a reboot; see `doc/servers.md`
+- `-p`, `--persist`: write a persistent lock, such as `drvu-127.31.1.1-8080.LOCK`, so the tree is served again after a reboot; see `doc/servers.md`
 - `--debug`: show what serves debugging: above each page's header, the build stamp, see `doc/debugging.md`; on the index, each server's build and start time and each lock's time. `make run` sets it; `--restart` passes it to the new servers when given, and leaves it off otherwise
 - `--cache=SIZE`: memory a new server may spend on cached git answers, eg `64M`; `0` caches nothing. The default is `32M`, and `--restart` goes back to it
 - `--disk=SIZE`: disk a new server may fill with online repos, eg `4G`; it drops the repos read longest ago, but not one that another server is fetching, since every server shares the cache. The default is `16G`, and `--restart` goes back to it

@@ -1,6 +1,6 @@
 # Servers and locks
 
-Run `drvu` in a directory. It prints the tree's URL, opens the browser and writes a lockfile named after the endpoint, such as `127.31.1.1-8080.lock`. `cat` the lockfile to see the URL, root, PID and start time.
+Run `drvu` in a directory. It prints the tree's URL, opens the browser and writes a lockfile named after the endpoint, such as `drvu-127.31.1.1-8080.lock`. `cat` the lockfile to see the URL, root, PID and start time.
 
 The URL is all it prints, so `url=$(drvu --no-open)` works. Running `drvu` again in a served directory prints the same URL and starts nothing.
 
@@ -46,11 +46,13 @@ Uids from 1000 to 1255 fit; others need `--addr`. `-a` takes only loopback addre
 
 ## Serving after reboot
 
-`drvu -p` writes a lock in capitals, such as `127.31.1.1-8080.LOCK`. It holds no PID, and it outlives its server: Kill server, `--kill`, SIGTERM and a reboot all stop the server but leave the `.LOCK` in place.
+`drvu -p` writes a lock in capitals, such as `drvu-127.31.1.1-8080.LOCK`. It holds no PID, and it outlives its server: Kill server, `--kill`, SIGTERM and a reboot all stop the server but leave the `.LOCK` in place.
 
 The next server on that address serves the tree again. So does `drvu --restart`, which starts a server for every address whose persistent trees have none.
 
 Deleting the `.LOCK`, or Delete lock on the tree's pages, ends the tree for good. `drvu -p` in a tree served by a plain `.lock` moves it to a `.LOCK`, and a plain `drvu` in a tree that holds a `.LOCK` keeps it.
+
+Locks written through 2026 have no `drvu-` in front, such as `127.31.1.1-8080.LOCK`. drvu still serves them, and the first new server on the address renames them.
 
 ## Systemd units
 

@@ -420,7 +420,8 @@ func waitGone(dirs []string, ep netip.AddrPort) bool {
 	for end := time.Now().Add(joinWait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if _, up := serverOf(ep); !up && !slices.ContainsFunc(dirs, func(dir string) bool {
 			_, err := os.Lstat(filepath.Join(dir, lockName(ep)))
-			return !errors.Is(err, fs.ErrNotExist)
+			_, oldErr := os.Lstat(filepath.Join(dir, oldLockName(ep)))
+			return !errors.Is(err, fs.ErrNotExist) || !errors.Is(oldErr, fs.ErrNotExist)
 		}) {
 			return true
 		}
