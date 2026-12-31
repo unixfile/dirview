@@ -13,6 +13,18 @@
 		if (themes.includes(t)) document.documentElement.dataset.theme = t;
 		else delete document.documentElement.dataset.theme;
 	};
+	// A link to the same page on the other address, origin or checkout,
+	// brings the mode in its fragment, eg #L10&theme=dark, since that
+	// address keeps its own and a fragment never reaches a server. The
+	// mode is kept here and leaves the address before the page is read.
+	const carried = location.hash.match(/^#(?:(.*)&)?theme=([a-z]+)$/);
+	if (carried && (themes.includes(carried[2]) || carried[2] === "system")) {
+		try {
+			if (carried[2] === "system") localStorage.removeItem(themeKey);
+			else localStorage.setItem(themeKey, carried[2]);
+		} catch {}
+		history.replaceState(history.state, "", location.pathname + location.search + (carried[1] ? "#" + carried[1] : ""));
+	}
 	try {
 		theme(localStorage.getItem(themeKey));
 	} catch {}
@@ -206,7 +218,7 @@
 
 	// A highlight, not focus, marks the entry the keys act on, since the
 	// search box keeps focus. A reload keeps the highlighted entry, and the
-	// page Escape goes up to highlights the page it came from, so Enter
+	// page Left goes up to highlights the page it came from, so Right
 	// goes back. Entries match by path and query, without ?q=.
 	const selKey = "sel";
 	let sel = null;
@@ -1178,6 +1190,10 @@
 		if (cols) add("columns", document.documentElement.classList.contains("columns") ? "back to one column" : "read in columns that scroll sideways", cols);
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
+		// The history's link is the menu's last row, or its only one until
+		// the menu loads. A listing has it in its views row, added above.
+		const log = document.querySelector("details.latest :is(li.log, div.versions) > a");
+		if (log) add(text(log), "history", log);
 		const crumbs = [...document.querySelectorAll("header nav a")];
 		if (crumbs.length) add("up", "to " + text(crumbs[crumbs.length - 1]), crumbs[crumbs.length - 1]);
 		if (crumbs.length && crumbs[0].getAttribute("href") === "/") add("index", "the served trees", crumbs[0]);
@@ -1286,12 +1302,16 @@
 	// focus is. Up and Down move the highlight through what can be opened,
 	// a listing's entries or a search's matches and results, and Enter
 	// opens it, or the first one during a search. Left and Right stay with
-	// the box's caret, except in column view with the box empty, where the
-	// caret has nowhere to go and they move a column; in a listing with an
-	// entry highlighted they move the highlight to the next column. Escape clears the query, and with none goes up to
-	// the last linked crumb. With nothing to walk, Up, Down and Space
+	// the box's caret while it holds anything, the palette's colon too. An
+	// empty box's caret has nowhere to go, so there Left goes up to the
+	// last linked crumb and Right opens the highlighted entry. In column
+	// view they move a column instead, or in a listing with an entry
+	// highlighted the highlight, and Left goes up from the first column. A
+	// held key never goes up, so it stops at the first column and climbs
+	// one level at most. Escape closes what is open and clears the query,
+	// and with neither switches leet mode. With nothing to walk, Up, Down and Space
 	// scroll the page as they would outside the box; during a search Space
-	// types. Shift+Tab in the box enters the header at the crumb Escape
+	// types. Shift+Tab in the box enters the header at the crumb Left
 	// goes to, or on the web address at the navigation box, so Delete
 	// lock is never one key from the box; Escape on any
 	// other focused control comes back to the box.
@@ -1306,6 +1326,14 @@
 			sessionStorage.setItem(selKey, plain(location.href));
 		} catch {}
 		location.href = crumbs[crumbs.length - 1].href;
+	};
+	// sideways says el, or the text last clicked, lies in something that
+	// scrolls sideways, eg a long line of code, whose arrows scroll it.
+	const sideways = (el) => {
+		const at = getSelection().anchorNode;
+		for (let n = el !== document.body ? el : at; n && n !== document.body; n = n.parentNode)
+			if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+		return false;
 	};
 	document.addEventListener("keydown", (e) => {
 		if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented) return;
@@ -1366,10 +1394,19 @@
 				break;
 			case "ArrowLeft":
 			case "ArrowRight":
-				if (!columnar() || e.shiftKey || (b && b.value !== "")) return;
-				disarm();
-				if (listed() && walk.length && i >= 0) across(walk, e.key === "ArrowRight" ? 1 : -1);
-				else shift(e.key === "ArrowRight" ? 1 : -1);
+				if (e.shiftKey || (b && b.value !== "") || document.querySelector("span.menus details[open]")) return;
+				if (openMenu()) {
+					if (e.key === "ArrowRight" && i >= 0) location.href = sel.href;
+				} else if (columnar()) {
+					const entry = listed() && walk.length && i >= 0;
+					if (e.key === "ArrowLeft" && (entry ? colOf(grid(), sel) : atCol()) <= 0) {
+						if (!e.repeat) up();
+					} else if (entry) across(walk, e.key === "ArrowRight" ? 1 : -1);
+					else shift(e.key === "ArrowRight" ? 1 : -1);
+				} else if (!inBox && sideways(e.target)) return;
+				else if (e.key === "ArrowLeft") {
+					if (!e.repeat) up();
+				} else if (i >= 0) location.href = sel.href;
 				break;
 			case "Enter": {
 				if (inBox && palOn()) {
@@ -1390,7 +1427,7 @@
 				else if (openMenu()) openMenu().open = false;
 				else if (b && !inBox && document.activeElement !== document.body) b.focus({ preventScroll: true });
 				else if (q) clearSearch();
-				else up();
+				else if (b && !e.repeat) toggleMode();
 				break;
 			case " ":
 				if (q || (!inBox && (presses || !columnar()))) return;
@@ -1632,10 +1669,8 @@
 		g.m.scrollTo({ left: col * g.step, behavior: glide && smooth() ? "smooth" : "instant" });
 	};
 	const screenful = () => grid().n;
-	const shift = (k) => {
-		const g = grid();
-		go(g, (aim === null ? firstCol(g) : aim) + k, true);
-	};
+	const atCol = () => (aim === null ? firstCol(grid()) : aim);
+	const shift = (k) => go(grid(), atCol() + k, true);
 	// bring shows el's column: first when start is set, else only as far
 	// as it takes.
 	const bring = (el, start, glide) => {
@@ -2090,11 +2125,18 @@
 	addEventListener("load", toFragment);
 
 	// The origin link keeps the lines marked, eg #L10-L12, since the web
-	// address numbers a file's lines as the checkout does.
-	document.addEventListener("click", (e) => {
-		const a = e.target.closest && e.target.closest("span.menus > a.origin");
-		if (a && /^#L\d+(-L\d+)?$/.test(location.hash)) a.hash = location.hash;
-	});
+	// address numbers a file's lines as the checkout does. It and the
+	// checkout link carry the colour mode, which the top of this script
+	// takes over there. pointerdown comes before a middle click or a
+	// browser's menu opens the link, and click covers the keys.
+	const carry = (e) => {
+		const a = e.target.closest && e.target.closest("span.menus > :is(a.origin, a.checkout)");
+		if (!a) return;
+		const lines = a.matches(".origin") && /^#L\d+(-L\d+)?$/.test(location.hash) ? location.hash + "&" : "";
+		a.hash = lines + "theme=" + (document.documentElement.dataset.theme || "system");
+	};
+	document.addEventListener("pointerdown", carry);
+	document.addEventListener("click", carry);
 	// So does the link to the forge, in the forge's form; a click after
 	// the mark is cleared drops them again.
 	document.addEventListener("click", (e) => {

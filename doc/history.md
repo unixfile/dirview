@@ -2,7 +2,7 @@
 
 Add `?log` to a path for its git history: the commits that touched it, newest first, one line each with its stardate and subject. A directory's history covers everything below it. A history lists the 500 newest commits.
 
-A listing whose directory has commits reaches its history from the last row of its timeline, as a doc and a code page do; see below. A page outside a repo shows git's complaint.
+A listing whose directory has commits links its history as `<(git log)`, after `ls` and `ls -l`. A doc and a code page reach theirs from the last row of the timeline, see below, and `:log` in the box opens it from any of them. A page outside a repo shows git's complaint.
 
 ## A history's lines
 

@@ -47,6 +47,11 @@ func TestVersion(t *testing.T) {
 			t.Errorf("hash %s redirects to %q", hash, rec.Header().Get("Location"))
 		}
 	}
+	// A version has no history of its own, so its listing leads to the
+	// directory's as it is.
+	if body := get(h, at+"a/").Body.String(); !strings.Contains(body, `<a class="history" href="/a/?log">`) {
+		t.Errorf("a version's listing lacks the history as it is:\n%s", body)
+	}
 	if rec := get(h, "/@"+star+"9/a/b.go"); rec.Code != 404 {
 		t.Errorf("unknown stardate: %d", rec.Code)
 	}

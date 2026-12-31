@@ -100,7 +100,7 @@ def test_details_names_line_up(origin, page):
 
 
 # A listing opens as a code page does: the timeline line, whose menu ends
-# with the history, then the views in the listing's type, at the row's
+# with the history, then the views, the history last, in the listing's type, at the row's
 # left end with the first view's text in line with the names. A public server offers no history for a seeded repo,
 # since its forge does not resolve, so this reads a repo in the default
 # server's tree.
@@ -124,7 +124,7 @@ def test_a_listing_opens_as_a_code_page_does(servers, page):
                 size: getComputedStyle(row).fontSize, names: getComputedStyle(name).fontSize, history: !!row.querySelector("a.history") };
         })()"""
     )
-    assert got["before"] and not got["history"] and got["size"] == got["names"], got
+    assert got["before"] and got["history"] and got["size"] == got["names"], got
     assert abs(got["start"]) <= ROUNDING, got
     page.click("details.latest > summary")
     page.wait_for_selector("details.latest ol.versions li.log a")
@@ -446,6 +446,157 @@ def test_the_palette_sets_colours_and_asks_before_stopping(servers, page):
     page.keyboard.press("Enter")
     got = page.evaluate("""[location.href, document.querySelector("ul.palette li.armed .what").textContent]""")
     assert got == [url, "Enter again to stop serving this tree"], got
+
+
+# :log opens the history of a doc, before its menu of versions loads, and
+# of a listing in leet mode too.
+@pytest.mark.parametrize("name", ["", "a.md"])
+@pytest.mark.parametrize("mode", ["noob", "leet"])
+def test_the_palette_opens_the_history(servers, page, name, mode):
+    url = hist_repo(servers("default"), "log-" + mode + "-" + (name or "dir")) + name
+    page.goto(url, wait_until="load")
+    page.evaluate("(m) => localStorage.setItem('mode', m)", mode)
+    page.reload(wait_until="load")
+    page.keyboard.type(":log")
+    got = palette(page)
+    assert got["sel"] == "<(git log)" and [n for n, _ in got["rows"]].count("<(git log)") == 1, got
+    with page.expect_navigation():
+        page.keyboard.press("Enter")
+    assert page.url == url + "?log"
+
+
+# With the box empty, Left goes up and highlights the page it left, and
+# Right opens the highlighted entry. A held key climbs one level at most.
+def test_left_and_right_walk_the_hierarchy(servers, page):
+    url = hist_repo(servers("default"), "walk")
+    page.goto(url + "a.md", wait_until="load")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(200)
+    assert page.url == url + "a.md"
+    with page.expect_navigation():
+        page.keyboard.press("ArrowLeft")
+    assert page.url == url
+    page.wait_for_selector("ul.listing a.sel")
+    assert page.inner_text("ul.listing a.sel") == "a.md"
+    with page.expect_navigation():
+        page.keyboard.press("ArrowRight")
+    assert page.url == url + "a.md"
+    # A repeat, as a held key sends, does not go up.
+    page.evaluate("""document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", repeat: true, bubbles: true, cancelable: true }))""")
+    page.wait_for_timeout(200)
+    assert page.url == url + "a.md"
+
+
+# While the box holds anything, the command list's colon too, Left and
+# Right move its caret and the page stays.
+@pytest.mark.parametrize("text", [":dark", "zzz"])
+def test_left_and_right_move_the_caret_in_a_filled_box(servers, page, text):
+    url = hist_repo(servers("default"), "caret-" + text.strip(":"))
+    page.goto(url, wait_until="load")
+    page.keyboard.type(text)
+    caret = """document.querySelector("input.search").selectionStart"""
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate(caret) == len(text) - 2
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate(caret) == len(text) - 1
+    page.wait_for_timeout(200)
+    assert page.url.split("?")[0] == url
+    if text[0] == ":":
+        assert palette(page)["sel"] == "dark"
+
+
+# Escape with nothing left to close switches leet mode and back, and
+# stays on the page. It clears the box first.
+def test_escape_switches_leet_mode(servers, page):
+    url = hist_repo(servers("default"), "escape-leet")
+    page.goto(url + "a.md", wait_until="load")
+    leet = """[document.documentElement.classList.contains("leet"), localStorage.getItem("mode")]"""
+    page.keyboard.type(":ra")
+    page.keyboard.press("Escape")
+    assert page.evaluate(leet) == [False, None]
+    page.keyboard.press("Escape")
+    assert page.evaluate(leet) == [True, "leet"]
+    page.keyboard.press("Escape")
+    assert page.evaluate(leet) == [False, None]
+    assert page.url == url + "a.md"
+
+
+# A line of code scrolls sideways with the arrows once it is clicked, so
+# Left does not leave the page then.
+def test_left_scrolls_a_long_line_of_code(servers, page):
+    server = servers("default")
+    url = hist_repo(server, "sideways")
+    (server.home / "tree" / "sideways" / "long.go").write_text("package a\n\n// " + "x" * 400 + "\n")
+    page.goto(url + "long.go", wait_until="load")
+    page.click("#L3", position={"x": 200, "y": 5})
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(300)
+    assert page.url.split("#")[0] == url + "long.go"
+
+
+def checkout(server, name):
+    """A checkout of the seeded repo in the default server's tree, and its URL."""
+    repo = server.home / "tree" / name
+    repo.mkdir()
+    harness.git(repo, "init", "-q")
+    (repo / "long.go").write_text("package r\n" + "// line\n" * 300)
+    harness.git(repo, "add", ".")
+    harness.git(repo, "commit", "-q", "-m", "first")
+    harness.git(repo, "remote", "add", "origin", "https://forge.invalid/acct/r.git")
+    server.get(PAGE)
+    return server.origin.replace(".2:", ".1:") + "/tree/" + name + "/"
+
+
+# origin opens in a new tab, with the lines marked and the colour mode,
+# which the web address keeps from then on. The mode leaves the address.
+# system carries over too, and clears a mode chosen there before.
+def test_origin_opens_a_tab_in_the_same_colours(servers, page):
+    server = servers("default")
+    url = checkout(server, "co") + "long.go"
+    theme = """[document.documentElement.dataset.theme || "", localStorage.getItem("theme") || ""]"""
+    for mode, fragment in [("dark", "#L10-L12"), ("green", ""), ("system", "#L10")]:
+        page.goto(url + fragment, wait_until="load")
+        page.evaluate("(m) => m === 'system' ? localStorage.removeItem('theme') : localStorage.setItem('theme', m)", mode)
+        page.reload(wait_until="load")
+        with page.expect_popup() as opened:
+            page.click("span.menus > a.origin")
+        tab = opened.value
+        tab.wait_for_load_state("load")
+        assert tab.url == server.origin + PAGE + fragment
+        want = "" if mode == "system" else mode
+        assert tab.evaluate(theme) == [want, want], mode
+        if fragment:
+            assert_below_bars(tab, "L10") if tab.evaluate("scrollY > 0") else None
+            assert tab.locator(".marked, :target").count() >= 1
+        tab.close()
+        assert page.url == url + fragment
+
+
+# The checkout link carries the mode the other way, in the same tab. A
+# server scans for checkouts beside its pages and at most once a minute,
+# so this one starts its own and asks until the link is there.
+def test_checkout_keeps_the_colours(page, tmp_path):
+    try:
+        server = harness.start("default", tmp_path)
+    except OSError as err:
+        pytest.skip(str(err))
+    try:
+        url = checkout(server, "back") + "long.go"
+        for _ in range(50):
+            if ">checkout</a>" in server.get(PAGE).text:
+                break
+            page.wait_for_timeout(100)
+        page.goto(server.origin + PAGE, wait_until="load")
+        page.evaluate("localStorage.setItem('theme', 'green')")
+        page.reload(wait_until="load")
+        with page.expect_navigation():
+            page.click("span.menus > a.checkout", timeout=5000)
+        assert page.url == url
+        assert page.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('theme')]") == ["green", "green"]
+    finally:
+        server.stop()
 
 
 # versions opens the menu of versions, which then takes the arrows.
@@ -909,6 +1060,12 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     assert left2 > left + got["width"] - ROUNDING and top2 == pytest.approx(top, abs=row / 2 + ROUNDING) and name2 != name
     wide.keyboard.press("ArrowLeft")
     assert at()[2] == name
+    # From the first column Left goes up, and Right came back to it above.
+    with wide.expect_navigation():
+        wide.keyboard.press("ArrowLeft")
+    assert wide.url == url.removesuffix("cols-ls/"), wide.url
+    wide.goto(url, wait_until="load")
+    wide.click("input.search")
     # A search's results take the entries' place in the columns, so typing
     # does not turn the view off, as bug report 29 asked: the header stays,
     # the results fill more than one column under and beside it, and each

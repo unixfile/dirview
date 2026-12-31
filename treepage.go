@@ -466,12 +466,15 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	}
 
 	var body strings.Builder
-	body.WriteString(t.dirLine(r.Context(), name))
+	line := t.dirLine(r.Context(), name)
+	body.WriteString(line)
 	body.WriteString("<ul class=\"listing\">\n")
 	// The first row names the commands behind the directory's views: its
 	// names and its details, drawn as a code page's views. The view on
-	// screen shows as text, the others as links. The history is in the
-	// timeline's menu, as a doc's and a code page's is. The details view stays on
+	// screen shows as text, the others as links. A directory with commits
+	// has its history as the row's last view, as the history's own page
+	// does; on a version it is the directory's history as it is now, as in
+	// the timeline's menu. The details view stays on
 	// while the reader moves between directories, as a file manager's does.
 	view, lead := "", ""
 	flags := sortFlags(sortKey, sortRev)
@@ -493,7 +496,11 @@ func (t *tree) serveDir(w http.ResponseWriter, r *http.Request, name string) {
 	if !details {
 		detailsLink = "<a href=\"?details\"" + sorts + ">" + template.HTMLEscapeString(detailsLabel) + "</a>"
 	}
-	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink + "</li>\n")
+	history := ""
+	if line != "" {
+		history = " <a class=\"history\" href=\"" + template.HTMLEscapeString(t.historyURL(name)) + "\">" + template.HTMLEscapeString(logLabel) + "</a>"
+	}
+	body.WriteString("<li class=\"cmds\">" + cmd(namesLabel, "./", !details) + " " + detailsLink + history + "</li>\n")
 	if details {
 		body.WriteString(detailHeader(sortKey, sortRev, t.noAges()))
 	}

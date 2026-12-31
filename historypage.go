@@ -84,6 +84,15 @@ func (t *tree) dirLine(ctx context.Context, name string) string {
 	return line
 }
 
+// historyURL is directory name's history, from its listing: a version has
+// none of its own, so its listing leads to the tree's as it is.
+func (t *tree) historyURL(name string) string {
+	if t.at == nil {
+		return "?log"
+	}
+	return (&url.URL{Path: t.base.prefix + below(name, true)}).String() + "?log"
+}
+
 // stateWait bounds the wait for a listing's state on its page. A test
 // sets it to 0 to take the late path.
 var stateWait = 3 * time.Millisecond

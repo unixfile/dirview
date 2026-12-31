@@ -105,7 +105,7 @@ func TestWebLinksTheCheckout(t *testing.T) {
 		{"new.md", "/scratch/host/docs/new.md"},
 	} {
 		rec := settled(base + c.path)
-		want := `<a href="http://127.31.1.1` + c.want + `" title="this page in your checkout, ` + tildePath(co) + `">checkout</a>`
+		want := `<a class="checkout" href="http://127.31.1.1` + c.want + `" title="this page in your checkout, ` + tildePath(co) + `">checkout</a>`
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("%s: %d, no %s in\n%s", c.path, rec.Code, want, rec.Body)
 		}
@@ -200,7 +200,7 @@ func TestCheckoutLinksOrigin(t *testing.T) {
 	home.webURL = "http://127.31.1.2"
 	addTree(t, home, scratch, rooted("/scratch/"), "~/scratch")
 	addTree(t, home, co, rooted("/docs/"), "~/docs")
-	link := func(href string) string { return `<a class="origin" href="` + href + `"` }
+	link := func(href string) string { return `<a class="origin" href="` + href + `" target="_blank"` }
 	web := "http://127.31.1.2/github.com/acct/docs/"
 	for _, c := range []struct{ path, want string }{
 		{"/scratch/github.com/acct/docs/guide/a%20b.md", web + "guide/a%20b.md"},

@@ -11,14 +11,14 @@ import (
 )
 
 // A tracked directory's listing opens with the timeline line, as a doc
-// and a code page do, and its first row holds only the two views; the
-// history is in the timeline's menu. The line says whether the
+// and a code page do, and its first row holds the two views and the
+// history. The line says whether the
 // directory has changes, or … when git status took too long, and then
 // ?state says it. The root holds an untracked file, a/ none.
 func TestListingOpensWithTimeline(t *testing.T) {
 	s, _ := repoTree(t)
 	h := s.handler()
-	row := `<ul class="listing">` + "\n" + `<li class="cmds"><span>ls</span> <a href="?details" data-sorts="St">ls -l</a></li>`
+	row := `<ul class="listing">` + "\n" + `<li class="cmds"><span>ls</span> <a href="?details" data-sorts="St">ls -l</a> <a class="history" href="?log">&lt;(git log)</a></li>`
 	for p, want := range map[string]string{"/": "changed", "/a/": "current"} {
 		body := get(h, p).Body.String()
 		line := strings.Index(body, `<details class="own latest" data-timeline="?timeline">`)
@@ -31,8 +31,8 @@ func TestListingOpensWithTimeline(t *testing.T) {
 		if got := get(h, p+"?state").Body.String(); got != want {
 			t.Errorf("%s?state = %q, want %q", p, got, want)
 		}
-		if strings.Contains(body, `class="history"`) {
-			t.Errorf("%s: history still in the views row:\n%s", p, body)
+		if body := get(h, p+"?details").Body.String(); !strings.Contains(body, `<a class="history" href="?log">&lt;(git log)</a></li>`) {
+			t.Errorf("%s?details: no history in the views row:\n%s", p, body)
 		}
 	}
 	body := get(h, "/untracked/").Body.String()

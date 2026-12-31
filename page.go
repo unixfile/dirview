@@ -106,7 +106,7 @@ type page struct {
 	// Nav puts, on a page of the web address, a box in the crumbs' place
 	// that holds the page's path, NavPath, and goes where it is edited
 	// to; NavFocus gives it the keyboard, on the index. The crumbs stay
-	// as hidden links, which Escape and the palette's up and index follow.
+	// as hidden links, which Left and the palette's up and index follow.
 	Nav      bool
 	NavPath  string
 	NavFocus bool
