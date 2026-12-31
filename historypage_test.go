@@ -343,7 +343,7 @@ func TestArrowsLeaveTheHistorysRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(js), `querySelectorAll("main ul.listing:not(.row) li:not(.flags) a")`) {
+	if !strings.Contains(string(js), `querySelectorAll("main ul.listing:not(.row) li:not(.flags) a,`) {
 		t.Error("the arrow keys walk a history's commands row or a details view's sort flags")
 	}
 }

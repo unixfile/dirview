@@ -99,7 +99,7 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request, status int, 
 		}
 	}
 	if s.webURL != "" {
-		fmt.Fprintf(&body, "<p class=\"own\">Online repos: <a href=\"%s/\">%s/</a></p>\n", esc(s.webURL), esc(strings.TrimPrefix(s.webURL, "http://")))
+		fmt.Fprintf(&body, "<p class=\"own online\">Online repos: <a href=\"%s/\">%s/</a></p>\n", esc(s.webURL), esc(strings.TrimPrefix(s.webURL, "http://")))
 	}
 	render(w, r, status, page{Title: progName, Crumbs: []crumb{{Label: "index"}}, Kind: "index",
 		Body: template.HTML(body.String())})

@@ -244,7 +244,7 @@
 	};
 	const reload = () => {
 		try {
-			if (sel && sel.matches("ul.listing a")) sessionStorage.setItem(selKey, plain(sel.href));
+			if (sel && entries().includes(sel) && sel.host === location.host) sessionStorage.setItem(selKey, plain(sel.href));
 		} catch {}
 		// A box's range may have pinned the address to a version; the
 		// change is in the current file, so the reload goes there.
@@ -257,7 +257,7 @@
 			key = sessionStorage.getItem(selKey);
 			sessionStorage.removeItem(selKey);
 		} catch {}
-		const a = key && [...document.querySelectorAll("main ul.listing a")].find((a) => plain(a.href) === key);
+		const a = key && entries().find((a) => a.host === location.host && plain(a.href) === key);
 		if (a) select(a);
 		hold();
 	});
@@ -1315,9 +1315,12 @@
 	// goes to, or on the web address at the navigation box, so Delete
 	// lock is never one key from the box; Escape on any
 	// other focused control comes back to the box.
+	// The index has no box and no listing: its entries are the trees of
+	// every server, in tables, and the link to the online repos.
 	const openMenu = () => document.querySelector("details.latest[open]");
+	const entries = () => [...document.querySelectorAll("main ul.listing:not(.row) li:not(.flags) a, main table.locks td:first-child > a, main p.online > a")];
 	const walkable = () =>
-		palOn() ? [...document.querySelectorAll("ul.palette li:not(.none)")] : openMenu() ? [...openMenu().querySelectorAll("ol.versions a")] : (searching() ? [...document.querySelectorAll("div.found ul.web a"), ...matches, ...document.querySelectorAll("div.found ul:not(.web) a")] : [...document.querySelectorAll("main ul.listing:not(.row) li:not(.flags) a")])
+		palOn() ? [...document.querySelectorAll("ul.palette li:not(.none)")] : openMenu() ? [...openMenu().querySelectorAll("ol.versions a")] : (searching() ? [...document.querySelectorAll("div.found ul.web a"), ...matches, ...document.querySelectorAll("div.found ul:not(.web) a")] : entries())
 			.filter((el) => el.offsetParent !== null);
 	const up = () => {
 		const crumbs = document.querySelectorAll("header nav a");

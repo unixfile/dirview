@@ -1,6 +1,7 @@
 package dirview
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -29,4 +30,28 @@ func TestToolsStandAboveTheSearchBox(t *testing.T) {
 			t.Errorf("%s: tools not right above the search box", path)
 		}
 	}
+}
+
+// The tools stand in groups: the page in another form, the page
+// elsewhere, more, and last its look.
+func TestToolsStandInGroups(t *testing.T) {
+	row := string(readLayout(t))
+	row = row[strings.Index(row, `{{define "menus"}}`):]
+	at := -1
+	for _, tool := range []string{">raw</a>", ">pdf</summary>", ">rss</a>", ">checkout</a>", ">origin</a>", `class="forge"`, ">more</summary>",
+		`class="columns"`, `class="colour"`, `class="theme"`, `class="switch"`} {
+		i := strings.Index(row, tool)
+		if i <= at {
+			t.Errorf("%s stands at %d, not after %d", tool, i, at)
+		}
+		at = i
+	}
+}
+
+func readLayout(t *testing.T) []byte {
+	b, err := os.ReadFile("assets/layout.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

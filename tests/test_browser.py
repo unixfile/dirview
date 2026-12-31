@@ -487,6 +487,36 @@ def test_left_and_right_walk_the_hierarchy(servers, page):
     assert page.url == url + "a.md"
 
 
+# The index has no box and no listing, yet the keys carry over: Left from
+# a tree's root goes there with the tree highlighted, Right and Enter open
+# it, and Down goes on to the online repos.
+def test_the_keys_walk_the_index(servers, page):
+    server = servers("default")
+    hist_repo(server, "index-walk")
+    home = server.origin.replace(".2:", ".1:")
+    page.goto(home + "/tree/", wait_until="load")
+    with page.expect_navigation():
+        page.keyboard.press("ArrowLeft")
+    assert page.url == home + "/"
+    page.wait_for_selector("table.locks a.sel")
+    assert page.evaluate("document.querySelector('a.sel').pathname") == "/tree/"
+    with page.expect_navigation():
+        page.keyboard.press("ArrowRight")
+    assert page.url == home + "/tree/"
+    page.goto(home + "/", wait_until="load")
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.querySelector('a.sel').pathname") == "/tree/"
+    with page.expect_navigation():
+        page.keyboard.press("Enter")
+    assert page.url == home + "/tree/"
+    page.goto(home + "/", wait_until="load")
+    for _ in range(page.locator("table.locks td:first-child > a").count() + 1):
+        page.keyboard.press("ArrowDown")
+    with page.expect_navigation():
+        page.keyboard.press("ArrowRight")
+    assert page.url == server.origin + "/"
+
+
 # While the box holds anything, the command list's colon too, Left and
 # Right move its caret and the page stays.
 @pytest.mark.parametrize("text", [":dark", "zzz"])

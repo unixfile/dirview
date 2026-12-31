@@ -31,6 +31,8 @@ Escape clears the query and brings the page back. With an empty box and no menu 
 
 Up and Down move a highlight through a listing's entries, or through a search's matches and results, and Enter opens it. A match opens at its place in the whole page. The highlight survives a reload.
 
+The index has no box, but the arrows and Enter work there too: they walk the trees of every server and then the link to the online repos. Left from a tree's root leads to the index with that tree highlighted.
+
 While the box holds anything, a command's colon included, Left and Right move its cursor. After a click in code or a table that scrolls sideways, they scroll it. With nothing to walk, Up, Down and Space scroll the page.
 
 In [column view](pages.md#column-view) Up, Down and Space move the page sideways, a column or a window of columns at a time, and while the box is empty Left and Right move it a column. In a listing in column view, Up and Down walk the entries down each column into the next, and with an entry highlighted Left and Right move the highlight a column. Left goes up only from the first column, and Enter opens an entry.
