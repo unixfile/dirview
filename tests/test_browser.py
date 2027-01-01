@@ -161,6 +161,7 @@ def test_code_in_docs_carries_no_syntax_colour(servers, page):
     page.goto(server.origin + "/forge.invalid/acct/cols/code.md", wait_until="load")
     comment, text = page.evaluate(colours)
     assert comment == text, (comment, text)
+    server.get(PAGE)
     page.goto(server.origin + PAGE, wait_until="load")
     comment, text = page.evaluate(colours)
     assert comment != text, (comment, text)
