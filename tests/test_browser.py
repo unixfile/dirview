@@ -240,6 +240,40 @@ def test_the_colour_menu_sets_how_much_is_coloured(servers, page):
     assert page.query_selector("details.colour") is None
 
 
+# The command list opens the themes' page. A theme picked there colours
+# code in the mode it is for alone, holds across pages, and goes when the
+# program's own colours are picked again. Green keeps its own colours.
+def test_a_code_theme_colours_the_mode_it_is_for(servers, page):
+    server = servers("public")
+    server.get("/forge.invalid/acct/cols/colour.go")
+    url = server.origin + "/forge.invalid/acct/cols/colour.go"
+    mode = """(m) => { document.documentElement.dataset.theme = m; return getComputedStyle(document.querySelector("code span.st")).color; }"""
+    page.goto(url, wait_until="load")
+    own = {m: page.evaluate(mode, m) for m in ["light", "dark", "green"]}
+    page.click("input.search")
+    page.keyboard.type(":themes")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("button.swatch")
+    pressed = """[...document.querySelectorAll("button.swatch[aria-pressed=true]")]
+        .map((b) => [b.dataset.codeLight ?? null, b.dataset.codeDark ?? null])"""
+    assert page.evaluate(pressed) == [["", None], [None, ""]]
+    page.click("button.swatch[data-code-dark=gruvbox]")
+    assert page.evaluate(pressed) == [["", None], [None, "gruvbox"]]
+    shown = """(s) => getComputedStyle(document.querySelector(`button.swatch${s} span.st`)).color"""
+    gruvbox = page.evaluate(shown, "[data-code-dark=gruvbox]")
+    # Each button shows its own colours, whatever is in force.
+    assert page.evaluate(shown, "[data-code-dark='']") == own["dark"]
+    assert page.evaluate(shown, "[data-code-light='']") == own["light"]
+    assert gruvbox not in own.values()
+    page.goto(url, wait_until="load")
+    assert {m: page.evaluate(mode, m) for m in own} == own | {"dark": gruvbox}
+    page.goto(server.origin + page.get_attribute("input.search", "data-themes"), wait_until="load")
+    assert page.evaluate(pressed) == [["", None], [None, "gruvbox"]]
+    page.click("button.swatch[data-code-dark='']")
+    page.goto(url, wait_until="load")
+    assert {m: page.evaluate(mode, m) for m in own} == own
+
+
 # The lines below a 404 read at a listing's size. Named after "Error text
 # reads at listing size".
 def test_error_text_reads_at_listing_size(servers, page):

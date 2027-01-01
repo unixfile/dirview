@@ -39,6 +39,38 @@
 	try {
 		colour(localStorage.getItem(colourKey));
 	} catch {}
+	// So are the code themes, one for light pages and one for dark, on the
+	// root as data-code-light and data-code-dark. The program's own
+	// colours set nothing. The themes' page marks the button of each.
+	const codeKeys = { "code-light": "codeLight", "code-dark": "codeDark" };
+	const codeTheme = (key, name) => {
+		if (name) document.documentElement.dataset[codeKeys[key]] = name;
+		else delete document.documentElement.dataset[codeKeys[key]];
+	};
+	const markThemes = () => {
+		for (const attr of Object.values(codeKeys)) {
+			const all = [...document.querySelectorAll("button.swatch")].filter((b) => attr in b.dataset);
+			// A theme a later build lacks leaves the program's own colours.
+			const on = all.find((b) => b.dataset[attr] === document.documentElement.dataset[attr]) || all[0];
+			for (const b of all) b.setAttribute("aria-pressed", b === on);
+		}
+	};
+	try {
+		for (const key in codeKeys) codeTheme(key, localStorage.getItem(key));
+	} catch {}
+	document.addEventListener("DOMContentLoaded", markThemes);
+	document.addEventListener("click", (e) => {
+		const b = e.target.closest && e.target.closest("button.swatch");
+		if (!b) return;
+		const key = Object.keys(codeKeys).find((k) => codeKeys[k] in b.dataset);
+		const name = b.dataset[codeKeys[key]];
+		codeTheme(key, name);
+		markThemes();
+		try {
+			if (name) localStorage.setItem(key, name);
+			else localStorage.removeItem(key);
+		} catch {}
+	});
 	// Column view is kept the same way, on the root as the class columns,
 	// so a doc opens in the view the reader left it in. Only a doc takes
 	// it; the stylesheet does the layout and the section on column view
@@ -123,6 +155,10 @@
 	addEventListener("storage", (e) => {
 		if (e.key === themeKey) theme(e.newValue);
 		if (e.key === colourKey) colour(e.newValue);
+		if (e.key in codeKeys) {
+			codeTheme(e.key, e.newValue);
+			markThemes();
+		}
 		if (e.key === colsKey) setColumns(e.newValue === "on");
 		if (e.key === modeKey) setLeet(e.newValue === "leet");
 	});
@@ -1257,6 +1293,8 @@
 		if (crumbs.length && crumbs[0].getAttribute("href") === "/") add("index", "the served trees", crumbs[0]);
 		for (const b of document.querySelectorAll("details.colour button")) add("colour " + b.dataset.colour, b.title, b);
 		for (const b of document.querySelectorAll("details.theme button")) add(b.dataset.theme, b.title, b);
+		const box = document.querySelector("input[data-themes]");
+		if (box) own("themes", "choose the colours of code, for light and for dark pages", () => location.assign(box.dataset.themes));
 		for (const a of document.querySelectorAll("details.pdf a")) add("pdf " + text(a), "save this page as PDF, " + a.title, a);
 		if (leet()) own("noob", "show the page's frame again", toggleMode);
 		else own("leet", "show only the content and the box", toggleMode);

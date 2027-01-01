@@ -11,7 +11,7 @@
    on the root. */
 /* The menu's buttons declare the palette again, each for itself, so a
    button shows its own mode while another palette is in force. */
-:root, span.menus details.theme button {
+:root, span.menus details.theme button, button.swatch {
   color-scheme: light dark;
   --page: light-dark(#f6f6f6, #1c1c1c);
   --text: light-dark(#1a1a1a, #d6d6d6);
@@ -32,13 +32,17 @@
      where it is defined have one each, comments are muted, keywords bold
      in the text colour, the rest text. Errors keep their red. A palette
      sets the colours of its own; the rules for code spans give the rest
-     the text or the muted colour. */
+     the text or the muted colour.
+     A code theme sets --light-string and the like for light pages, or
+     --dark-string for dark ones. Its rules are in assets/themes.css,
+     and the root's data-code-light and data-code-dark name the themes
+     in force. */
   --syn-alert: light-dark(#ff0000, #ff6b6b);
-  --syn-string: light-dark(#4070a0, #8fb3d9);
-  --syn-function: light-dark(#8a4b08, #e0a060);
-  --syn-type: light-dark(#2c7355, #85c7a3);
-  --syn-number: light-dark(#7b4b9e, #c5a3de);
-  --syn-keyword: light-dark(#9c2c5c, #e08fb0);
+  --syn-string: light-dark(var(--light-string, #4070a0), var(--dark-string, #8fb3d9));
+  --syn-function: light-dark(var(--light-function, #8a4b08), var(--dark-function, #e0a060));
+  --syn-type: light-dark(var(--light-type, #2c7355), var(--dark-type, #85c7a3));
+  --syn-number: light-dark(var(--light-number, #7b4b9e), var(--dark-number, #c5a3de));
+  --syn-keyword: light-dark(var(--light-keyword, #9c2c5c), var(--dark-keyword, #e08fb0));
 }
 /* green is a palette of its own, picked only in the menu: green text on
    near black, soft rather than bright, so a long read does not glare.
@@ -974,12 +978,32 @@ code span.wa { color: var(--muted); } /* Warning */
 /* The rules above are the colour menu's more. none is text alone, few
    leaves types and numbers as text, and full colours keywords, calls,
    constants and builtins too. */
-:root[data-colour="none"] body.code code span[class] { color: inherit; font-weight: normal; }
-:root[data-colour="few"] body.code code span:is(.dt, .bn, .dv, .fl) { color: inherit; }
-:root[data-colour="full"] body.code code span:is(.kw, .cf) { color: var(--syn-keyword); }
-:root[data-colour="full"] body.code code span.ca { color: var(--syn-function); }
-:root[data-colour="full"] body.code code span.cn { color: var(--syn-number); }
-:root[data-colour="full"] body.code code span.bu { color: var(--syn-type); }
+:root[data-colour="none"] body:is(.code, .themes) code span[class] { color: inherit; font-weight: normal; }
+:root[data-colour="few"] body:is(.code, .themes) code span:is(.dt, .bn, .dv, .fl) { color: inherit; }
+:root[data-colour="full"] body:is(.code, .themes) code span:is(.kw, .cf) { color: var(--syn-keyword); }
+:root[data-colour="full"] body:is(.code, .themes) code span.ca { color: var(--syn-function); }
+:root[data-colour="full"] body:is(.code, .themes) code span.cn { color: var(--syn-number); }
+:root[data-colour="full"] body:is(.code, .themes) code span.bu { color: var(--syn-type); }
+/* The code themes stand in two columns, those for light pages and those
+   for dark ones. Each is a button that shows code in its colours on the
+   page it is for, whatever mode is in force. The chosen one has a
+   border in its text colour. */
+body.themes main { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; align-items: start; }
+body.themes section { min-width: 0; }
+body.themes h2.own { margin: 0 0 0.5em; }
+button.swatch { all: unset; display: block; box-sizing: border-box; width: 100%; margin-bottom: 0.4em; padding: 0.5em 0.8em; overflow: hidden;
+  cursor: pointer; color: var(--text); background: var(--page); border: 1px solid var(--rule); text-align: left; hyphens: none;
+  font-family: "Iosevka", "Iosevka web", monospace; font-size: max(0.5em, 11px); font-variant-ligatures: none; line-height: 1.35; }
+button.swatch[data-code-light] { color-scheme: light; }
+button.swatch[data-code-dark] { color-scheme: dark; }
+button.swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+button.swatch:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+button.swatch > span { display: block; color: var(--muted); margin-bottom: 0.3em; }
+button.swatch > code { display: block; font: inherit; white-space: pre; tab-size: 4; }
+/* The program's own colours are no theme, so their button lets go of the ones
+   the root has in force. */
+button.swatch[data-code-light=""] { --light-string: initial; --light-function: initial; --light-type: initial; --light-number: initial; --light-keyword: initial; }
+button.swatch[data-code-dark=""] { --dark-string: initial; --dark-function: initial; --dark-type: initial; --dark-number: initial; --dark-keyword: initial; }
 /* Code in a document keeps the text colour: a document is read as prose,
    and colour in it draws the eye from the words. Bold stays. */
 body.doc code span[class] { color: inherit; }

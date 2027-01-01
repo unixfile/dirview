@@ -2,6 +2,14 @@
 
 Code pages are highlighted by the language the file name gives, in few colours: strings in one colour, a function's name where it is defined in another, types and numbers in one each, comments muted, keywords bold in the text colour, and the rest as text, calls included. The `colour` menu above the search box, beside the colour mode, sets how much is coloured: `none` is text alone, `few` leaves types and numbers as text, `more` is the default, and `full` colours keywords, calls, constants and builtins too. The command list offers each, eg `:colour few`, and the browser keeps the choice per server address. A fenced block in a document is parsed the same way but shows in the text colour, since a document is read as prose; only bold keywords remain.
 
+## Code themes
+
+`:themes` in the search box opens a page of code themes, 32 for light pages and 46 for dark ones. Each shows a few lines of Go in its colours. Pick one on each side, and every code page takes it in the mode it is for. drvu's own colours come first on each side, and picking them drops the theme. The browser keeps the choice per server address.
+
+The themes are chroma's. A theme here sets the colours of strings, function names, types, numbers and keywords. The background, the text and the comments stay drvu's, so a theme looks plainer than in an editor. Keywords take their colour only with the `colour` menu at `full`. Green keeps its own colours.
+
+A colour that reads poorly on drvu's background, under a contrast of 4.5 to 1, is darkened or lightened until it reaches that. `make themes` writes the themes to `assets/themes.css`.
+
 ## Highlighting speed
 
 [reglex](https://github.com/unixfile/reglex), drvu's sister project, lexes the code. It turns the rules of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go, into compiled lexers that give chroma's tokens at a small part of the time; its [README](https://github.com/unixfile/reglex#readme) has the figures. `make bench BENCH=CodePage` times whole code pages here.

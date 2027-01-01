@@ -26,8 +26,9 @@ var fontsCSS []byte
 var mainCSS []byte
 
 // styleCSS is the stylesheet pages link: the font faces, which make fonts
-// writes, then the program's own rules.
-var styleCSS = append(append([]byte{}, fontsCSS...), mainCSS...)
+// writes, the code themes, which make themes writes, then the program's
+// own rules.
+var styleCSS = slices.Concat(fontsCSS, themesCSS, mainCSS)
 
 // styleURL names the stylesheet by a hash of its content, so the browser
 // keeps it for a year and a binary with a changed stylesheet links a new
@@ -51,12 +52,13 @@ var layoutHTML string
 var fontFS embed.FS
 
 var layout = template.Must(template.New("layout").Funcs(template.FuncMap{
-	"liveJS":   func() template.JS { return template.JS(liveJS) },
-	"styleURL": func() string { return styleURL },
-	"ownPath":  func() string { return ownPath },
-	"rootPath": func() string { return rooted("/") },
-	"progName": func() string { return progName },
-	"pdfMenu":  pdfMenu,
+	"liveJS":    func() template.JS { return template.JS(liveJS) },
+	"styleURL":  func() string { return styleURL },
+	"ownPath":   func() string { return ownPath },
+	"rootPath":  func() string { return rooted("/") },
+	"themesURL": themesURL,
+	"progName":  func() string { return progName },
+	"pdfMenu":   pdfMenu,
 }).Parse(layoutHTML))
 
 // csp forbids every script but live reload's, which it names by hash.
@@ -256,6 +258,7 @@ func (s *server) handler() http.Handler {
 	} else if s.bugForm != nil && !bugOff && !s.shared {
 		mux.HandleFunc("POST "+ownPath+"bug", s.bugForm)
 	}
+	mux.HandleFunc("GET "+themesURL(), s.serveThemes)
 	mux.HandleFunc("GET "+ownPath+"live", s.handleLive)
 	mux.HandleFunc("GET /", s.handlePath)
 	// The web address's confirm page posts to start a read.

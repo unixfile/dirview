@@ -1,4 +1,4 @@
-.PHONY: all build syntax fonts tlds run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax deb-pdf install-deb install-all uninstall-deb
+.PHONY: all build syntax fonts tlds themes run test blackbox docker-test docker-debs bench clean install uninstall live deb deb-syntax deb-pdf install-deb install-all uninstall-deb
 
 # NAME holds the program's name, which the binaries, units and paths
 # below take. The project's name is the module's, which the Debian
@@ -38,6 +38,12 @@ fonts:
 tlds:
 	curl -fsS -o assets/tlds.txt.new https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 	mv assets/tlds.txt.new assets/tlds.txt
+
+# themes writes the code themes, assets/themes.css, from the styles of the
+# chroma that go.mod names. Run it when chroma or a page colour changes;
+# a test fails until then. Its output is committed.
+themes:
+	go run ./assets/themes
 
 # run serves this directory from build/ with --debug, on port 8080 beside
 # an installed server on port 80. A server already there is replaced by
