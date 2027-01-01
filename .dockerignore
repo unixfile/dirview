@@ -9,3 +9,5 @@ csi
 *.test
 tests/.venv
 **/__pycache__
+.env
+.env.secrets
