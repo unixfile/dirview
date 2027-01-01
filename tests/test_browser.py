@@ -924,8 +924,14 @@ def test_copy_and_share_stand_in_the_more_menu(servers, page):
     assert "#:~:text=" in page.evaluate("wrote[0]")
     line.click()
     copy.click()
-    page.wait_for_selector("details.more > summary:text-is('copied')")
+    # The line may still say copied from the share, so the copy itself
+    # is waited for.
+    for _ in range(100):
+        if page.evaluate("wrote.length") == 2:
+            break
+        page.wait_for_timeout(20)
     assert page.evaluate("wrote.length") == 2
+    page.wait_for_selector("details.more > summary:text-is('copied')")
     page.wait_for_selector("details.more > summary:text-is('more')")
     line.click()
     page.keyboard.press("Escape")
