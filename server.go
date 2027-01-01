@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"html/template"
@@ -41,6 +42,15 @@ var styleFile = func() string {
 	return "style." + hex.EncodeToString(sum[:6]) + ".css"
 }()
 
+// iconSVG is the tab's icon, the stethoscope emoji, for Dr. Vu. Pages
+// carry it whole, so it costs no request and a stopped server's last page
+// keeps it.
+//
+//go:embed assets/icon.svg
+var iconSVG []byte
+
+var iconURL = template.URL("data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(iconSVG))
+
 //go:embed assets/layout.html
 var layoutHTML string
 
@@ -54,6 +64,7 @@ var fontFS embed.FS
 var layout = template.Must(template.New("layout").Funcs(template.FuncMap{
 	"liveJS":    func() template.JS { return template.JS(liveJS) },
 	"styleURL":  func() string { return styleURL },
+	"iconURL":   func() template.URL { return iconURL },
 	"ownPath":   func() string { return ownPath },
 	"rootPath":  func() string { return rooted("/") },
 	"themesURL": themesURL,

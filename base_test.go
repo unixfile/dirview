@@ -89,7 +89,7 @@ func crawl(t *testing.T, h http.Handler, base, start string, follow func(*url.UR
 			t.Fatalf("%s: %v", from, err)
 		}
 		to, err := u.Parse(ref)
-		if err != nil || to.Host != "" && to.Host != u.Host {
+		if err != nil || to.Host != "" && to.Host != u.Host || to.Scheme == "data" {
 			return nil
 		}
 		if !strings.HasPrefix(to.Path, base+"/") {

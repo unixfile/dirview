@@ -1,6 +1,9 @@
 package dirview
 
 import (
+	"bytes"
+	"encoding/base64"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -281,6 +284,22 @@ func TestStopWithdrawsOneTree(t *testing.T) {
 	}
 	if got[0] == tr {
 		t.Fatal("withdrew the wrong tree")
+	}
+}
+
+// Every page carries the tab's icon, whatever kind it is.
+func TestPagesCarryTheIcon(t *testing.T) {
+	s, _, _ := serveTree(t)
+	h := s.handler()
+	for _, p := range []string{"/", "/a/", "/a/nope.md"} {
+		m := regexp.MustCompile(`<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml;base64,([^"]+)">`).FindStringSubmatch(html.UnescapeString(get(h, p).Body.String()))
+		if m == nil {
+			t.Errorf("%s has no icon", p)
+			continue
+		}
+		if b, err := base64.StdEncoding.DecodeString(m[1]); err != nil || !bytes.Equal(b, iconSVG) {
+			t.Errorf("%s: icon %q, %v", p, b, err)
+		}
 	}
 }
 

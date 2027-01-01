@@ -132,6 +132,8 @@ The header, listings and drvu's own messages are mono; documents keep the serif.
 
 Every page keeps one width, 58ch of the body font, and keeps space for a scrollbar, so the header holds still from page to page. Code is smaller than the body text and never under 11px. A code block in a document fits 99 columns in that width, and so does a diff, its leading sign included. A code page fits 104: a line number of up to four digits, a space and 99 columns of code. Longer lines scroll. A table in a document takes the size of its code blocks, so a row of 99 characters fits.
 
+The tab's icon is a stethoscope, 🩺, for Dr. Vu. The system's emoji font draws it, so it looks different from machine to machine. Each page carries it, so it takes no request.
+
 ## Fonts
 
 Pages load no fonts from the network. STIX Two Text, the serif, and Iosevka, the mono, come from the machine when installed. Otherwise they come from subsets built into drvu, which the browser caches for a year.

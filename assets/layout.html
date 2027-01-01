@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+<link rel="icon" type="image/svg+xml" href="{{iconURL}}">
 {{if .Stopped}}<style>{{.Style}}</style>{{else}}<link rel="stylesheet" href="{{styleURL}}">{{end}}
 {{with .Feed}}<link rel="alternate" type="application/rss+xml" title="{{$.Title}}" href="{{.}}">
 {{end}}{{with .Live}}<script data-live="{{if not $.Fixed}}{{.}}{{end}}">{{liveJS}}</script>
