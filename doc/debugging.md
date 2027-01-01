@@ -23,6 +23,14 @@ bug 7 comment: "after a restart"
 
 `--no-bug` hides the button and refuses reports. A share never shows it, so no visitor writes files on your machine.
 
+## The bug word
+
+`drvu-public` shows no bug button, but it can hide one behind a word. Set `DRVU_BUG_WORD` where the server starts, eg `DRVU_BUG_WORD=sesame`. Type `:sesame` in a page's search box and press Enter: the page is reported, the comment field opens and that browser keeps the button on every page. Give the word again to hide it. Pick a word no command in the list matches, since a match runs first.
+
+No page or script names the word; the server checks it. Without the variable the server takes no reports. Letters, digits, `-` and `_` are allowed, and case does not matter.
+
+Treat the word as a nuisance guard, not a password: anyone who guesses it can file. The server stops at 100 reports or 200 MB, and answers `507` until you delete some. Reports land below `$XDG_STATE_HOME`, as above, so a service needs a state directory it can write.
+
 ## Build stamp
 
 With `--debug`, each page says when its binary was built and how many seconds ago, the commit it was built from and how long the page took to render, eg `built 12:49, 108 s ago, from 1aa282c+modified, rendered in 3.3 ms`. It sits small and faint above the header, so a glance tells which build served the page.

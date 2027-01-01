@@ -9,11 +9,9 @@ import (
 )
 
 // readerOnly names code of the features the public executable leaves out:
-// the bug button, opening a browser, the stop buttons, the index of
+// opening a browser, the stop buttons, the index of
 // servers, --restart, -l, --kill, detaching, locks and the registry.
 var readerOnly = []string{
-	"(*server).handleBug",
-	"fileBug",
 	"openBrowser",
 	"(*server).handleStop",
 	"(*server).serveIndex",

@@ -83,11 +83,11 @@ The search box on a listing filters the repos it lists, by name, and asks nobody
 
 `drvu-public --disk=SIZE -a ADDR` serves online repos to anyone who reaches the address, eg through Caddy in front of it. It serves no tree from the machine and no other address, and it runs in the foreground for a service manager. `--share=HOST` binds a public address directly instead. `--base=/drvu` puts every URL below `/drvu`, for a proxy that gives drvu only that part of a domain; the proxy passes the path on whole. On start it prints its root URL, base included, and on stderr a repo's URL below it, eg `http://127.0.0.1:8080/github.com/junegunn/fzf/`. `drvu-public --help` ends with examples for a proxy, a proxy with a base and no proxy.
 
-`drvu-public` is an executable of its own, built from the code `drvu` uses for online repos. It does not contain the bug button, the stop buttons, the index of servers, the browser launch, `--restart`, `-l`, `--kill`, `-p` or locks, so no flag or request can reach them. `make test` reads the binary's symbols and fails if one of them is there. `drvu --public` is gone and says where it went.
+`drvu-public` is an executable of its own, built from the code `drvu` uses for online repos. It does not contain the stop buttons, the index of servers, the browser launch, `--restart`, `-l`, `--kill`, `-p` or locks, so no flag or request can reach them. `make test` reads the binary's symbols and fails if one of them is there. `drvu --public` is gone and says where it went.
 
 A visitor learns nothing of the machine or of what others read. Its pages hold the same box, and `/` says how to read a repo. Pages write the cache's paths from `cache/`, git's errors included. 
 
-No page has a stop or bug button, nothing opens a browser, and any Host header is answered, since nothing local is there to protect.
+No page has a stop button, and the bug button hides until a reader gives the [bug word](debugging.md#the-bug-word). Nothing opens a browser, and any Host header is answered, since nothing local is there to protect.
 
 `--disk` is required, since any visitor can make drvu clone. A clone, fetch or checkout stops once the repo outgrows it or after 10 minutes, so a forge that sends without end cannot fill the disk or hold a clone's place. A stop kills every git process the fetch started. git in the cache runs no automatic gc or maintenance, since a full repack of a large repo can hold the server at its memory limit for hours.
 

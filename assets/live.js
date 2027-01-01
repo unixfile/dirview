@@ -306,6 +306,7 @@
 				const held = document.activeElement === box();
 				document.title = next.title;
 				document.body.replaceWith(document.adoptNode(next.body));
+				showBug();
 				sizeType();
 				mount();
 				fit();
@@ -1032,7 +1033,64 @@
 			sessionStorage.setItem(trailKey, JSON.stringify(list.slice(-maxTrail)));
 		} catch {}
 	};
+	// On a public server the button hides behind a word its keeper set.
+	// No page names the word: the palette asks the server about a command
+	// it does not know, and a browser that gave the word keeps it and
+	// shows the button, until the word is given again.
+	const wordKey = "bugword";
+	const bugWord = () => {
+		try {
+			return localStorage.getItem(wordKey) || "";
+		} catch {
+			return "";
+		}
+	};
+	const bugURL = () => {
+		const css = document.querySelector('link[rel="stylesheet"]');
+		return css && new URL("bug", css.href).pathname;
+	};
+	const wordHeader = (word) => (word ? { "X-Bug-Word": word } : {});
+	const postBug = (b, body) => fetch(b.dataset.post, { method: "POST", headers: wordHeader(bugWord()), body });
+	const showBug = () => {
+		const url = bugURL();
+		if (!bugWord() || !url || document.querySelector("button.bug")) return;
+		const p = document.createElement("p");
+		p.className = "bug";
+		const b = document.createElement("button");
+		b.className = "bug";
+		b.dataset.post = url;
+		b.title = "report a bug in this site; the page and the selected text go with it";
+		b.textContent = "report bug";
+		p.append(b);
+		document.body.append(p);
+	};
+	const askWord = (word) => {
+		if (!/^[\w-]+$/.test(word)) return;
+		if (word === bugWord()) {
+			localStorage.removeItem(wordKey);
+			for (const p of document.querySelectorAll("p.bug")) p.remove();
+			clearSearch();
+			return;
+		}
+		const url = bugURL();
+		if (!url || (document.querySelector("button.bug") && !bugWord())) return;
+		fetch(url, { headers: wordHeader(word) }).then(
+			(r) => {
+				if (r.status !== 204) return;
+				try {
+					localStorage.setItem(wordKey, word);
+				} catch {
+					return;
+				}
+				clearSearch();
+				showBug();
+				document.querySelector("button.bug").click();
+			},
+			() => {},
+		);
+	};
 	document.addEventListener("DOMContentLoaded", () => {
+		showBug();
 		if (!document.querySelector("button.bug")) return;
 		const nav = performance.getEntriesByType("navigation")[0];
 		step("load " + location.href + " " + (nav ? nav.type : "unknown"));
@@ -1079,7 +1137,7 @@
 			done = true;
 			f.remove();
 			if (commented || note) return;
-			fetch(b.dataset.post, { method: "POST", body: new URLSearchParams({ bug: n, withdraw: "1" }) }).then(
+			postBug(b, new URLSearchParams({ bug: n, withdraw: "1" })).then(
 				(r) => bugSaid(b, r.ok ? "bug " + n + " withdrawn, no comment" : "withdraw failed"),
 				() => bugSaid(b, "withdraw failed"),
 			);
@@ -1089,7 +1147,7 @@
 			if (e.key !== "Enter" || !f.value.trim()) return;
 			const body = new URLSearchParams({ bug: n, comment: f.value.trim() });
 			end(true);
-			fetch(b.dataset.post, { method: "POST", body }).then(
+			postBug(b, body).then(
 				(r) => bugSaid(b, r.ok ? "comment on bug " + n + " added" : "comment failed"),
 				() => bugSaid(b, "comment failed"),
 			);
@@ -1115,7 +1173,7 @@
 			page: "<!doctype html>\n" + page.outerHTML,
 		});
 		for (const t of trail()) body.append("step", t);
-		fetch(b.dataset.post, { method: "POST", body })
+		postBug(b, body)
 			.then((r) => (r.ok ? r.text() : Promise.reject()))
 			.then(
 				(n) => {
@@ -1414,6 +1472,7 @@
 			case "Enter": {
 				if (inBox && palOn()) {
 					if (walk.length) runCommand(i >= 0 ? sel : walk[0]);
+					else askWord(b.value.slice(1).trim().toLowerCase());
 					break;
 				}
 				if (!inBox && e.target.closest && e.target.closest("a, button, summary")) return;

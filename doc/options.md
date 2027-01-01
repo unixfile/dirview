@@ -21,7 +21,7 @@
 - `-V`, `--version`: print when the binary was built and the commit it came from, as the stamp says it, eg `drvu built 2026-10-21 12:49, from 1aa282c+modified`
 - `-h`, `--help`: print the options
 
-`drvu-public` takes six of these: `-a`, `--share`, `--disk`, which it requires, `--cache`, `--debug` and `--base`, with `-V` and `-h`. It takes no directory. `drvu-public --help` prints them, and `doc/online-repos.md` says what it serves.
+`drvu-public` takes six of these: `-a`, `--share`, `--disk`, which it requires, `--cache`, `--debug` and `--base`, with `-V` and `-h`. It takes no directory. `DRVU_BUG_WORD` lets it take bug reports, see `doc/debugging.md`. `drvu-public --help` prints them, and `doc/online-repos.md` says what it serves.
 
 Options follow GNU style. Short ones combine, as in `-pa 127.31.1.2`, and options may follow the directory. Optional values go joined, as in `--share=192.168.1.5`; with a space the address would be read as the directory, and drvu says so. `-f` and `-n` mean force and dry run in every tool of the author's, so `--foreground` and `--no-open` have no short form. The help text is written in docopt notation, except that docopt has no way to write the optional `=HOST`.
 

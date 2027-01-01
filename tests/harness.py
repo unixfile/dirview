@@ -112,14 +112,14 @@ def free_port():
 class Server:
     """One running binary. origin is where its repos answer."""
 
-    def __init__(self, home, exe, argv, origin, listens):
+    def __init__(self, home, exe, argv, origin, listens, env={}):
         self.origin = origin
         self.home = home
         self.log = home / "stderr"
         self.proc = subprocess.Popen(
             [str(exe), *argv],
             cwd=home,
-            env=environment(home),
+            env=environment(home) | env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=self.log.open("w"),
@@ -157,6 +157,7 @@ class Server:
 
 
 # public: the executable the README names for the open web.
+# public-bugs: the same, taking bug reports behind a word.
 # default: a reader's server, as wwwvm's unit runs it, whose online repos
 # answer on the .2 beside the user's default address.
 def start(form, home):
@@ -165,9 +166,10 @@ def start(form, home):
     for key, files in SEEDED.items():
         seed(cache, key, files)
     port = free_port()
-    if form == "public":
+    if form in ("public", "public-bugs"):
+        env = {binary().name.upper() + "_BUG_WORD": "sesame"} if form == "public-bugs" else {}
         return Server(home, public_binary(), ["--disk=1G", "-a", f"127.0.0.1:{port}"],
-                      f"http://127.0.0.1:{port}", ("127.0.0.1", port))
+                      f"http://127.0.0.1:{port}", ("127.0.0.1", port), env)
     if form == "default":
         n = os.getuid() - 1000
         if not 0 <= n <= 255:

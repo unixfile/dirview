@@ -88,6 +88,7 @@ type server struct {
 	stopForm http.HandlerFunc
 	bugForm  http.HandlerFunc
 	pdf      func(w http.ResponseWriter, r *http.Request, t *tree, name string)
+	bugWord  string // the word that opens the bug form on a public server, or ""
 	index    func(w http.ResponseWriter, r *http.Request, status int, msg string)
 	origin   func(t *tree, name string) string
 }
@@ -248,7 +249,11 @@ func (s *server) handler() http.Handler {
 		mux.HandleFunc("POST "+ownPath+"stop", s.stopForm)
 	}
 	// The bug button is on every page but a share's, unless --no-bug.
-	if s.bugForm != nil && !bugOff && !s.shared {
+	// A public server takes reports only with its bug word.
+	if s.bugWord != "" {
+		mux.HandleFunc("GET "+ownPath+"bug", s.askBugWord)
+		mux.HandleFunc("POST "+ownPath+"bug", s.guardedBug)
+	} else if s.bugForm != nil && !bugOff && !s.shared {
 		mux.HandleFunc("POST "+ownPath+"bug", s.bugForm)
 	}
 	mux.HandleFunc("GET "+ownPath+"live", s.handleLive)

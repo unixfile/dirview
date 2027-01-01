@@ -52,7 +52,8 @@ Examples:
 
 It serves only repos fetched from a forge, never a tree here, in the
 foreground, to anyone who reaches the address. It lists no cache, shows no
-stop or bug button and opens nothing. A repo's path follows the address,
+stop button and opens nothing. With a word in @ENV@BUG_WORD, typing : and
+the word in a page's search box shows a bug button in that browser. A repo's path follows the address,
 eg http://127.0.0.1:8080/github.com/junegunn/fzf/.
 `)
 
@@ -88,10 +89,15 @@ func Public() {
 		os.Exit(failNow(errnoOf(err), err.Error()))
 	}
 	c.ep = ep
+	word, err := bugWord()
+	if err != nil {
+		noteRun()
+		os.Exit(failNow(errnoOf(err), err.Error()))
+	}
 	setBase(c.base)
 	setLogEndpoint(endpointName(ep))
 	noteRun()
-	os.Exit(servePublic(c))
+	os.Exit(servePublic(c, word))
 }
 
 // parsePublicArgs reads the public executable's options as parseArgs
@@ -197,10 +203,10 @@ func parsePublicArgs(args []string) (config, error) {
 // servePublic serves online repos on c.ep until a signal, for strangers:
 // no tree of the machine, no registry, no lock and no other address. A
 // service manager keeps it running, so it never detaches. Its server is
-// never made local, so the executable holds no stop form, bug form or
-// index, and it prints its URL itself, since the reporter can open a
+// never made local, so the executable holds no stop form and no index. It
+// takes bug reports only behind word, when that is set, see takeBugs. It prints its URL itself, since the reporter can open a
 // browser.
-func servePublic(c config) int {
+func servePublic(c config, word string) int {
 	logInfo("public server starts on %s: %s", c.ep, build())
 	go warmLexers()
 	debugOn, bugOff = c.debug, true
@@ -229,6 +235,11 @@ func servePublic(c config) int {
 	publicNet.Store(true)
 	w.slots = make(chan struct{}, cloneSlots)
 	w.srv.live = newLive()
+	w.srv.about = newAbout(c.ep)
+	if word != "" {
+		w.srv.takeBugs(word)
+		logInfo("takes bug reports from readers who hold %s", bugWordEnv)
+	}
 	w.expireLoop()
 	httpd := &http.Server{Handler: w.srv.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog: log.New(logWriter{}, "", 0)}

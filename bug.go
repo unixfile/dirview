@@ -120,6 +120,11 @@ func (s *server) bugState() [][2]string {
 		{"started", started},
 		{"command", commandLine(os.Args[1:])},
 	}
+	// A public server's trees are its cache, which says nothing of a bug
+	// but what others read.
+	if s.public {
+		return fields
+	}
 	for i, t := range s.list() {
 		fields = append(fields, [2]string{"tree." + strconv.Itoa(i), t.dir})
 	}

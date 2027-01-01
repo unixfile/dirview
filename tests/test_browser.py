@@ -1936,3 +1936,37 @@ def test_a_listing_in_part_links_the_wider_search(servers, page):
     assert got == ["search all of big on GitHub", "nothing found, searched 300 repos"], got
     page.keyboard.press("Enter")
     page.wait_for_url("**/main.go")
+
+
+# A public server's bug button hides behind a word. A wrong word does
+# nothing; the right one files a report and keeps the button in that
+# browser, on other pages too, until it is given again.
+def test_a_word_in_the_palette_shows_the_public_bug_button(servers, page):
+    server = servers("public-bugs")
+    url = server.origin + "/forge.invalid/acct/r/"
+    page.goto(url, wait_until="load")
+
+    def give(word):
+        page.fill("input.search", ":" + word)
+        page.keyboard.press("Enter")
+
+    assert page.locator("button.bug").count() == 0
+    with page.expect_response("**/bug") as asked:
+        give("wrongword")
+    assert asked.value.status == 403
+    assert page.locator("button.bug").count() == 0 and page.input_value("input.search") == ":wrongword"
+    give("sesame")
+    page.wait_for_selector("button.bug:text-is('bug 1 filed')")
+    page.keyboard.type("the tree is crooked")
+    with page.expect_response("**/bug") as sent:
+        page.keyboard.press("Enter")
+    assert sent.value.status == 204
+    kv = next(server.home.glob("state/*/bugs/1.kv")).read_text()
+    assert "comment.0 the tree is crooked" in kv and "sesame" not in kv
+    assert "sesame" not in next(server.home.glob("state/*/bugs/1.html")).read_text()
+    page.goto(url + "README.md", wait_until="load")
+    assert page.locator("button.bug").inner_text() == "report bug"
+    give("sesame")
+    page.wait_for_selector("button.bug", state="detached")
+    page.reload(wait_until="load")
+    assert page.locator("button.bug").count() == 0

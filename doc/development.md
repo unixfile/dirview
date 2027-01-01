@@ -12,7 +12,7 @@ To read with the code under development, run `make live` after a commit. Every r
 
 The root directory is a library package. Each executable has only its main under `cmd/`: `cmd/local` builds `drvu`, the reader, and `cmd/public` builds `drvu-public`, for the open web. `make build` builds both into `build/`.
 
-The public executable leaves a feature out by never calling it, and the linker drops code that no call leads to. A server gets the stop form, the bug form and the index only through `local()`, which the public start never calls. `TestPublicLeavesOutTheReadersFeatures` builds both and reads their symbols: the public one must hold none of the listed names and the reader every one.
+The public executable leaves a feature out by never calling it, and the linker drops code that no call leads to. A server gets the stop form and the index only through `local()`, which the public start never calls. `TestPublicLeavesOutTheReadersFeatures` builds both and reads their symbols: the public one must hold none of the listed names and the reader every one.
 
 ## The names
 
