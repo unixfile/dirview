@@ -31,6 +31,8 @@ Escape clears the query and brings the page back. With an empty box and no menu 
 
 Up and Down move a highlight through a listing's entries, or through a search's matches and results, and Enter opens it. A match opens at its place in the whole page. The highlight survives a reload.
 
+A listing's views row, `ls`, `ls -l` and `<(git log)`, is one line to the keys. Up and Down pass it in one step, and Left and Right move along it. From its first link Left goes up, and on its last link Right opens it.
+
 The index has no box, but the arrows and Enter work there too: they walk the trees of every server and then the link to the online repos. Left from a tree's root leads to the index with that tree highlighted.
 
 While the box holds anything, a command's colon included, Left and Right move its cursor. After a click in code or a table that scrolls sideways, they scroll it. With nothing to walk, Up, Down and Space scroll the page.

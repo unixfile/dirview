@@ -522,6 +522,48 @@ def test_left_and_right_walk_the_hierarchy(servers, page):
     assert page.url == url + "a.md"
 
 
+# The views row, ls, ls -l and <(git log), is one line to the keys: Left
+# and Right move along it, Up and Down pass it in one step. At its ends
+# Left goes up and Right opens, and a held key does neither.
+@pytest.mark.parametrize("columns", [False, True])
+def test_the_keys_move_along_the_views_row(servers, page, columns):
+    url = hist_repo(servers("default"), "views-row" + ("-cols" if columns else ""))
+    page.goto(url, wait_until="load")
+    if columns:
+        page.click("span.menus button.columns")
+        page.click("input.search")
+    at = lambda: page.inner_text("ul.listing a.sel")
+    hold = lambda key: page.evaluate("""(key) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key, repeat: true, bubbles: true, cancelable: true }))""", key)
+    for key, want in (("Down", "ls -l"), ("Right", "<(git log)"), ("Left", "ls -l"), ("Right", "<(git log)"), ("Up", "<(git log)"), ("Down", "../"), ("Up", "ls -l"), ("Down", "../"), ("Down", ".git/")):
+        page.keyboard.press("Arrow" + key)
+        assert (key, at()) == (key, want)
+        # The ring stands on the link in the row, and on a whole entry.
+        ring = page.evaluate("""(() => { const a = document.querySelector("a.sel"); return [a, a.parentNode].map((el) => getComputedStyle(el).outlineStyle); })()""")
+        assert ring == (["solid", "none"] if want in ("ls -l", "<(git log)") else ["none", "solid"]), (want, ring)
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("ArrowUp")
+    hold("ArrowLeft")
+    page.wait_for_timeout(200)
+    assert page.url == url and at() == "ls -l"
+    page.keyboard.press("ArrowRight")
+    hold("ArrowRight")
+    page.wait_for_timeout(200)
+    assert page.url == url and at() == "<(git log)"
+    with page.expect_navigation():
+        page.keyboard.press("ArrowRight")
+    assert page.url == url + "?log"
+    # Left from the history comes back to its link, and from the row's
+    # first link goes up.
+    with page.expect_navigation():
+        page.keyboard.press("ArrowLeft")
+    page.wait_for_selector("ul.listing a.sel")
+    assert page.url == url and at() == "<(git log)"
+    page.keyboard.press("ArrowLeft")
+    with page.expect_navigation():
+        page.keyboard.press("ArrowLeft")
+    assert page.url == url.rsplit("/", 2)[0] + "/"
+
+
 # The index has no box and no listing, yet the keys carry over: Left from
 # a tree's root goes there with the tree highlighted, Right and Enter open
 # it, and Down goes on to the online repos.
@@ -1163,10 +1205,13 @@ def test_a_listing_reads_in_columns_as_ls_sets_them(servers, wide):
     wide.wait_for_timeout(100)
     assert wide.evaluate("""parseFloat(getComputedStyle(document.querySelector("main")).columnWidth)""") == pytest.approx(got["width"], abs=1)
     assert wide.evaluate("""!document.querySelector("div.found") && !document.querySelector("main.searched") && document.querySelector("main > ul.listing").offsetParent !== null""")
-    # The entries take the type of a doc's columns, 0.7 of 1.5vw, and the
-    # views row keeps the page's.
-    sizes = wide.evaluate("""["li:not(.cmds) a", "li.cmds a"].map((q) => parseFloat(getComputedStyle(document.querySelector("ul.listing " + q)).fontSize))""")
-    assert sizes == [pytest.approx(0.7 * 28.8, abs=0.1), pytest.approx(0.7 * 38, abs=0.1)], sizes
+    # The entries keep one type however wide the window is, as bug report
+    # 44 asked, and the views row keeps the page's.
+    for width, views in ((1100, 0.7 * 33), (1657, 0.7 * 38), (1920, 0.7 * 38), (3840, 0.7 * 38)):
+        wide.set_viewport_size({"width": width, "height": 1200})
+        wide.wait_for_timeout(400)
+        sizes = wide.evaluate("""["li:not(.cmds) a", "li.cmds a"].map((q) => parseFloat(getComputedStyle(document.querySelector("ul.listing " + q)).fontSize))""")
+        assert sizes == [pytest.approx(20, abs=0.1), pytest.approx(views, abs=0.1)], (width, sizes)
 
 
 # A listing of short names takes columns as narrow as its names; the

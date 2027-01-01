@@ -1400,7 +1400,9 @@
 	// opens it, or the first one during a search. Left and Right stay with
 	// the box's caret while it holds anything, the palette's colon too. An
 	// empty box's caret has nowhere to go, so there Left goes up to the
-	// last linked crumb and Right opens the highlighted entry. In column
+	// last linked crumb and Right opens the highlighted entry. The views
+	// row, ls, ls -l and <(git log), is one line: Left and Right move along
+	// it before they go up or open, and Up and Down pass it in one step. In column
 	// view they move a column instead, or in a listing with an entry
 	// highlighted the highlight, and Left goes up from the first column. A
 	// held key never goes up, so it stops at the first column and climbs
@@ -1463,6 +1465,7 @@
 		}
 		const walk = walkable();
 		const i = walk.indexOf(sel);
+		const views = (el) => (!q && el && el.closest("li.cmds")) || null;
 		// across moves a listing's highlight to the entry beside it in the
 		// next column, or the column before, as a file manager's columns
 		// do: the one whose top is nearest. Past the last column it goes
@@ -1484,8 +1487,19 @@
 			case "ArrowUp":
 				disarm();
 				if (walk.length) {
-					if (e.key === "ArrowDown") select(walk[Math.min(i + 1, walk.length - 1)]);
-					else select(walk[i < 0 ? walk.length - 1 : Math.max(i - 1, 0)]);
+					const row = views(walk[i]);
+					let to = i;
+					if (e.key === "ArrowDown") {
+						do to++;
+						while (row && views(walk[to]) === row);
+					} else {
+						to = i < 0 ? walk.length - 1 : Math.max(i - 1, 0);
+						// The row is entered at its first link, and is
+						// the top, so Up in it stays.
+						if (row) to = i;
+						else while (to > 0 && views(walk[to]) && views(walk[to - 1]) === views(walk[to])) to--;
+					}
+					select(walk[to] || walk[Math.max(i, 0)]);
 					if (b) b.focus({ preventScroll: true });
 				} else if (columnar()) shift(e.key === "ArrowDown" ? 1 : -1);
 				else if (inBox) scrollBy(0, e.key === "ArrowDown" ? 40 : -40);
@@ -1496,6 +1510,12 @@
 				if (e.shiftKey || (b && b.value !== "") || document.querySelector("span.menus details[open]")) return;
 				if (openMenu()) {
 					if (e.key === "ArrowRight" && i >= 0) location.href = sel.href;
+				} else if (views(walk[i])) {
+					const to = walk[i + (e.key === "ArrowRight" ? 1 : -1)];
+					if (views(to) === views(sel)) select(to);
+					else if (e.repeat) break;
+					else if (e.key === "ArrowLeft") up();
+					else location.href = sel.href;
 				} else if (columnar()) {
 					const entry = listed() && walk.length && i >= 0;
 					if (e.key === "ArrowLeft" && (entry ? colOf(grid(), sel) : atCol()) <= 0) {

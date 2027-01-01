@@ -650,10 +650,11 @@ p.unfound { color: var(--muted); font-size: 0.8em; }
    Tab reached. */
 .sel, ul.listing a:focus-visible { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 /* In a list the highlight frames the row a key would open, not the
-   link's words, since the whole row is the target. */
-li:has(> a.sel), table.locks td:has(> a.sel), ul.listing li:has(> a:focus-visible) { outline: 1px solid var(--muted); outline-offset: 0.15em; }
+   link's words, since the whole row is the target. The views row holds
+   several links, so there it frames the link. */
+li:not(.cmds):has(> a.sel), table.locks td:has(> a.sel), ul.listing li:not(.cmds):has(> a:focus-visible) { outline: 1px solid var(--muted); outline-offset: 0.15em; }
 ol.versions > li:has(> a.sel) { outline-offset: -1px; }
-li > a.sel, td > a.sel, ul.listing li > a:focus-visible { outline: none; }
+li:not(.cmds) > a.sel, td > a.sel, ul.listing li:not(.cmds) > a:focus-visible { outline: none; }
 /* The line that says the server is gone floats over the top of the page,
    so nothing moves, and stays until a server answers. The one that says
    a new server answered fades over three seconds. */
@@ -718,7 +719,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
    takes the class cols away, and the page reads as without the view. A
    code page's view links head the first column under the header, and its head is a doc's column wide, whatever the code's column.
    A listing's columns are as wide as its longest entry, as ls sets them,
-   and its type is that of a doc's columns. Its head, in the page's type, heads the first column, as a doc's does, at the
+   and its type is 20px at most, whatever the window. Its head, in the page's type, heads the first column, as a doc's does, at the
    page's width, so it spans the tops of the columns under it; while a
    search hides the columns it stands above its results. The strip
    starts at the window's left margin, its columns 2em apart as ls packs
@@ -785,7 +786,7 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.code.cols:not(:has(> main[hidden])) > div.search { width: min(var(--head-w), 100vw - 2em); }
 :root.columns body.code.cols main div.view { position: static; }
 :root.columns body.code.cols main :is(details.latest, div.view) { break-inside: avoid; break-after: avoid; }
-/* A listing: the type of a doc's columns, and a strip the script fits to the
+/* A listing: one type, and a strip the script fits to the
    entries. It starts at the window's left margin, the body's padding
    from the window's edge, however wide it is. --lead is how far left of
    the page it starts. The strip's stand-in without the script spans the
@@ -794,12 +795,11 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
   --strip: max(round(down, 100vw - 2em + var(--colgap), var(--measure) + var(--colgap)) - var(--colgap) + 1px, min(100vw - 2em, var(--measure))); }
 :root.columns body.dir.cols > :is(main, p.bug) { max-width: none; margin-inline: var(--lead) auto; }
 :root.columns body.dir.cols main ul.listing { margin: 0; }
-/* The entries take the type of a doc's columns, so more columns fit; the
-   head, the views row included, keeps the page's. */
-@media (width >= 1028px) {
-:root.columns body.dir.cols main ul.listing { font-size: max(0.7 * clamp(16px, 1.5vw, 38px), 14px); }
+/* The entries keep one type, 20px, so a wider window shows more columns
+   and not larger names; a narrow window keeps the page's smaller type.
+   The head, the views row included, keeps the page's. */
+:root.columns body.dir.cols main ul.listing { font-size: min(20px, max(0.7 * clamp(16px, 3vw, 38px), 14px)); }
 :root.columns body.dir.cols main ul.listing > li.cmds { font-size: max(0.7 * clamp(16px, 3vw, 38px), 14px); }
-}
 :root.columns body.dir.cols main div.found ul + ul, :root.columns body.dir.cols main div.found ul.wider { margin-top: 1.4em; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 /* A listing's head has the page's width in column view, as in one
