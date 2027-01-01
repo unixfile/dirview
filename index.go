@@ -31,23 +31,6 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request, status int, 
 	body.WriteString(msg)
 	servers := s.servers()
 	trees := s.list()
-	// One lead width for every table, so the times line up down the page.
-	var sinces []string
-	ownSince := make([]string, len(trees))
-	for i, t := range trees {
-		if t.lock != nil && debugOn {
-			ownSince[i] = "since " + clock(t.lock.info.ModTime())
-		}
-	}
-	sinces = append(sinces, ownSince...)
-	for _, srv := range servers {
-		for _, t := range srv.trees {
-			if debugOn {
-				sinces = append(sinces, "since "+clock(t.since))
-			}
-		}
-	}
-	lead := leadStyle(sinces)
 	for _, srv := range servers {
 		if srv.ep.IsValid() {
 			addr := esc(srv.ep.String())
@@ -63,14 +46,14 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request, status int, 
 			fmt.Fprintf(&body, "<p class=\"own warn\">The binary changed after this server started. Run <code>%s</code>.</p>\n", esc(srv.restartCmd))
 		}
 		if !srv.own {
-			body.WriteString("<table class=\"locks own\"" + lead + ">\n")
+			body.WriteString("<table class=\"locks own\">\n")
 			for _, t := range srv.trees {
 				since := ""
 				if debugOn {
-					since = "since " + clock(t.since)
+					since = "<td>" + sinceMark(t.since) + "</td>"
 				}
-				fmt.Fprintf(&body, "<tr><td>%s<a href=\"%s\" title=\"%s\">%s</a></td></tr>\n",
-					sinceLead(since), esc(t.url), esc(t.lockPath), segments(tildePath(t.dir)))
+				fmt.Fprintf(&body, "<tr><td><a href=\"%s\" title=\"%s\">%s</a></td>%s</tr>\n",
+					esc(t.url), esc(t.lockPath), segments(tildePath(t.dir)), since)
 			}
 			body.WriteString("</table>\n")
 			continue
@@ -79,16 +62,19 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request, status int, 
 			body.WriteString("<p class=\"own\">No tree is served.</p>\n")
 			continue
 		}
-		body.WriteString("<table class=\"locks own\"" + lead + ">\n")
-		for i, t := range trees {
-			lockPath := ""
+		body.WriteString("<table class=\"locks own\">\n")
+		for _, t := range trees {
+			lockPath, since := "", ""
 			if t.lock != nil {
 				lockPath = t.lock.path
+				if debugOn {
+					since = sinceMark(t.lock.info.ModTime()) + " "
+				}
 			}
-			fmt.Fprintf(&body, "<tr><td>%s<a href=\"%s\" title=\"%s\">%s</a></td>"+
-				"<td><form method=\"post\" action=\""+ownPath+"stop\"><input type=\"hidden\" name=\"tree\" value=\"%s\">"+
+			fmt.Fprintf(&body, "<tr><td><a href=\"%s\" title=\"%s\">%s</a></td>"+
+				"<td>%s<form method=\"post\" action=\""+ownPath+"stop\"><input type=\"hidden\" name=\"tree\" value=\"%s\">"+
 				"<input type=\"hidden\" name=\"from\" value=\"index\"><button>Delete lock</button></form></td></tr>\n",
-				sinceLead(ownSince[i]), esc(t.prefixURL()), esc(lockPath), segments(t.label), esc(t.prefix))
+				esc(t.prefixURL()), esc(lockPath), segments(t.label), since, esc(t.prefix))
 		}
 		body.WriteString("</table>\n")
 	}
@@ -105,13 +91,10 @@ func (s *server) serveIndex(w http.ResponseWriter, r *http.Request, status int, 
 		Body: template.HTML(body.String())})
 }
 
-// sinceLead is a tree's lock time leading its row on the index, or ""
-// when the index shows none.
-func sinceLead(since string) string {
-	if since == "" {
-		return ""
-	}
-	return "<span class=\"since lead\">" + template.HTMLEscapeString(since) + "</span> "
+// sinceMark is a tree's lock time as --debug shows it, at the row's right
+// end, so the trees start at the left margin.
+func sinceMark(t time.Time) string {
+	return "<span class=\"since\">since " + template.HTMLEscapeString(clock(t)) + "</span>"
 }
 
 // indexServer is a server, or an install with none, as the index shows

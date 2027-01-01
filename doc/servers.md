@@ -34,7 +34,7 @@ The server you are reading from says "this page". Only its trees carry a Delete 
 
 The package's binary and the one `make install` links are listed under No server when they run none, so both installs always show. A warning appears under a server whose binary changed on disk after it started, with the command that moves it to the new one.
 
-With `--debug`, each server also says when its binary was built, from which commit and when the server started, and each tree when its lock was written. These serve debugging, so they are hidden otherwise.
+With `--debug`, each server also says when its binary was built, from which commit and when the server started, and each tree, at its row's right end, when its lock was written. These serve debugging, so they are hidden otherwise.
 
 To reach the server by name, add a line such as `127.31.1.1 drvu` to `/etc/hosts`. Type the name with its slash, eg `drvu/`, or the browser searches for it.
 

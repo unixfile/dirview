@@ -456,19 +456,29 @@ header button.kill { color: var(--danger); }
 p.own { font-size: 0.8em; text-align: left; hyphens: none; }
 p.own code { font-size: inherit; }
 h2.own { font-size: 0.8em; font-weight: normal; color: var(--muted); margin-top: 2.5em; }
-table.locks { font-size: 0.8em; width: 100%; }
-table.locks td { overflow-wrap: anywhere; vertical-align: baseline; }
+/* On the index the trees are a listing and take its size. What tells about
+   the servers, the address, the binary and the times, is background, at
+   code size and close together, with the space between servers. A warning
+   keeps the text colour. */
+body.index h2.own { font-size: max(0.5em, 11px); margin: 3.2em 0 0; }
+body.index main > h2.own:first-child { margin-top: 0; }
+body.index h2.own ~ p.own { font-size: max(0.5em, 11px); margin: 0; }
+body.index h2.own ~ p.own:not(.warn) { color: var(--muted); }
+body.index h2.own ~ p.online { margin-top: 3.2em; }
+table.locks { font-size: max(0.7em, 14px); width: 100%; margin: 0.25em 0 0; }
+table.locks td { overflow-wrap: anywhere; vertical-align: baseline; padding-block: 0.075em; }
 table.locks td:first-child { padding-left: 0; }
 table.locks td:last-child { padding-right: 0; }
 table.locks td:first-child:last-child { padding-right: 0; }
 table.locks td:first-child { width: 100%; }
-table.locks .since { white-space: nowrap; color: var(--muted); margin-left: 1em; }
+table.locks :is(.since, button) { font-size: max(0.714em, 11px); }
+table.locks .since { color: var(--muted); }
+table.locks .since + form { margin-left: 1em; }
 /* In a list, a field of fixed form, a stardate, hash, time or size,
    leads its row, so it lines up down the list even where the natural
    order would put it last. The server sets the list's --lead to its
    longest label; numbers align right. */
 .lead { display: inline-block; min-width: var(--lead, 0); margin-right: 0.6em; font-family: "Iosevka", "Iosevka web", monospace; white-space: nowrap; }
-table.locks .lead { margin: 0 1em 0 0; }
 .lead.num { text-align: right; }
 /* A details view's size and age have fixed widths, four and three
    characters at most, so their columns need no width from the server. */
@@ -485,7 +495,7 @@ ul.listing li.cmds > a:hover { text-decoration-color: currentColor; }
 /* The flags over a details view's columns are links; the one in force is
    in reverse video, as the view on screen is. */
 ul.listing li.flags a.on { color: var(--page); background: var(--text); text-decoration: none; }
-table.locks td + td { text-align: right; }
+table.locks td + td { text-align: right; white-space: nowrap; }
 table.locks form { display: inline; }
 
 /* A block that changed with the last save fills with the target colour

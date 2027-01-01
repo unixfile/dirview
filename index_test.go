@@ -114,6 +114,30 @@ func TestIndexListsEveryServer(t *testing.T) {
 	}
 }
 
+// With --debug a tree's row starts with its link, and the time its lock
+// was written stands at the right end, before the button.
+func TestIndexTreeLeadsItsRow(t *testing.T) {
+	defer func() { debugOn = false }()
+	debugOn = true
+	s, tr, _ := serveTree(t)
+	tr.prefix, tr.label = "/notes/", "~/notes"
+	path := filepath.Join(t.TempDir(), "x.lock")
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.lock = &lock{path: path, info: info}
+	body := get(s.handler(), "/").Body.String()
+	want := `<tr><td><a href="/notes/" title="` + path + `">` + segments("~/notes") + `</a></td>` +
+		`<td><span class="since">since ` + clock(info.ModTime()) + `</span> <form `
+	if !strings.Contains(body, want) {
+		t.Errorf("index lacks %s: %s", want, body)
+	}
+}
+
 // A server's build and start show on the index only with --debug; they
 // serve debugging alone.
 func TestIndexTimesOnlyWithStamp(t *testing.T) {
