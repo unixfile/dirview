@@ -240,6 +240,8 @@ func TestWebListsALargeAccount(t *testing.T) {
 	rec = read(t, w, "/github.com/small")
 	if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, "1 repos, listed by") {
 		t.Errorf("small account: %d\n%s", rec.Code, body)
+	} else if strings.Index(body, `<p class="own source">1 repos`) > strings.Index(body, `<ul class="listing">`) {
+		t.Errorf("the note follows the repos, where column view makes it one name wide:\n%s", body)
 	}
 	mu.Lock()
 	defer mu.Unlock()

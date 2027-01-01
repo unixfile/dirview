@@ -465,6 +465,10 @@ body.index main > h2.own:first-child { margin-top: 0; }
 body.index h2.own ~ p.own { font-size: max(0.5em, 11px); margin: 0; }
 body.index h2.own ~ p.own:not(.warn) { color: var(--muted); }
 body.index h2.own ~ p.online { margin-top: 3.2em; }
+/* The note on where an account's listing comes from is background too,
+   above the repos it lists. */
+p.source { font-size: max(0.5em, 11px); color: var(--muted); }
+body.dir main > p.source { margin: 0 0 0.7em; }
 table.locks { font-size: max(0.7em, 14px); width: 100%; margin: 0.25em 0 0; }
 table.locks td { overflow-wrap: anywhere; vertical-align: baseline; padding-block: 0.075em; }
 table.locks td:first-child { padding-left: 0; }
@@ -795,13 +799,13 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 :root.columns body.dir.cols main div.found ul + ul, :root.columns body.dir.cols main div.found ul.wider { margin-top: 1.4em; }
 :root.columns body.dir.cols main ul.listing > li { break-inside: avoid; }
 /* A listing's head has the page's width in column view, as in one
-   column: the build stamp, the header, the timeline line, the views row
-   and the search row. The script measures the body's width into
+   column: the build stamp, the header, the timeline line, the note on a
+   listing's source, the views row and the search row. The script measures the body's width into
    --page-w; the head spans the tops of the columns under it, and a gap
    starts each of those below it. */
-:root.columns body.dir.cols main > :is(p.built, header, details.latest),
+:root.columns body.dir.cols main > :is(p.built, header, details.latest, p.source),
 :root.columns body.dir.cols main ul.listing > li.cmds { width: var(--page-w, 100%); box-sizing: border-box; }
-:root.columns body.dir.cols main > details.latest { break-inside: avoid; break-after: avoid; }
+:root.columns body.dir.cols main > :is(details.latest, p.source) { break-inside: avoid; break-after: avoid; }
 :root.columns body.dir.cols:not(:has(> main[hidden])) > div.search { width: min(var(--page-w, 100%), 100vw - 2em); }
 /* A gap lies over the head's part in its column, so the pointer passes
    through it to the head's links. */

@@ -1159,6 +1159,35 @@ def test_a_listing_s_columns_fit_its_names(servers, wide):
     assert got["headerLeft"] == pytest.approx(got["mainLeft"], abs=ROUNDING) and got["toolsFit"], got
 
 
+# An account's listing opens with the note on its source, which has the
+# head's width in column view, however short the repos' names. A case has
+# no network to list an account, so a tree's listing takes the note.
+def test_an_account_s_note_keeps_the_page_s_width_in_columns(servers, wide):
+    server = servers("default")
+    tree = server.home / "tree" / "cols-note"
+    tree.mkdir()
+    for name in ("Gns3", "el_maco"):
+        (tree / name).write_text("x\n")
+    note = '<p class="own source">2 repos, listed by the GitHub API, https://api.github.com/users/acct/repos?per_page=100 at 12:00.</p>'
+
+    def serve(route):
+        answer = route.fetch()
+        route.fulfill(response=answer, body=answer.text().replace('<ul class="listing">', note + '\n<ul class="listing">', 1))
+
+    wide.route("**/cols-note/", serve)
+    wide.goto(server.origin.replace(".2:", ".1:") + "/tree/cols-note/", wait_until="load")
+    wide.click("span.menus button.columns")
+    got = wide.evaluate("""(() => {
+        const R = (e) => e.getBoundingClientRect();
+        const notes = [...document.querySelectorAll("main > p.source")].map(R);
+        return { widths: notes.map((r) => r.width), foot: Math.max(...notes.map((r) => r.bottom)), top: Math.min(...notes.map((r) => r.top)),
+            search: R(document.querySelector("div.search")).bottom, header: R(document.querySelector("header")).width,
+            entry: R(document.querySelector("ul.listing li")).top };
+    })()""")
+    assert got["widths"] and all(w == pytest.approx(got["header"], abs=ROUNDING) for w in got["widths"]), got
+    assert got["search"] <= got["top"] and got["foot"] <= got["entry"], got
+
+
 # A code page whose lines all fit 99 columns reads in columns as a doc
 # does: the header heads the first column, two columns fill a window 1920
 # px wide, and a line's address puts its column first.

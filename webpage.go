@@ -148,12 +148,14 @@ func (w *web) serveConfirm(rw http.ResponseWriter, r *http.Request, key, why str
 	render(rw, r, http.StatusOK, page{Title: key, Crumbs: webCrumbs(key), Kind: "confirm", Body: template.HTML(body), NoStop: true, Live: "-", Fixed: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
 
-// serveListing lists a host's or account's repos, and names its source.
+// serveListing lists a host's or account's repos under a note on their
+// source. The note leads, since column view gives the head the page's
+// width and what follows the entries a column one name wide.
 func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) {
 	esc := template.HTMLEscapeString
 	p, _ := unrooted(path.Clean(r.URL.Path))
 	key := strings.Trim(p, "/")
-	var body strings.Builder
+	var body, note strings.Builder
 	status := http.StatusOK
 	if len(l.repos) == 0 && l.find != "" {
 		fmt.Fprintf(&body, "<p class=\"own\">No repo of %s has %s in its name.</p>\n", esc(strings.TrimPrefix(key, "github.com/")), esc(l.find))
@@ -183,7 +185,7 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		// Nothing may have answered, since the cache lists nothing: the
 		// page says when it asked, and names no source.
 		failed = "Failed: "
-		fmt.Fprintf(&body, "<p class=\"own\">Asked at %s.</p>\n", clock(l.at))
+		fmt.Fprintf(&note, "<p class=\"own source\">Asked at %s.</p>\n", clock(l.at))
 	} else {
 		src := l.source
 		if l.asked != "" {
@@ -200,16 +202,16 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		case l.short != "":
 			count = fmt.Sprintf("%d %s repos, of a count that failed: %s", len(l.repos), l.order, l.short)
 		}
-		fmt.Fprintf(&body, "<p class=\"own\">%s, listed by %s at %s.", esc(count), esc(src), clock(l.at))
-		body.WriteString("</p>\n")
+		fmt.Fprintf(&note, "<p class=\"own source\">%s, listed by %s at %s.", esc(count), esc(src), clock(l.at))
+		note.WriteString("</p>\n")
 	}
 	if len(l.failed) > 0 {
-		body.WriteString("<p class=\"own\">" + failed + esc(strings.Join(l.failed, "; ")) + ".</p>\n")
+		note.WriteString("<p class=\"own source\">" + failed + esc(strings.Join(l.failed, "; ")) + ".</p>\n")
 	}
 	if len(l.repos) == 0 && l.find == "" {
-		w.render(rw, r, status, key, webCrumbs(key), "index", body.String())
+		w.render(rw, r, status, key, webCrumbs(key), "index", body.String()+note.String())
 		return
 	}
 	// A listing lays out in columns as a tree's directory does.
-	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Search: rooted("/" + key + "/"), Body: template.HTML(body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
+	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Search: rooted("/" + key + "/"), Body: template.HTML(note.String() + body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
