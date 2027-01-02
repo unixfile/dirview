@@ -67,9 +67,15 @@ func (t *tree) dirLine(ctx context.Context, name string) string {
 	if c == nil {
 		return ""
 	}
-	quick, cancel := context.WithTimeout(ctx, stateWait)
-	changed, err := t.changedErr(quick, name)
-	cancel()
+	// An online repo shows one commit, which nobody edits, so git has
+	// nothing to say, and a page that waited for it differed by its luck.
+	var changed bool
+	var err error
+	if t.web == nil && !t.public {
+		quick, cancel := context.WithTimeout(ctx, stateWait)
+		changed, err = t.changedErr(quick, name)
+		cancel()
+	}
 	state := "current"
 	switch {
 	case err != nil:

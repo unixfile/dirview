@@ -30,6 +30,14 @@ func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, title 
 	render(rw, r, status, page{Title: title, Crumbs: crumbs, Kind: kind, Body: template.HTML(body), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
 }
 
+// hold lets a CDN hold a page of a public server that lists repos or says
+// how to read one. Such a page is Fixed, see tree.render.
+func (w *web) hold(rw http.ResponseWriter) {
+	if w.public {
+		holdAtEdge(rw, edgeNow)
+	}
+}
+
 // navPath is the page's path as the navigation box holds it, without the
 // base or the leading slash, eg github.com/junegunn/fzf/README.md. What
 // repoTarget would read as a URL's marks is escaped, eg C%23 for C#.
@@ -63,7 +71,8 @@ func (w *web) serveRoot(rw http.ResponseWriter, r *http.Request) {
 	if u := w.srv.homeURL; u != "" && !w.public {
 		fmt.Fprintf(&body, "<p class=\"own\">Trees: <a href=\"%s/\">%s/</a></p>\n", esc(u), esc(strings.TrimPrefix(u, "http://")))
 	}
-	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true, Keep: w.public})
+	w.hold(rw)
+	render(rw, r, http.StatusOK, page{Title: "web", Crumbs: []crumb{{Label: "index"}}, Kind: "index", Body: template.HTML(body.String()), NoStop: true, Nav: true, NavFocus: true, Keep: w.public, Fixed: w.public})
 }
 
 // portFirst matches a host's port, and not scp's path, after the colon in
@@ -212,6 +221,7 @@ func (w *web) serveListing(rw http.ResponseWriter, r *http.Request, l *listing) 
 		w.render(rw, r, status, key, webCrumbs(key), "index", body.String()+note.String())
 		return
 	}
+	w.hold(rw)
 	// A listing lays out in columns as a tree's directory does.
-	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Search: rooted("/" + key + "/"), Body: template.HTML(note.String() + body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public})
+	render(rw, r, status, page{Title: key, Crumbs: webCrumbs(key), Kind: "dir", Columns: true, Search: rooted("/" + key + "/"), Body: template.HTML(note.String() + body.String()), NoStop: true, Nav: true, NavPath: navPath(r), Keep: w.public, Fixed: w.public})
 }

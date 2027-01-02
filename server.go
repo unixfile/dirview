@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -29,7 +29,7 @@ var mainCSS []byte
 // styleCSS is the stylesheet pages link: the font faces, which make fonts
 // writes, the code themes, which make themes writes, then the program's
 // own rules.
-var styleCSS = slices.Concat(fontsCSS, themesCSS, mainCSS)
+var styleCSS = slices.Concat(nameFonts(fontsCSS), themesCSS, mainCSS)
 
 // styleURL names the stylesheet by a hash of its content, so the browser
 // keeps it for a year and a binary with a changed stylesheet links a new
@@ -55,11 +55,33 @@ var iconURL = template.URL("data:image/svg+xml;base64," + base64.StdEncoding.Enc
 var layoutHTML string
 
 // fontFS holds subsets of STIX Two Text and Iosevka, which a page takes
-// when the machine lacks the font. A changed font needs a new file name,
-// since browsers keep these for a year.
+// when the machine lacks the font.
 //
 //go:embed assets/fonts/*.woff2
 var fontFS embed.FS
+
+// fontFiles maps a font's name in its URL to its file. The name holds a
+// hash of the content, as the stylesheet's does, since browsers keep a
+// font for a year.
+var fontFiles = map[string]string{}
+
+// nameFonts puts each font's hash into its URL in css and fills fontFiles.
+func nameFonts(css []byte) []byte {
+	return fontRef.ReplaceAllFunc(css, func(m []byte) []byte {
+		name := string(fontRef.FindSubmatch(m)[1])
+		file := "assets/fonts/" + name + ".woff2"
+		b, err := fontFS.ReadFile(file)
+		if err != nil {
+			panic(err)
+		}
+		sum := sha256.Sum256(b)
+		hashed := name + "." + hex.EncodeToString(sum[:6]) + ".woff2"
+		fontFiles[hashed] = file
+		return []byte(`url("fonts/` + hashed + `")`)
+	})
+}
+
+var fontRef = regexp.MustCompile(`url\("fonts/([^"]+)\.woff2"\)`)
 
 var layout = template.Must(template.New("layout").Funcs(template.FuncMap{
 	"liveJS":    func() template.JS { return template.JS(liveJS) },
@@ -247,7 +269,7 @@ func (s *server) handler() http.Handler {
 		w.Write(styleCSS)
 	})
 	mux.HandleFunc("GET "+ownPath+"fonts/{name}", func(w http.ResponseWriter, r *http.Request) {
-		b, err := fontFS.ReadFile("assets/fonts/" + path.Base(r.PathValue("name")))
+		b, err := fontFS.ReadFile(fontFiles[r.PathValue("name")])
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -276,7 +298,11 @@ func (s *server) handler() http.Handler {
 	if s.web != nil {
 		mux.HandleFunc("POST /", s.handlePath)
 	}
-	return s.logged(guard(mux, s.shared || s.public))
+	var h http.Handler = mux
+	if s.public {
+		h = edge(h)
+	}
+	return s.logged(guard(h, s.shared || s.public))
 }
 
 // handleStop serves the stop buttons: a tree's button withdraws that tree,

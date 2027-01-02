@@ -48,7 +48,7 @@ Delete the directory any time; drvu fetches what it needs again.
 
 ## Staying current
 
-A visit to a repo fetched over five minutes ago serves the cached commit at once and fetches in the background. A feed request is the exception: it waits for the fetch, see `doc/history.md`. When the branch moved, drvu builds the new commit's worktree beside the old one and swaps the link, so no page sees a half-updated tree. Open pages reload onto the new commit.
+A visit to a repo fetched over five minutes ago serves the cached commit at once and fetches in the background. A feed request is the exception: it waits for the fetch, see `doc/history.md`. When the branch moved, drvu builds the new commit's worktree beside the old one and swaps the link, so no page sees a half-updated tree. Open pages reload onto the new commit. On `drvu-public` only a page that says `fetching` does; see [Behind a CDN](#behind-a-cdn).
 
 The timeline names the commit shown. The header gives no fetch time while fetches work, since a visit fetches any copy over five minutes old. It says `fetching` while a fetch runs, and an open page drops the word when the fetch ends. When a fetch fails, the page keeps the commit it has and the header says when the copy was fetched and when the fetch failed, eg `fetched 09:12 · fetch at 17:17 failed`.
 
@@ -98,12 +98,43 @@ Crawlers start no reads. `/robots.txt` asks every crawler to read nothing. A pat
 The limits aim at a bot that makes drvu clone without end, not at a reader. A repo already in the cache opens at any time. A visit to an uncached path starts a read: a probe, a clone or a listing.
 
 One address runs one read at a time and starts at most 20 within an hour. A second read waits on its reading page, which names the read ahead of it, and starts when that ends; reads run in the order asked. A waiting read counts from the moment it is asked. Over 20 an address gets a 429 with `Retry-After`, and the log names the address. An IPv6 address counts by its /64. Behind a proxy on loopback, eg Caddy, the visitor is the last address in `X-Forwarded-For`.
-
-With a CDN in front of that proxy, eg Cloudflare, the last address is the CDN's, and its visitors would share one limit. `--visitor-header=CF-Connecting-IP` takes the visitor from that header instead. Use it only when the proxy accepts connections from the CDN alone: anyone who reaches the proxy directly can write the header and escape the limit. The option needs `-a`, since drvu reads the header only from a proxy on loopback. A request without the header counts by `X-Forwarded-For`.
+ Behind a CDN that address is the CDN's; see below.
 
 At most four clones run at once, and a fifth waits on its reading page.
 
 One leak remains: a repo already in the cache opens at once, and one that is not shows the reading page first.
+
+## Behind a CDN
+
+`drvu-public` tells a CDN in front of it, eg Cloudflare, how long to hold each answer, in the header `CDN-Cache-Control`. Browsers ignore that header and ask each time, as before.
+
+| Answer | Held for |
+|---|---|
+| a version's pages and raw files, a commit's page | one day |
+| other pages of a repo, raw files, feeds, the timeline, listings of a host or account, `/` | five minutes |
+| the page that asks first, the reading page, errors, redirects, searches, and any page while a fetch runs | never |
+
+The stylesheet and fonts carry a hash in their names and are held for a year by browsers and CDN alike.
+
+A page the CDN may hold has no live reload. Its stream would say that the copy is out of date, and the reload would bring the same copy again. So a repo's page can lag its forge by about ten minutes: five for the CDN's copy and five for drvu's own.
+
+At Cloudflare three things need setting up:
+
+- A Cache Rule for the hostname, with cache eligibility `Eligible for cache` and edge TTL `Use cache-control header if present, bypass cache if not`. Without it Cloudflare caches no HTML
+- `--visitor-header=CF-Connecting-IP`, when another proxy, eg Caddy, stands between Cloudflare and drvu. That proxy then names Cloudflare as the visitor, so all would share one read limit. Use the option only when the proxy accepts connections from Cloudflare alone: anyone who reaches it directly can write the header and escape the limit. It needs `-a`, since drvu reads the header only from a proxy on loopback. A request without the header counts by `X-Forwarded-For`
+- A purge of the hostname after each deploy, since pages also depend on the build. Purge once the new server answers, or the CDN fills with the old build's pages again
+
+The purge takes an API token with the permission `Cache Purge`, limited to the zone. With the zone's ID in `CF_ZONE` and the token in `CF_TOKEN`:
+
+```
+printf 'Authorization: Bearer %s\n' "$CF_TOKEN" |
+curl -fsS -H @- --json '{"hosts":["drvu.example.com"]}' \
+    "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/purge_cache"
+```
+
+It leaves the zone's other hostnames alone. The token goes to curl on stdin, so it does not show in `ps`.
+
+drvu counts a repo as read when a request reaches it. A repo whose pages all come from the CDN looks unread for that time, which matters only when the disk is full.
 
 ## What git may do
 

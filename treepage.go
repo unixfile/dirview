@@ -38,6 +38,7 @@ func (t *tree) serve(w http.ResponseWriter, r *http.Request) {
 		t.serveVersion(w, r, first, rest)
 		return
 	}
+	t.holdTree(w)
 	name := t.name(r.URL.Path)
 	// A first segment such as @5430ac3 named a version before versions
 	// moved beside the tree's name, unless the tree holds an entry by that

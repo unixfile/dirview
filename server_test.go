@@ -203,12 +203,15 @@ func TestFonts(t *testing.T) {
 	}
 	var rec *httptest.ResponseRecorder
 	for _, u := range urls {
+		if !regexp.MustCompile(`^[A-Za-z-]+\.[0-9a-f]{12}\.woff2$`).Match(u[1]) {
+			t.Errorf("%s: no hash in the font's name, which browsers keep for a year", u[1])
+		}
 		rec = get(s.handler(), ownPath+"fonts/"+string(u[1]))
 		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") || rec.Body.Len() < 1000 {
 			t.Errorf("%s: status %d type %q cache %q size %d", u[1], rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Cache-Control"), rec.Body.Len())
 		}
 	}
-	for _, p := range []string{ownPath + "fonts/OFL.txt", ownPath + "fonts/subset.py", ownPath + "fonts/..%2Fstyle.css", ownPath + "fonts/nope.woff2"} {
+	for _, p := range []string{ownPath + "fonts/OFL.txt", ownPath + "fonts/subset.py", ownPath + "fonts/..%2Fstyle.css", ownPath + "fonts/nope.woff2", ownPath + "fonts/Iosevka-Regular.woff2"} {
 		if rec := get(s.handler(), p); rec.Code == http.StatusOK {
 			t.Errorf("%s: status 200, want 404", p)
 		}

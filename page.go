@@ -85,7 +85,7 @@ type page struct {
 	Shared   bool   // a shared server's page, which has no button
 	NoStop   bool   // a page on the web address, which has no button
 	Live     string // the URL of the page's live reload stream, or ""
-	Fixed    bool   // a version, which never changes, or a page that must not reload: the script runs but holds no stream
+	Fixed    bool   // a version, which never changes, a page a CDN may hold, or one that must not reload: the script runs but holds no stream
 	// Keep lets the browser store the page and ask with its ETag whether it
 	// changed: a page no Stop button can leave dead, or one of a commit.
 	Keep bool
@@ -230,6 +230,11 @@ func (t *tree) render(w http.ResponseWriter, r *http.Request, status int, p page
 		p.NoStop, p.Fixed = true, true
 	}
 	p.Keep = t.public || t.at != nil || p.Kind == "commit"
+	// A page from a CDN may be minutes old. With a stream it would hear
+	// that it is out of date, reload, get the same copy and go round.
+	if t.holdPage(w, status, p) {
+		p.Fixed = true
+	}
 	if status == http.StatusOK {
 		p.Search = searchURL(r.URL.Path)
 		p.Forge, p.ForgeLines = t.forgeLink(r, p.Kind)
