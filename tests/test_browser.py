@@ -2160,6 +2160,33 @@ def test_numbers_move_nothing(servers, browser, width, columns, shown):
     page.close()
 
 
+# The more menu of a doc holds numbers too, in reverse video while they
+# show. It switches them, closes the menu and follows a live update. A
+# narrow window, which shows no numbers, and a code page lack it.
+def test_the_more_menu_switches_numbers(servers, page):
+    repo, url = numbered(servers, "numbers-menu")
+    (repo / "a.go").write_text("package a\n")
+    page.goto(url, wait_until="load")
+    button, menu = page.locator("details.more button.numbers"), page.locator("details.more > summary")
+    shown = "document.documentElement.classList.contains('numbers')"
+    for on in (True, False, True):
+        menu.click()
+        button.click()
+        assert page.evaluate(shown) is on
+        assert not button.is_visible()
+        assert button.get_attribute("aria-pressed") == ("true" if on else "false")
+    page.reload(wait_until="load")
+    assert button.get_attribute("aria-pressed") == "true"
+    (repo / "README.md").write_text("# Title\n\nOther.\n")
+    page.wait_for_function("() => document.querySelector('[data-block=\"1\"]').textContent === 'Other.'", timeout=5000)
+    assert button.get_attribute("aria-pressed") == "true"
+    page.set_viewport_size({"width": 600, "height": 800})
+    menu.click()
+    assert page.locator("details.more button.copy").is_visible() and not button.is_visible()
+    page.goto(url.replace("README.md", "a.go"), wait_until="load")
+    assert button.count() == 0
+
+
 # A click on a number marks its block and puts the number in the address,
 # pinned to the version when the file is clean; a second click clears both.
 def test_a_number_marks_its_block(browser, tmp_path):

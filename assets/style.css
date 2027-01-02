@@ -835,8 +835,12 @@ body.doc main { --em: 1em; --code: max(calc(58ch / 49.5), 11px); }
 /* The span a number has before raw HTML takes nothing from the rule that
    sets text close to its heading. */
 :is(h1, h2, h3, h4, h5, h6) + span[data-block] + * { margin-top: 0.1em; }
+/* Where no number shows, the button that switches them hides too. */
+span.menus details.more button.numbers { display: none; }
 body.doc main .marked { background: var(--target); }
 @media screen and (width > 768px) and (not (pointer: coarse)) {
+span.menus details.more button.numbers { display: block; }
+:root.numbers span.menus button.numbers { color: var(--page); background: var(--text); }
 :root.numbers body.doc main [data-block] { position: relative; }
 :root.numbers body.doc main [data-block]::before {
   content: attr(data-block);

@@ -58,7 +58,7 @@ A listing's columns are as wide as its widest entry, as `ls` sets them, up to th
 
 ## Block numbers
 
-The command `numbers` shows a small faint number in the left margin beside each block of a doc, as a code page numbers its lines. The browser remembers the choice, and the command hides them again. They stand outside the text, so nothing moves.
+`numbers` in the `more` menu above the search box, or as a command in the command list, shows a small faint number in the left margin beside each block of a doc, as a code page numbers its lines. The browser remembers the choice, and a second choice hides them again. They stand outside the text, so nothing moves.
 
 Each paragraph, list item, code block, table, graph and piece of raw HTML counts, in reading order. A quote or an item shares its number with the text it starts with, and each later block in it has its own. Headings have none, since they have names, nor do horizontal rules or raw HTML that shows nothing by itself, eg `<details>`.
 
@@ -66,7 +66,7 @@ An address takes a number, eg `README.md#P12`, and marks that block, whether the
 
 `drvu --block=12 README.md` prints the Markdown of block 12 by the same count, as whole lines of the file.
 
-Copied text leaves the numbers out, and so do print and PDF. A window 768 px wide or less has no margin for them and shows none, nor does a touch screen.
+Copied text leaves the numbers out, and so do print and PDF. A window 768 px wide or less has no margin for them and shows none, nor does a touch screen, and there the menu leaves `numbers` out.
 
 ## PDF
 

@@ -57,7 +57,7 @@ Kill server and Delete lock take a second Enter. Files and directories are not c
 
 ## Copy buttons
 
-In the row above the box, the `more` menu holds copy and share, the tools a reader needs least. A choice closes the menu, and its word says `copied` or `failed` for a moment.
+In the row above the box, the `more` menu holds copy and share, the tools a reader needs least, and on a doc `numbers`, see `doc/pages.md`. A choice closes the menu. After copy or share its word says `copied` or `failed` for a moment.
 
 Copy copies the page's text: what lies below the box, without drvu's own lines and links or line numbers. A code page copies as its file and a listing as its names. A doc copies its Markdown, and lines a range marks, eg `#L3-L26`, copy alone. What a search hides stays out.
 

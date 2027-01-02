@@ -141,7 +141,17 @@
 	// class numbers. They stand in the margin, out of the flow, so a
 	// switch lays nothing out again.
 	const numbersKey = "numbers";
-	const setNumbers = (on) => document.documentElement.classList.toggle("numbers", on);
+	const setNumbers = (on) => {
+		document.documentElement.classList.toggle("numbers", on);
+		pressNumbers();
+	};
+	// The button that switches them stands in the more menu, which a
+	// choice closes, and the palette's command clicks it.
+	const pressNumbers = () => {
+		const b = document.querySelector("button.numbers");
+		if (b) b.setAttribute("aria-pressed", document.documentElement.classList.contains("numbers") ? "true" : "false");
+	};
+	document.addEventListener("DOMContentLoaded", pressNumbers);
 	try {
 		setNumbers(localStorage.getItem(numbersKey) === "on");
 	} catch {}
@@ -153,6 +163,13 @@
 			else localStorage.removeItem(numbersKey);
 		} catch {}
 	};
+	document.addEventListener("click", (e) => {
+		const b = e.target.closest && e.target.closest("button.numbers");
+		if (!b) return;
+		toggleNumbers();
+		b.closest("details").open = false;
+		hold();
+	});
 	// After a switch the stop button may come up under the pointer, so it
 	// takes no click for a second.
 	let switchTimer = null;
@@ -377,6 +394,7 @@
 				}
 				setAway();
 				setPressed();
+				pressNumbers();
 				sel = null;
 				if (held) hold();
 				backlinks();
@@ -1305,8 +1323,7 @@
 		for (const a of document.querySelectorAll("span.menus > a")) add(text(a), viewWhat[text(a)] || text(a), a);
 		const cols = document.querySelector("span.menus button.columns");
 		if (cols) add("columns", document.documentElement.classList.contains("columns") ? "back to one column" : "read in columns that scroll sideways", cols);
-		if (kind() === "doc" && document.querySelector("main [data-block]"))
-			own("numbers", document.documentElement.classList.contains("numbers") ? "hide the blocks' numbers" : "number each block in the left margin", toggleNumbers);
+		add("numbers", document.documentElement.classList.contains("numbers") ? "hide the blocks' numbers" : "number each block in the left margin", document.querySelector("button.numbers"));
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
 		// The history's link is the menu's last row, or its only one until
