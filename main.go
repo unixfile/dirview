@@ -49,6 +49,10 @@ func Local() {
 		noteRun()
 		os.Exit(lookupCommit(os.Stdout, c))
 	}
+	if c.block != 0 {
+		noteRun()
+		os.Exit(printBlock(os.Stdout, c))
+	}
 	setBase(c.base)
 	if hint := spacedShare(c); hint != "" {
 		noteRun()

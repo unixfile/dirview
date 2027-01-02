@@ -2056,3 +2056,154 @@ def test_a_word_in_the_palette_shows_the_public_bug_button(servers, page):
     page.wait_for_selector("button.bug", state="detached")
     page.reload(wait_until="load")
     assert page.locator("button.bug").count() == 0
+
+
+NUMBERED = """# Title
+
+One paragraph, long enough to wrap in every window here, so that a number that took any room in the text would move a line of it and show in the check below.
+
+- an item
+  - nested
+- an item with code
+
+  ```
+  plain code
+  ```
+
+| a | b |
+|---|---|
+| 1 | 2 |
+
+> a quote
+>
+> ```go
+> x := 1
+> ```
+
+A note.[^1]
+
+<div>raw</div>
+
+<table><tr><td>raw cell</td></tr></table>
+
+<details open>
+
+inside
+
+</details>
+
+<img src="x.png" alt="x">
+
+    indented
+
+[^1]: The foot.
+"""
+
+# Each number with its place: how far its right edge lies from the text
+# column's left, and the box of every element in main.
+NUMBERS = """(() => {
+    const main = document.querySelector("main"), cs = getComputedStyle(main);
+    const left = main.getBoundingClientRect().left + parseFloat(cs.paddingLeft) - main.scrollLeft;
+    const step = parseFloat(cs.columnWidth) + parseFloat(cs.columnGap) || Infinity;
+    return {
+        boxes: [...main.querySelectorAll("*")].map((el) => [el.tagName, ...[...el.getClientRects()].map((r) => [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10))]),
+        numbers: [...main.querySelectorAll("[data-block]")].map((el) => {
+            const b = getComputedStyle(el, "::before"), r = el.getClientRects()[0];
+            const right = r.left + parseFloat(b.left) + parseFloat(b.width) - left;
+            return { n: el.dataset.block, shown: b.content !== "none" && b.position === "absolute", right: step === Infinity ? right : right - Math.round(right / step) * step };
+        }),
+    };
+})()"""
+
+
+def numbered(servers, name):
+    server = servers("default")
+    repo = server.home / "tree" / name
+    repo.mkdir()
+    (repo / "README.md").write_text(NUMBERED)
+    harness.git(repo, "init", "-q")
+    harness.git(repo, "add", ".")
+    harness.git(repo, "commit", "-q", "-m", "first")
+    return repo, server.origin.replace(".2:", ".1:") + f"/tree/{name}/README.md"
+
+
+# The command numbers shows each block's number in the left margin and
+# moves nothing, in one column and in column view. All stand in one line
+# left of the text. A window without the margin shows none.
+@pytest.mark.parametrize("width, columns, shown", [(1920, False, True), (1920, True, True), (800, False, True), (600, False, False)])
+def test_numbers_move_nothing(servers, browser, width, columns, shown):
+    _, url = numbered(servers, f"numbers-{width}-{columns}")
+    page = browser.new_page(viewport={"width": width, "height": 700}, reduced_motion="reduce")
+    page.goto(url, wait_until="load")
+    if columns:
+        page.evaluate("localStorage.setItem('columns', 'on')")
+        page.reload(wait_until="load")
+        assert page.evaluate("getComputedStyle(document.querySelector('main')).columnWidth") != "auto"
+    page.evaluate("document.fonts.ready.then(() => null)")
+    page.wait_for_timeout(300)
+    off = page.evaluate(NUMBERS)
+    assert not any(n["shown"] for n in off["numbers"])
+    page.click("input.search")
+    page.keyboard.type(":numbers")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    on = page.evaluate(NUMBERS)
+    assert [(a, b) for a, b in zip(off["boxes"], on["boxes"], strict=True) if a != b] == []
+    assert [n["n"] for n in on["numbers"]] == [str(i + 1) for i in range(len(on["numbers"]))]
+    assert all(n["shown"] == shown for n in on["numbers"]), on["numbers"]
+    if shown:
+        rights = [n["right"] for n in on["numbers"]]
+        assert max(rights) - min(rights) < ROUNDING, rights
+        assert max(rights) < 0, rights
+    page.reload(wait_until="load")
+    assert page.evaluate("document.documentElement.classList.contains('numbers')")
+    page.close()
+
+
+# A click on a number marks its block and puts the number in the address,
+# pinned to the version when the file is clean; a second click clears both.
+def test_a_number_marks_its_block(browser, tmp_path):
+    server = harness.start("default", tmp_path)
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        repo = tmp_path / "tree"
+        (repo / "README.md").write_text(NUMBERED)
+        harness.git(repo, "init", "-q")
+        harness.git(repo, "add", ".")
+        harness.git(repo, "commit", "-q", "-m", "first")
+        url = server.origin.replace(".2:", ".1:") + "/tree/README.md"
+        page.goto(url, wait_until="load")
+        page.evaluate("document.documentElement.classList.add('numbers')")
+        page.evaluate("document.fonts.ready.then(() => null)")
+        page.wait_for_timeout(300)
+        at = page.evaluate("""(() => {
+            const el = document.querySelector('[data-block="1"]'), b = getComputedStyle(el, "::before"), r = el.getBoundingClientRect();
+            return [r.left + parseFloat(b.left) + parseFloat(b.width) - 3, r.top + 8];
+        })()""")
+        page.mouse.click(*at)
+        page.wait_for_function("() => location.hash === '#P1' && location.pathname.includes('@')", timeout=5000)
+        assert page.evaluate("document.querySelector('.marked').dataset.block") == "1"
+        page.mouse.click(*at)
+        page.wait_for_function("() => location.hash === '' && !location.pathname.includes('@')", timeout=5000)
+        assert page.locator(".marked").count() == 0
+        # Two quick clicks select no text, and the second still clears.
+        page.mouse.dblclick(*at)
+        page.wait_for_function("() => location.hash === ''", timeout=5000)
+        assert page.evaluate("String(getSelection())") == ""
+        # A table is marked whole, though its first cell holds the number.
+        page.goto(url + "#P6", wait_until="load")
+        assert page.evaluate("document.querySelector('.marked').tagName") == "TABLE"
+    finally:
+        page.close()
+        server.stop()
+
+
+# A block added above shifts every number after it, and only the new block
+# lights up as changed.
+def test_a_shifted_number_is_no_change(servers, page):
+    repo, url = numbered(servers, "numbers-live")
+    page.goto(url, wait_until="load")
+    page.wait_for_timeout(500)
+    (repo / "README.md").write_text(NUMBERED.replace("# Title\n", "# Title\n\nA new first block.\n"))
+    page.wait_for_function("() => document.querySelector('[data-block=\"1\"]').textContent === 'A new first block.'")
+    assert page.evaluate("[...document.querySelectorAll('main > .changed:not(details.latest)')].map((el) => el.textContent)") == ["A new first block."]

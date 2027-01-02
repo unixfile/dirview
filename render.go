@@ -20,7 +20,6 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/renderer/html"
-	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
 
@@ -47,8 +46,7 @@ var markdown = goldmark.New(
 // http://127.31.1.2:8080 or "" on the web address itself; a link to a
 // repo on a forge, or a file in one, reads it there.
 func renderMarkdown(src []byte, missing func(dest string) bool, web *string) (template.HTML, error) {
-	doc := markdown.Parser().Parse(text.NewReader(src))
-	markAlerts(doc, src)
+	doc, _ := parseDoc(src)
 	markLang(doc, src)
 	if missing != nil {
 		markBroken(doc, missing)
@@ -212,12 +210,15 @@ func relativePath(dest string) string {
 	return u.Path
 }
 
-// nodeRenderer replaces goldmark's rendering of fenced code and task list
-// checkboxes, and renders the nodes drvu adds.
+// nodeRenderer replaces goldmark's rendering of code, raw HTML, tight text
+// and task list checkboxes, and renders the nodes drvu adds.
 type nodeRenderer struct{}
 
 func (nodeRenderer) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
 	r.Register(ast.KindFencedCodeBlock, renderFence)
+	r.Register(ast.KindCodeBlock, renderCodeBlock)
+	r.Register(ast.KindTextBlock, renderTextBlock)
+	r.Register(ast.KindHTMLBlock, renderHTMLBlock)
 	r.Register(east.KindTaskCheckBox, renderCheckBox)
 	r.Register(kindAlertLabel, renderAlertLabel)
 }
@@ -256,7 +257,7 @@ func renderFence(w util.BufWriter, src []byte, node ast.Node, entering bool) (as
 		if isGraph(string(lang)) {
 			svg, err := drawGraph(code.String())
 			if err == nil {
-				w.WriteString(string(svg) + "\n")
+				w.WriteString("<div" + blockAttrs(n) + strings.TrimPrefix(string(svg), "<div") + "\n")
 				return ast.WalkSkipChildren, nil
 			}
 			w.WriteString(`<p class="own warn">` + template.HTMLEscapeString(err.Error()) + "</p>\n")
@@ -264,13 +265,12 @@ func renderFence(w util.BufWriter, src []byte, node ast.Node, entering bool) (as
 		lexer = fenceLexer(string(lang))
 	}
 	if lexer == nil {
-		w.WriteString("<pre><code>")
-		w.WriteString(template.HTMLEscapeString(code.String()))
-		w.WriteString("</code></pre>\n")
+		writePlainCode(w, n, code.String())
 		return ast.WalkSkipChildren, nil
 	}
-	highlight(w, lexer, code.String(), false, false)
-	w.WriteString("\n")
+	var b strings.Builder
+	highlight(&b, lexer, code.String(), false, false)
+	w.WriteString("<div" + blockAttrs(n) + strings.TrimPrefix(b.String(), "<div") + "\n")
 	return ast.WalkSkipChildren, nil
 }
 

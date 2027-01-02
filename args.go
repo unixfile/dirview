@@ -2,6 +2,7 @@ package dirview
 
 import (
 	"net/netip"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -30,6 +31,7 @@ type config struct {
 	list    bool
 	kill    bool
 	commit  string // the commit --commit looks up
+	block   int    // the block --block prints; dir names its file
 
 	// visitorHeader is the header in which a CDN names the visitor, or "";
 	// only the public executable takes it.
@@ -50,6 +52,7 @@ var usageText = strings.NewReplacer("@NAME@", progName, "@ENV@", envPrefix).Repl
   @NAME@ -l [-a ADDR | --share[=HOST]] [--] [DIR]
   @NAME@ --kill [-a ADDR | --share[=HOST]]
   @NAME@ --commit=REV [--] [DIR]
+  @NAME@ --block=N [--] FILE
   @NAME@ -h | --help
   @NAME@ -V | --version
 
@@ -109,6 +112,8 @@ Options:
                         its full hash, its stardate and its subject; REV is
                         a stardate, eg 261024.4, a hash or any name git
                         takes
+  --block=N             print block N of the Markdown file FILE, by the
+                        numbers its page shows after the command numbers
   -V, --version         print when the binary was built and its commit
   -h, --help            print this help
 `)
@@ -200,6 +205,16 @@ func parseArgs(args []string) (config, error) {
 				c.commit = v
 				continue
 			}
+			if name == "block" {
+				v, err := value(&i, "--block", val)
+				if err != nil {
+					return c, err
+				}
+				if c.block, err = strconv.Atoi(v); err != nil || c.block < 1 {
+					return c, &errno{syscall.EINVAL, "--block takes a number from 1, not " + strconv.Quote(v)}
+				}
+				continue
+			}
 			if name == "base" {
 				v, err := value(&i, "--base", val)
 				if err != nil {
@@ -256,8 +271,17 @@ func parseArgs(args []string) (config, error) {
 			dirs = append(dirs, a)
 		}
 	}
-	if c.commit != "" && (c.restart || c.list || c.kill || c.fg || c.noopen || c.persist || c.debug || c.noBug ||
-		c.sharing || c.secret || c.addr != "" || c.cache != "" || c.disk != "" || c.base != "") {
+	others := c.restart || c.list || c.kill || c.fg || c.noopen || c.persist || c.debug || c.noBug ||
+		c.sharing || c.secret || c.addr != "" || c.cache != "" || c.disk != "" || c.base != ""
+	if c.block != 0 {
+		if others || c.force || c.commit != "" {
+			return c, &errno{syscall.EINVAL, "--block takes a file and no other option"}
+		}
+		if len(dirs) != 1 {
+			return c, &errno{syscall.EINVAL, "--block takes one Markdown file"}
+		}
+	}
+	if c.commit != "" && others {
 		return c, &errno{syscall.EINVAL, "--commit takes a directory and no other option"}
 	}
 	if c.base != "" && (c.restart || c.list || c.kill) {

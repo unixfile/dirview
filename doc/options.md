@@ -18,6 +18,7 @@
 - `-l`, `--list`: print each served tree's directory, URL and binary as keyval, on every address; with `-a` or `--share`, on that address only; with a directory, only the trees at or below it. A directory that holds no served tree prints nothing; one that does not exist fails with `E2`
 - `--kill`: stop every server and print the trees it served, as `--list` does; with `-a` or `--share`, only the server on that address. A server that serves no live tree is stopped too, and a line on stderr names it
 - `--commit=REV`: print as keyval the commit REV names in the repo of DIR, or of the current directory: its full hash, its stardate and its subject. REV is a stardate, eg `261024.4`, a hash or any name git takes, so `git show $(drvu --commit=261024.4 | sed -n 's/^hash //p')` shows a commit seen on a page. A day and x, eg `261026.x`, works while one commit alone holds it. A commit or repo that is not there fails with `E2`
+- `--block=N`: print block N of a Markdown file, as whole lines, by the numbers its page shows after the command `numbers`; see `doc/pages.md`. FILE stands where the other forms take a directory. A number past the last block, or a missing file, fails with `E2`
 - `-V`, `--version`: print when the binary was built and the commit it came from, as the stamp says it, eg `drvu built 2026-10-21 12:49, from 1aa282c+modified`
 - `-h`, `--help`: print the options
 

@@ -137,6 +137,22 @@
 	try {
 		document.documentElement.classList.toggle("leet", localStorage.getItem(modeKey) === "leet");
 	} catch {}
+	// A doc's block numbers are kept the same way, on the root as the
+	// class numbers. They stand in the margin, out of the flow, so a
+	// switch lays nothing out again.
+	const numbersKey = "numbers";
+	const setNumbers = (on) => document.documentElement.classList.toggle("numbers", on);
+	try {
+		setNumbers(localStorage.getItem(numbersKey) === "on");
+	} catch {}
+	const toggleNumbers = () => {
+		const on = !document.documentElement.classList.contains("numbers");
+		setNumbers(on);
+		try {
+			if (on) localStorage.setItem(numbersKey, "on");
+			else localStorage.removeItem(numbersKey);
+		} catch {}
+	};
 	// After a switch the stop button may come up under the pointer, so it
 	// takes no click for a second.
 	let switchTimer = null;
@@ -155,6 +171,7 @@
 	addEventListener("storage", (e) => {
 		if (e.key === themeKey) theme(e.newValue);
 		if (e.key === colourKey) colour(e.newValue);
+		if (e.key === numbersKey) setNumbers(e.newValue === "on");
 		if (e.key in codeKeys) {
 			codeTheme(e.key, e.newValue);
 			markThemes();
@@ -306,10 +323,12 @@
 		// The top line counts by what it says, not whether its menu
 		// was opened.
 		if (el.matches("details.latest")) return el.querySelector("summary").outerHTML;
-		if (!el.classList.contains("changed")) return el.outerHTML;
+		// Nor does its number count, which shifts when a block is added
+		// above.
 		const c = el.cloneNode(true);
 		c.classList.remove("changed");
 		if (!c.classList.length) c.removeAttribute("class");
+		for (const b of [c, ...c.querySelectorAll("[data-block]")]) b.removeAttribute("data-block");
 		return c.outerHTML;
 	};
 	const styleOf = (doc) => {
@@ -317,7 +336,9 @@
 		return l && l.getAttribute("href");
 	};
 	const update = () => {
-		if (kind() !== "doc") return reload();
+		// An address pinned to a version shows that version, so the change
+		// is read where the page came from.
+		if (kind() !== "doc" || pinnedFrom) return reload();
 		fetch(location.href, { cache: "no-store" })
 			.then((r) => (r.ok ? r.text() : Promise.reject()))
 			.then((html) => {
@@ -326,6 +347,7 @@
 				const main = next.querySelector("main");
 				if (!live || !main || kind(next) !== "doc" || styleOf(next) !== styleOf(document)) return reload();
 				unholdText();
+				unmark();
 				const shown = new Map();
 				for (const el of document.querySelectorAll("main > *")) {
 					const k = blockKey(el);
@@ -360,6 +382,7 @@
 				backlinks();
 				fillStatus();
 				measureBars();
+				showRange();
 				if (columnar()) kept = place();
 				url = live.dataset.live;
 				seeServer();
@@ -1282,6 +1305,8 @@
 		for (const a of document.querySelectorAll("span.menus > a")) add(text(a), viewWhat[text(a)] || text(a), a);
 		const cols = document.querySelector("span.menus button.columns");
 		if (cols) add("columns", document.documentElement.classList.contains("columns") ? "back to one column" : "read in columns that scroll sideways", cols);
+		if (kind() === "doc" && document.querySelector("main [data-block]"))
+			own("numbers", document.documentElement.classList.contains("numbers") ? "hide the blocks' numbers" : "number each block in the left margin", toggleNumbers);
 		const latest = document.querySelector("details.latest > summary");
 		if (latest) add("versions", "this page's versions", latest);
 		// The history's link is the menu's last row, or its only one until
@@ -1595,7 +1620,7 @@
 		if (columnar()) {
 			const m = strip();
 			const head = masthead.find((el) => el.matches("header"));
-			root.setProperty("--strip-left", m.getBoundingClientRect().left + "px");
+			root.setProperty("--strip-left", m.getBoundingClientRect().left + grid().pad + "px");
 			if (head) root.setProperty("--head-b", head.getBoundingClientRect().bottom + "px");
 			root.setProperty("--cols-h", m.clientHeight + "px");
 		}
@@ -1753,15 +1778,17 @@
 	const inColumns = (el) => columnar() && strip().contains(el) && !el.closest("details.latest");
 	// grid is the strip's geometry: n columns show, each step apart, with
 	// gap between them, and the last one starts at max. The width is
-	// measured unrounded, since clientWidth's whole pixels would set the
+	// measured without the margin main reaches over for a doc's block
+	// numbers, and unrounded, since clientWidth's whole pixels would set the
 	// step off by a fraction that adds up over many columns.
 	const grid = () => {
 		const m = strip();
 		const cs = getComputedStyle(m);
-		const w = m.getBoundingClientRect().width, gap = parseFloat(cs.columnGap) || 0, cw = Math.min(parseFloat(cs.columnWidth) || w, w);
+		const pad = parseFloat(cs.paddingLeft) || 0;
+		const w = m.getBoundingClientRect().width - pad, gap = parseFloat(cs.columnGap) || 0, cw = Math.min(parseFloat(cs.columnWidth) || w, w);
 		const n = Math.max(1, Math.floor((w + gap + 1) / (cw + gap)));
 		const step = (w + gap) / n;
-		return { m, n, step, gap, max: Math.max(0, Math.round((m.scrollWidth - w) / step)) };
+		return { m, n, step, gap, pad, max: Math.max(0, Math.round((m.scrollWidth - pad - w) / step)) };
 	};
 	// colOf is the column el starts in: that of its first piece with any
 	// height, since a block split across columns has a piece in each. A
@@ -1773,7 +1800,7 @@
 	const colOf = (g, el) => {
 		const r = [...el.getClientRects()].find((r) => r.height >= 1) || el.getBoundingClientRect();
 		const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
-		return Math.floor((r.left + pad - g.m.getBoundingClientRect().left + g.m.scrollLeft + g.gap / 2) / g.step);
+		return Math.floor((r.left + pad - g.m.getBoundingClientRect().left - g.pad + g.m.scrollLeft + g.gap / 2) / g.step);
 	};
 	const firstCol = (g) => Math.round(g.m.scrollLeft / g.step);
 	const smooth = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2071,6 +2098,7 @@
 		range.setEndAfter(p.lastChild);
 		const tail = p.cloneNode(false);
 		tail.removeAttribute("id");
+		tail.removeAttribute("data-block");
 		tail.classList.add("cut-tail");
 		tail.append(range.extractContents());
 		p.classList.add("cut-head");
@@ -2185,7 +2213,7 @@
 		let el = null;
 		try {
 			const r = rangeOf(location.hash);
-			el = document.getElementById(r ? "L" + r[0] : decodeURIComponent(location.hash.slice(1)));
+			el = blockOf(location.hash) || document.getElementById(r ? "L" + r[0] : decodeURIComponent(location.hash.slice(1)));
 		} catch {}
 		if (el && inColumns(el)) bring(el, true, false);
 		kept = place();
@@ -2340,8 +2368,27 @@
 			moved = null;
 		});
 	});
+	// A doc's block is marked as a line is, by its number, eg #P12, whether
+	// the numbers show or not. A number on a span marks the text it is
+	// for, the item around it or the raw HTML after it, and one on a cell
+	// marks its table.
+	const blockOf = (hash) => {
+		const m = /^#P(\d+)$/.exec(hash);
+		return m && kind() === "doc" ? document.querySelector('main [data-block="' + +m[1] + '"]') : null;
+	};
+	const unmark = () => {
+		for (const el of document.querySelectorAll(".marked")) {
+			el.classList.remove("marked");
+			if (!el.classList.length) el.removeAttribute("class");
+		}
+	};
 	const showRange = () => {
-		for (const el of document.querySelectorAll(".marked")) el.classList.remove("marked");
+		unmark();
+		const block = blockOf(location.hash);
+		if (block) {
+			const around = block.matches("span") ? block.closest("li, dd") || block.nextElementSibling : block.matches("th, td") ? block.closest("table") : block;
+			return (around || block).classList.add("marked");
+		}
 		const r = rangeOf(location.hash);
 		if (!r) return;
 		const pre = document.querySelector("pre.scopes");
@@ -2410,8 +2457,34 @@
 		markRange(location.hash === hash ? "" : hash);
 		hold();
 	});
-	addEventListener("hashchange", showRange);
+	// A click on a block's number, which its ::before draws, marks the
+	// block and puts the number in the address.
+	document.addEventListener("click", (e) => {
+		const el = kind() === "doc" && e.target.closest && e.target.closest("main [data-block]");
+		if (!el || !document.documentElement.classList.contains("numbers")) return;
+		const cs = getComputedStyle(el, "::before");
+		const r = el.getClientRects()[0];
+		const x = r ? e.clientX - r.left - parseFloat(cs.left) : -1;
+		if (cs.position !== "absolute" || !(x >= 0 && x <= parseFloat(cs.width))) return;
+		e.preventDefault();
+		// A quick second click selects the text beside the number.
+		getSelection().removeAllRanges();
+		const hash = "#P" + el.dataset.block;
+		markRange(location.hash === hash ? "" : hash);
+		hold();
+	});
+	addEventListener("hashchange", () => {
+		showRange();
+		const block = blockOf(location.hash);
+		if (block && !columnar()) block.scrollIntoView({ block: "start" });
+	});
 	document.addEventListener("DOMContentLoaded", () => {
+		const block = blockOf(location.hash);
+		if (block) {
+			showRange();
+			if (!columnar()) block.scrollIntoView({ block: "start" });
+			return;
+		}
 		const r = rangeOf(location.hash);
 		if (!r) return;
 		showRange();

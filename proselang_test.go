@@ -69,7 +69,7 @@ func markdownHTML(t *testing.T, src string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(h)
+	return unnumbered(h)
 }
 
 // An English doc is written as before: the page already says English.

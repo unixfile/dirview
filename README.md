@@ -20,6 +20,7 @@ drvu --restart [-f] [--no-open] [--debug] [--no-bug]
 drvu -l [-a ADDR | --share[=HOST]] [--] [DIR]
 drvu --kill [-a ADDR | --share[=HOST]]
 drvu --commit=REV [--] [DIR]
+drvu --block=N [--] FILE
 drvu -h | --help
 drvu -V | --version
 ```

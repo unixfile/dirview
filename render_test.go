@@ -16,7 +16,7 @@ func TestFences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := string(h)
+	body := unnumbered(h)
 	if !strings.Contains(body, `<div class="sourceCode"><pre class="sourceCode go"><code class="sourceCode go"><span>x <span class="op">:=</span> <span class="dv">1</span></span></code></pre></div>`) {
 		t.Errorf("go fence not highlighted as pandoc does: %s", body)
 	}
@@ -53,7 +53,7 @@ func TestTaskBoxes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if body := string(h); !strings.Contains(body, `<li><input type="checkbox" checked=""> done</li>`) || !strings.Contains(body, `<li><input type="checkbox"> open</li>`) || strings.Contains(body, "disabled") {
+	if body := unnumbered(h); !strings.Contains(body, `<li><input type="checkbox" checked=""> done</li>`) || !strings.Contains(body, `<li><input type="checkbox"> open</li>`) || strings.Contains(body, "disabled") {
 		t.Errorf("task boxes not rendered as pandoc's: %s", body)
 	}
 }
@@ -71,7 +71,7 @@ func TestAlerts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasPrefix(string(h), want) {
+		if !strings.HasPrefix(unnumbered(h), want) {
 			t.Errorf("%q rendered\n%s\nwant prefix\n%s", src, h, want)
 		}
 	}
@@ -168,7 +168,7 @@ func TestGraphFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(h)
+	s := unnumbered(h)
 	if _, err := exec.LookPath("dot"); err != nil {
 		if !strings.Contains(s, "dot is not installed") {
 			t.Errorf("no reason given: %s", s)
@@ -206,7 +206,7 @@ func TestWikiLinks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(h), want) {
+		if !strings.Contains(unnumbered(h), want) {
 			t.Errorf("%s: want %s in %s", src, want, h)
 		}
 	}
@@ -271,7 +271,7 @@ func TestWebLinksTurnAround(t *testing.T) {
 // and a dash after a line starts a list.
 func TestLinesJoin(t *testing.T) {
 	s, _, _ := serveTree(t)
-	body := get(s.handler(), "/index.md").Body.String()
+	body := unnumbered(get(s.handler(), "/index.md").Body.String())
 	if !strings.Contains(body, "<p>line one\nline two</p>") {
 		t.Errorf("lines not joined into one paragraph: %s", body)
 	}

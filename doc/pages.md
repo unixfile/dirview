@@ -56,6 +56,18 @@ A code page whose lines all fit 99 columns takes the view as a doc does. Each co
 
 A listing's columns are as wide as its widest entry, as `ls` sets them, up to the page's measure. Its type is 20px whatever the window's width, so a wider window shows more columns, not larger names. Only a window under about 950 px sets it smaller, at the page's own type. The head, the header, the search row, the line and the views row, heads the first column, as a doc's does, at the width and type it has without the view, so it looks the same in both. It spans the tops of the columns under it, which start below it; every column past it starts at the top of the window. The columns start at the window's left margin, 2em apart, as `ls` packs them, and the space left over lies at the right. They span the window, and only as many as the entries fill, but never narrower than the head: a short listing stands as one column at the head's left edge. Up and Down walk the entries down a column and into the next. With an entry highlighted and the search box empty, Left and Right move the highlight to the entry beside it in the column before or after; with none highlighted they move the view a column. `ls -l` takes the view too. So does a host's or account's listing on the web address, whose head is the box alone. A search in a listing shows its results in the entries' place, in columns at most a doc's column wide.
 
+## Block numbers
+
+The command `numbers` shows a small faint number in the left margin beside each block of a doc, as a code page numbers its lines. The browser remembers the choice, and the command hides them again. They stand outside the text, so nothing moves.
+
+Each paragraph, list item, code block, table, graph and piece of raw HTML counts, in reading order. A quote or an item shares its number with the text it starts with, and each later block in it has its own. Headings have none, since they have names, nor do horizontal rules or raw HTML that shows nothing by itself, eg `<details>`.
+
+An address takes a number, eg `README.md#P12`, and marks that block, whether the numbers show or not. A click on a number puts it there, and a second click takes it away. Where the file is committed and clean, the address becomes the commit's version, since a number shifts when a block is added above it.
+
+`drvu --block=12 README.md` prints the Markdown of block 12 by the same count, as whole lines of the file.
+
+Copied text leaves the numbers out, and so do print and PDF. A window 768 px wide or less has no margin for them and shows none, nor does a touch screen.
+
 ## PDF
 
 pdf above a doc's search box, beside raw, opens a menu of the pages a PDF comes on. a4 saves the doc for print, eg `README.pdf`. screen saves it on a page 133 mm wide for reading on a screen, eg `README-screen.pdf`. `?pdf=a4` and `?pdf=screen` ask for them directly, and `?pdf` alone gives A4. The command list offers them as `pdf a4` and `pdf screen`. typst typesets it from drvu's own reading of the doc, so wiki links, alerts, broken-link marks and each block's language carry over.

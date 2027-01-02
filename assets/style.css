@@ -822,6 +822,43 @@ details.latest, :is(ol.log summary, div.entry > p.head) > .own, div.commit > p.o
 /* the line a #L42 link points at, and the lines a range such as #L10-L20 marks */
 pre > code.sourceCode > span:target, pre > code.sourceCode > span.marked { background: var(--target); }
 
+/* A doc's blocks can show their numbers in the left margin, as code
+   shows its lines'. The server numbers them, the command numbers sets the
+   class on the root, and each number is drawn out of the flow, so no text
+   moves. A number lies left of its block by the indents of the quotes and
+   lists around it, which the server counts, so all stand in one column.
+   --em and --code are the body's type and a code block's, as lengths, for
+   blocks of any size. A window or a screen with no margin shows none. */
+@property --em { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --code { syntax: "<length>"; inherits: true; initial-value: 0px; }
+body.doc main { --em: 1em; --code: max(calc(58ch / 49.5), 11px); }
+/* The span a number has before raw HTML takes nothing from the rule that
+   sets text close to its heading. */
+:is(h1, h2, h3, h4, h5, h6) + span[data-block] + * { margin-top: 0.1em; }
+body.doc main .marked { background: var(--target); }
+@media screen and (width > 768px) and (not (pointer: coarse)) {
+:root.numbers body.doc main [data-block] { position: relative; }
+:root.numbers body.doc main [data-block]::before {
+  content: attr(data-block);
+  position: absolute; top: 0; width: 4ch;
+  left: calc(0px - var(--quotes, 0) * (3 * var(--em) + 2px) - var(--lists, 0) * 40px - 4ch - 0.6 * var(--em));
+  font: normal max(calc(0.4 * var(--em)), 10px) "Iosevka", "Iosevka web", monospace;
+  line-height: calc(1.3 * var(--em));
+  text-align: right; text-indent: 0; text-decoration: none; white-space: nowrap; hyphens: none;
+  color: var(--faint); cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+:root.numbers body.doc main div[data-block]:has(> pre)::before { line-height: calc(1.35 * var(--code)); }
+:root.numbers body.doc main :is(th, td)[data-block]::before { line-height: calc(1.6 * var(--code)); }
+/* The search row covers the text that scrolls under it, so it covers the
+   numbers beside that text too. */
+:root.numbers body.doc > div.search { box-shadow: -5rem 0 0 var(--page); }
+/* A scrolling box would cut its number off; its pre scrolls instead. */
+:root.numbers body.doc main div.sourceCode { overflow: visible; }
+/* In column view main cuts off what lies left of it, so it reaches out
+   over the margin and its columns stay where they were. */
+:root.numbers.columns body.doc.cols > main { padding-left: calc(2 * var(--em)); margin-left: calc((100% - var(--strip)) / 2 - 2 * var(--em)); margin-right: 0; }
+}
+
 /* Pandoc's highlighting style, as pandoc 3.9 emits it for standalone HTML.
    render.go emits the same markup and classes from chroma's tokens.
    Each role's second colour is the dark one: the light one's hue, lifted
