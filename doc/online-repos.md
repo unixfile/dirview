@@ -99,6 +99,8 @@ The limits aim at a bot that makes drvu clone without end, not at a reader. A re
 
 One address runs one read at a time and starts at most 20 within an hour. A second read waits on its reading page, which names the read ahead of it, and starts when that ends; reads run in the order asked. A waiting read counts from the moment it is asked. Over 20 an address gets a 429 with `Retry-After`, and the log names the address. An IPv6 address counts by its /64. Behind a proxy on loopback, eg Caddy, the visitor is the last address in `X-Forwarded-For`.
 
+With a CDN in front of that proxy, eg Cloudflare, the last address is the CDN's, and its visitors would share one limit. `--visitor-header=CF-Connecting-IP` takes the visitor from that header instead. Use it only when the proxy accepts connections from the CDN alone: anyone who reaches the proxy directly can write the header and escape the limit. The option needs `-a`, since drvu reads the header only from a proxy on loopback. A request without the header counts by `X-Forwarded-For`.
+
 At most four clones run at once, and a fifth waits on its reading page.
 
 One leak remains: a repo already in the cache opens at once, and one that is not shows the reading page first.

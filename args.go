@@ -30,6 +30,10 @@ type config struct {
 	list    bool
 	kill    bool
 	commit  string // the commit --commit looks up
+
+	// visitorHeader is the header in which a CDN names the visitor, or "";
+	// only the public executable takes it.
+	visitorHeader string
 }
 
 // usageText is written in docopt notation, except that --share takes its

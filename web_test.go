@@ -401,25 +401,42 @@ func TestWebEndpoint(t *testing.T) {
 }
 
 // A public server counts a visitor by address, or, behind a proxy on
-// loopback, by the address the proxy appended; IPv6 by its /64.
+// loopback, by the address the proxy appended; IPv6 by its /64. With
+// --visitor-header, the address in that header comes first, from a proxy
+// on loopback alone.
 func TestVisitor(t *testing.T) {
-	for _, c := range []struct{ remote, xff, want string }{
-		{"198.51.100.7:4000", "", "198.51.100.7/32"},
-		{"198.51.100.7:4000", "203.0.113.9", "198.51.100.7/32"},
-		{"127.0.0.1:4000", "203.0.113.9", "203.0.113.9/32"},
-		{"127.0.0.1:4000", "10.0.0.1, 203.0.113.9", "203.0.113.9/32"},
-		{"127.0.0.1:4000", "", "127.0.0.1/32"},
-		{"[::1]:4000", "2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"},
-		{"[2001:db8:1:2:3:4:5:6]:4000", "", "2001:db8:1:2::/64"},
-		{"[::ffff:198.51.100.7]:4000", "", "198.51.100.7/32"},
+	const cf = "CF-Connecting-IP"
+	for _, c := range []struct{ header, remote, xff, cf, want string }{
+		{"", "198.51.100.7:4000", "", "", "198.51.100.7/32"},
+		{"", "198.51.100.7:4000", "203.0.113.9", "", "198.51.100.7/32"},
+		{"", "127.0.0.1:4000", "203.0.113.9", "", "203.0.113.9/32"},
+		{"", "127.0.0.1:4000", "10.0.0.1, 203.0.113.9", "", "203.0.113.9/32"},
+		{"", "127.0.0.1:4000", "", "", "127.0.0.1/32"},
+		{"", "[::1]:4000", "2001:db8:1:2:3:4:5:6", "", "2001:db8:1:2::/64"},
+		{"", "[2001:db8:1:2:3:4:5:6]:4000", "", "", "2001:db8:1:2::/64"},
+		{"", "[::ffff:198.51.100.7]:4000", "", "", "198.51.100.7/32"},
+		// Without the option anyone may send the header, so it counts
+		// for nothing.
+		{"", "127.0.0.1:4000", "203.0.113.9", "192.0.2.1", "203.0.113.9/32"},
+		{cf, "127.0.0.1:4000", "192.0.2.1, 203.0.113.9", "192.0.2.1", "192.0.2.1/32"},
+		{cf, "127.0.0.1:4000", "", "192.0.2.1", "192.0.2.1/32"},
+		{cf, "[::1]:4000", "203.0.113.9", "2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"},
+		{cf, "198.51.100.7:4000", "", "192.0.2.1", "198.51.100.7/32"},
+		{cf, "127.0.0.1:4000", "203.0.113.9", "", "203.0.113.9/32"},
+		{cf, "127.0.0.1:4000", "203.0.113.9", "no address", "203.0.113.9/32"},
+		{cf, "127.0.0.1:4000", "", "no address", "127.0.0.1/32"},
 	} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.RemoteAddr = c.remote
 		if c.xff != "" {
 			r.Header.Set("X-Forwarded-For", c.xff)
 		}
-		if got := visitor(r).String(); got != c.want {
-			t.Errorf("%s with %q: %s, want %s", c.remote, c.xff, got, c.want)
+		if c.cf != "" {
+			r.Header.Set(cf, c.cf)
+		}
+		w := &web{visitorHeader: c.header}
+		if got := w.visitor(r).String(); got != c.want {
+			t.Errorf("%+v: %s", c, got)
 		}
 	}
 }

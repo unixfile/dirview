@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -19,7 +20,7 @@ import (
 // usageText is. TestUsageIsDocopt checks it too.
 var publicUsage = strings.NewReplacer("@NAME@", publicName, "@BASE@", progName, "@ENV@", envPrefix).Replace(`Usage:
   @NAME@ --disk=SIZE (-a ADDR | --share[=HOST]) [--debug] [--cache=SIZE]
-      [--base=PATH]
+      [--base=PATH] [--visitor-header=NAME]
   @NAME@ -h | --help
   @NAME@ -V | --version
 
@@ -36,6 +37,12 @@ Options:
                         eg 64M; 0 caches nothing [default: 32M]
   --base=PATH           serve every URL below PATH, eg /@BASE@, for a proxy
                         that gives the server that part of a domain
+  --visitor-header=NAME
+                        the header in which a CDN names the visitor, whom
+                        the read limit counts, eg CF-Connecting-IP; only
+                        behind a proxy on this machine that takes
+                        connections from the CDN alone, since anyone else
+                        can forge it
   --debug               show above each page's header, small and faint,
                         the binary's build time, the seconds since, its
                         commit and the page's render time
@@ -47,6 +54,8 @@ Examples:
       serve behind a proxy on this machine, eg Caddy
   @NAME@ --disk=6G -a 127.0.0.1:8080 --base=/@BASE@
       the same, for a proxy that passes on only /@BASE@ of its domain
+  @NAME@ --disk=6G -a 127.0.0.1:8080 --visitor-header=CF-Connecting-IP
+      the same as the first, with Cloudflare in front of the proxy
   @NAME@ --disk=6G --share=0.0.0.0:8080
       serve on every address of this machine, with no proxy
 
@@ -149,6 +158,15 @@ func parsePublicArgs(args []string) (config, error) {
 				if c.base, err = checkBase(v); err != nil {
 					return c, err
 				}
+			case "visitor-header":
+				v, err := value(&i, "--visitor-header", val, has)
+				if err != nil {
+					return c, err
+				}
+				if !isHeaderName(v) {
+					return c, &errno{syscall.EINVAL, "option --visitor-header needs a header's name, eg CF-Connecting-IP, got " + strconv.Quote(v)}
+				}
+				c.visitorHeader = v
 			case "share":
 				if has && val == "" {
 					return c, &errno{syscall.EINVAL, "option --share= needs an address"}
@@ -197,7 +215,22 @@ func parsePublicArgs(args []string) (config, error) {
 	if c.addr != "" && c.sharing {
 		return c, &errno{syscall.EINVAL, "-a and --share name one address each; give one"}
 	}
+	// Only a proxy on loopback is asked for the visitor, see visitor.
+	if c.visitorHeader != "" && c.sharing {
+		return c, &errno{syscall.EINVAL, "--visitor-header needs a proxy on this machine, so -a, not --share"}
+	}
 	return c, nil
+}
+
+// isHeaderName reports whether s can name an HTTP header: letters, digits
+// and dashes, as every header that names a visitor has.
+func isHeaderName(s string) bool {
+	for _, r := range s {
+		if r != '-' && (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') {
+			return false
+		}
+	}
+	return s != ""
 }
 
 // servePublic serves online repos on c.ep until a signal, for strangers:
@@ -233,6 +266,10 @@ func servePublic(c config, word string) int {
 	}
 	w.public, w.srv.public = true, true
 	publicNet.Store(true)
+	w.visitorHeader = c.visitorHeader
+	if w.visitorHeader != "" {
+		logInfo("takes the visitor's address from %s", w.visitorHeader)
+	}
 	w.slots = make(chan struct{}, cloneSlots)
 	w.srv.live = newLive()
 	w.srv.about = newAbout(c.ep)

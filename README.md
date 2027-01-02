@@ -28,7 +28,7 @@ A second executable, `drvu-public`, serves online repos to the web and nothing e
 
 ```
 drvu-public --disk=SIZE (-a ADDR | --share[=HOST]) [--debug] [--cache=SIZE]
-    [--base=PATH]
+    [--base=PATH] [--visitor-header=NAME]
 drvu-public -h | --help
 drvu-public -V | --version
 ```

@@ -71,6 +71,9 @@ type web struct {
 	visitors map[netip.Prefix][]*webJob
 	swept    time.Time
 	slots    chan struct{}
+	// visitorHeader is the header in which the CDN before the proxy names
+	// the visitor, eg CF-Connecting-IP, or "" without one.
+	visitorHeader string
 
 	// wg counts the goroutines web starts, so a test can wait for them
 	// before it changes the globals they read.
@@ -424,9 +427,9 @@ func (w *web) fromHome(r *http.Request) bool {
 // joins one, and returns its job. Over the visitor's limit it answers 429
 // and returns nil.
 func (w *web) begin(rw http.ResponseWriter, r *http.Request, key string, segs []string) *webJob {
-	j, refused, wait := w.start(key, segs, visitor(r))
+	j, refused, wait := w.start(key, segs, w.visitor(r))
 	if j == nil {
-		logInfo("refused %s to %s: %s", key, visitor(r), refused)
+		logInfo("refused %s to %s: %s", key, w.visitor(r), refused)
 		rw.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 		w.render(rw, r, http.StatusTooManyRequests, "too many reads", webCrumbs(key), "error",
 			"<pre class=\"error\">"+template.HTMLEscapeString(refused)+"</pre>")
@@ -436,18 +439,28 @@ func (w *web) begin(rw http.ResponseWriter, r *http.Request, key string, segs []
 
 // visitor is who asks, for a public server's limits: the peer's address
 // or, from a proxy on loopback such as Caddy, the last address in
-// X-Forwarded-For, which the proxy wrote. An IPv6 address counts by its
-// /64, since one host gets a /64 whole.
-func visitor(r *http.Request) netip.Prefix {
+// X-Forwarded-For, which the proxy wrote. Behind a CDN that address is the
+// CDN's, shared by many visitors, so the address in visitorHeader comes
+// first when the server was told of one. A request without it did not pass
+// the CDN and counts as before. An IPv6 address counts by its /64, since
+// one host gets a /64 whole.
+func (w *web) visitor(r *http.Request) netip.Prefix {
 	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return netip.Prefix{}
 	}
 	a := ap.Addr().Unmap()
-	if xs := r.Header.Values("X-Forwarded-For"); a.IsLoopback() && len(xs) > 0 {
-		all := strings.Split(xs[len(xs)-1], ",")
-		if fa, err := netip.ParseAddr(strings.TrimSpace(all[len(all)-1])); err == nil {
-			a = fa.Unmap()
+	if a.IsLoopback() {
+		for _, name := range []string{w.visitorHeader, "X-Forwarded-For"} {
+			xs := r.Header.Values(name)
+			if name == "" || len(xs) == 0 {
+				continue
+			}
+			all := strings.Split(xs[len(xs)-1], ",")
+			if fa, err := netip.ParseAddr(strings.TrimSpace(all[len(all)-1])); err == nil {
+				a = fa.Unmap()
+				break
+			}
 		}
 	}
 	bits := 32

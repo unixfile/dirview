@@ -135,6 +135,10 @@ func TestParsePublicArgs(t *testing.T) {
 		{"--disk=6G", "-a", "127.0.0.1", "-f"},
 		{"--disk=6G", "--share", "--secret"},
 		{"--disk=6G", "-a", "127.0.0.1", "--commit=HEAD"},
+		{"--disk=6G", "-a", "127.0.0.1", "--visitor-header"},
+		{"--disk=6G", "-a", "127.0.0.1", "--visitor-header="},
+		{"--disk=6G", "-a", "127.0.0.1", "--visitor-header=CF Connecting"},
+		{"--disk=6G", "--share", "--visitor-header=CF-Connecting-IP"},
 	} {
 		if _, err := parsePublicArgs(args); err == nil {
 			t.Errorf("%q: no error", args)
@@ -186,6 +190,7 @@ var parsePublicOK = []struct {
 	{[]string{"--disk=6G", "--share=0.0.0.0", "--debug"}, config{public: true, disk: "6G", sharing: true, share: "0.0.0.0", debug: true}},
 	{[]string{"--disk=6G", "--share"}, config{public: true, disk: "6G", sharing: true}},
 	{[]string{"--disk=6G", "-a", "127.0.0.1:8080", "--base=/repos"}, config{public: true, disk: "6G", addr: "127.0.0.1:8080", base: "/repos"}},
+	{[]string{"--disk=6G", "-a", "127.0.0.1", "--visitor-header=CF-Connecting-IP"}, config{public: true, disk: "6G", addr: "127.0.0.1", visitorHeader: "CF-Connecting-IP"}},
 	{[]string{"-h"}, config{public: true, help: true}},
 	{[]string{"--help"}, config{public: true, help: true}},
 	{[]string{"-V"}, config{public: true, version: true}},
